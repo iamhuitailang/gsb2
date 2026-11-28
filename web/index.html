@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本地旁白压背景音乐工具</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header>
+  <h1>旁白自动压背景音乐 <span class="sub">纯本地 · 预览与导出同一渲染</span></h1>
+  <div class="actions">
+    <button id="btn-generate">载入程序生成测试音块</button>
+  </div>
+</header>
+
+<section id="loader" class="card">
+  <div class="grid2">
+    <label>旁白文件（绝对路径）
+      <input id="voice-path" type="text" placeholder="/path/to/voice.wav">
+    </label>
+    <label>背景音乐（绝对路径）
+      <input id="music-path" type="text" placeholder="/path/to/music.wav 或 .mp3/.m4a…">
+    </label>
+  </div>
+  <div class="grid2">
+    <label>旁白起点(秒) <input id="voice-start" type="number" step="0.1" value="0"></label>
+    <label>音乐起点(秒) <input id="music-start" type="number" step="0.1" value="0"></label>
+  </div>
+  <button id="btn-load">载入（源文件只读，不会被修改）</button>
+  <span id="load-msg" class="msg"></span>
+</section>
+
+<main id="workspace" hidden>
+  <section class="card">
+    <h2>时间轴与波形</h2>
+    <div id="timeline-scroll">
+      <canvas id="canvas" width="1180" height="340"></canvas>
+    </div>
+    <p class="hint">
+      绿色＝旁白段（自动检测） · 橙色＝强制压低（人工） · 蓝色＝保留音乐（人工） ·
+      紫色线＝背景增益包络(dB)。在波形上<strong>拖拽框选</strong>后点下方按钮可加人工区域。
+    </p>
+    <div class="row">
+      <span id="sel-info" class="msg">未框选</span>
+      <button id="btn-add-keep" disabled>框选区设为保留音乐</button>
+      <button id="btn-add-duck" disabled>框选区设为强制压低</button>
+      <button id="btn-clear-manual">清除全部人工区域</button>
+    </div>
+  </section>
+
+  <div class="cols">
+    <section class="card">
+      <h2>① 旁白检测</h2>
+      <label>灵敏度 <span class="val" id="v-sens">60</span>
+        <input id="sensitivity" type="range" min="0" max="100" step="1" value="60">
+      </label>
+      <label>断句间隔(ms) <span class="val" id="v-gap">250</span>
+        <input id="gap-ms" type="range" min="0" max="1500" step="10" value="250">
+      </label>
+      <div id="vad-meta" class="meta"></div>
+      <h3>检测到的旁白段</h3>
+      <ol id="seg-list" class="seglist"></ol>
+      <details>
+        <summary>轻声/短静音对照原音</summary>
+        <p class="hint">调低灵敏度观察阈值上移；阈值、噪声本底显示在上方。
+          可用预览播放器在每个时间点对照成片与原始素材。</p>
+      </details>
+    </section>
+
+    <section class="card">
+      <h2>② 压低参数</h2>
+      <label>压低幅度(dB) <span class="val" id="v-duck">-18</span>
+        <input id="duck-db" type="range" min="-60" max="-1" step="0.5" value="-18">
+      </label>
+      <label>提前量(秒) <span class="val" id="v-lead">0.25</span>
+        <input id="lead-in" type="range" min="0" max="2" step="0.05" value="0.25">
+      </label>
+      <label>恢复时长(秒) <span class="val" id="v-release">0.8</span>
+        <input id="release" type="range" min="0" max="4" step="0.05" value="0.8">
+      </label>
+      <h3>轨道音量(dB)</h3>
+      <label>旁白 <span class="val" id="v-vgain">0</span>
+        <input id="voice-gain" type="range" min="-24" max="12" step="0.5" value="0">
+      </label>
+      <label>音乐 <span class="val" id="v-mgain">0</span>
+        <input id="music-gain" type="range" min="-24" max="12" step="0.5" value="0">
+      </label>
+      <div id="mix-meta" class="meta"></div>
+    </section>
+
+    <section class="card">
+      <h2>③ 人工区域</h2>
+      <table id="manual-table">
+        <thead><tr><th>类型</th><th>开始</th><th>结束</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="hint">人工区域只影响自身时间段，表中与画布均有标记。</p>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>④ 预览与导出（同一时间轴、同一份渲染字节）</h2>
+    <audio id="player" controls preload="auto"></audio>
+    <div class="row">
+      <label>导出路径
+        <input id="export-path" type="text" placeholder="/path/to/exports/mix.wav">
+      </label>
+      <button id="btn-export">导出 WAV（已存在自动改名，绝不覆盖）</button>
+      <span id="export-msg" class="msg"></span>
+    </div>
+  </section>
+</main>
+
+<script src="/app.js"></script>
+</body>
+</html>
