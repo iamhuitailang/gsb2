@@ -1,0 +1,28 @@
+{
+  "patches": [
+    {"name": "patch_00", "x0": 40,  "y0": 40, "x1": 140, "y1": 220, "nominal": 2500},
+    {"name": "patch_01", "x0": 160, "y0": 40, "x1": 260, "y1": 220, "nominal": 6000},
+    {"name": "patch_02", "x0": 280, "y0": 40, "x1": 380, "y1": 220, "nominal": 10000},
+    {"name": "patch_03", "x0": 400, "y0": 40, "x1": 500, "y1": 220, "nominal": 16000},
+    {"name": "patch_04", "x0": 520, "y0": 40, "x1": 620, "y1": 220, "nominal": 23000},
+    {"name": "patch_05", "x0": 640, "y0": 40, "x1": 740, "y1": 220, "nominal": 31000},
+    {"name": "patch_06", "x0": 760, "y0": 40, "x1": 860, "y1": 220, "nominal": 40000},
+    {"name": "patch_07", "x0": 880, "y0": 40, "x1": 980, "y1": 220, "nominal": 49000},
+    {"name": "patch_08", "x0": 1000, "y0": 40, "x1": 1100, "y1": 220, "nominal": 57000},
+    {"name": "patch_09", "x0": 1120, "y0": 40, "x1": 1220, "y1": 220, "nominal": 61000},
+    {"name": "patch_10", "x0": 1240, "y0": 40, "x1": 1340, "y1": 220, "nominal": 64800}
+  ],
+  "groups": [
+    {"name": "A_细颗粒", "image_dir": "/path/to/scan_a", "pattern": "*.png"},
+    {"name": "B_亮部噪", "image_dir": "/path/to/scan_b", "pattern": "*.png"}
+  ],
+  "exclusions": {
+    "frames": [],
+    "patches": []
+  },
+  "shading_degree": 1,
+  "sat_level": 64500,
+  "sat_frac": 0.01,
+  "shift_tol": 0.5,
+  "output_root": "runs"
+}
