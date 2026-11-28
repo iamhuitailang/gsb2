@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>半透明卡片 · 全量重画 vs 脏矩形局部重画</title>
+    <style>
+      :root {
+        --bg: #0f1115;
+        --panel: #181b22;
+        --panel-2: #1f232c;
+        --line: #2a2f3a;
+        --text: #e6e9ef;
+        --muted: #8b93a3;
+        --accent: #4f8cff;
+        --ok: #34c759;
+        --bad: #ff453a;
+        --warn: #ffd60a;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      }
+      header {
+        padding: 18px 24px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      header h1 { margin: 0 0 4px; font-size: 18px; }
+      header p { margin: 0; color: var(--muted); font-size: 13px; }
+      main {
+        display: grid;
+        grid-template-columns: 1fr 320px;
+        gap: 18px;
+        padding: 18px 24px 40px;
+        max-width: 1280px;
+        margin: 0 auto;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 14px;
+      }
+      button, select {
+        background: var(--panel-2);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 7px 14px;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      button:hover:not(:disabled), select:hover { border-color: var(--accent); }
+      button:disabled { opacity: 0.4; cursor: default; }
+      button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      label.check { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+      .canvas-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .canvas-card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 10px;
+      }
+      .canvas-card h3 {
+        margin: 0 0 8px;
+        font-size: 13px;
+        color: var(--muted);
+        font-weight: 600;
+      }
+      canvas {
+        width: 100%;
+        height: auto;
+        image-rendering: pixelated;
+        border-radius: 6px;
+        background: #fff;
+        display: block;
+      }
+      .frame-meta {
+        margin: 14px 0 10px;
+        padding: 12px 14px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      .frame-meta h2 { margin: 0 0 4px; font-size: 15px; }
+      .frame-meta .pos { color: var(--muted); font-size: 12px; }
+      .frame-meta p { margin: 6px 0 0; color: var(--muted); }
+      #verdict {
+        margin-top: 10px;
+        padding: 9px 12px;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      #verdict.ok { background: rgba(52, 199, 89, 0.12); color: var(--ok); border: 1px solid rgba(52,199,89,.4); }
+      #verdict.bad { background: rgba(255, 69, 58, 0.12); color: var(--bad); border: 1px solid rgba(255,69,58,.4); }
+      aside { display: flex; flex-direction: column; gap: 14px; }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px;
+      }
+      .panel h3 { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
+      #stats-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+      .stat {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 6px 0;
+        border-bottom: 1px dashed var(--line);
+      }
+      .stat:last-child { border-bottom: none; }
+      .stat dt { color: var(--muted); margin: 0; }
+      .stat dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+      .rect-row {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 8px;
+        padding: 7px 0;
+        border-bottom: 1px dashed var(--line);
+        font-size: 12px;
+      }
+      .rect-row:last-child { border-bottom: none; }
+      .rect-no { color: var(--accent); font-weight: 700; }
+      .rect-detail { color: var(--text); }
+      .rect-area { color: var(--warn); white-space: nowrap; }
+      .muted { color: var(--muted); font-size: 12px; margin: 0; }
+      #timeline {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        max-height: 420px;
+        overflow: auto;
+      }
+      .timeline-item {
+        display: grid;
+        grid-template-columns: 28px 1fr auto;
+        gap: 8px;
+        align-items: center;
+        text-align: left;
+        padding: 8px 10px;
+        border-radius: 8px;
+      }
+      .timeline-item.active { border-color: var(--accent); background: rgba(79,140,255,.12); }
+      .timeline-item.bad .t-badge { color: var(--bad); }
+      .t-index {
+        width: 22px; height: 22px;
+        display: grid; place-items: center;
+        border-radius: 50%;
+        background: var(--panel-2);
+        font-size: 12px;
+      }
+      .t-title { font-size: 12px; }
+      .t-badge { font-size: 11px; color: var(--ok); white-space: nowrap; }
+      #replay-status {
+        font-size: 12px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        background: var(--panel-2);
+      }
+      #replay-status[data-ok="true"] { color: var(--ok); }
+      #replay-status[data-ok="false"] { color: var(--bad); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>半透明卡片局部重画对照页</h1>
+      <p>
+        同一份事件驱动两种渲染: 全画布重画 vs 只重画脏矩形。
+        右侧逐帧比对像素, 切换故障模式可复现「卡片移开留下旧影子」与「漏掉下层半透明卡片」。
+      </p>
+    </header>
+    <main>
+      <section>
+        <div class="toolbar">
+          <button id="btn-prev">← 上一步</button>
+          <button id="btn-next" class="primary">下一步 →</button>
+          <button id="btn-replay">从头回放并定位分歧</button>
+          <select id="fault-mode" title="局部重画故障注入">
+            <option value="none">局部模式: 正确实现</option>
+            <option value="ghost-old-rect">故障: 漏画旧位置(留旧影子)</option>
+            <option value="skip-below">故障: 重画时跳过下层卡片</option>
+          </select>
+          <label class="check">
+            <input type="checkbox" id="show-outlines" checked />
+            显示脏矩形描边
+          </label>
+          <button id="btn-export-png">导出当前帧 PNG</button>
+          <button id="btn-export-json">导出差异汇总 JSON</button>
+        </div>
+
+        <div class="canvas-grid">
+          <div class="canvas-card">
+            <h3>全画布重画(基准)</h3>
+            <canvas id="canvas-full"></canvas>
+          </div>
+          <div class="canvas-card">
+            <h3>局部重画(虚线框=图外脏矩形)</h3>
+            <canvas id="canvas-partial"></canvas>
+          </div>
+          <div class="canvas-card">
+            <h3>逐像素差异(红=不一致, 黄框=差异范围)</h3>
+            <canvas id="canvas-diff"></canvas>
+          </div>
+        </div>
+
+        <div class="frame-meta">
+          <span class="pos" id="frame-pos"></span>
+          <h2 id="frame-title"></h2>
+          <p id="frame-note"></p>
+          <div id="verdict"></div>
+        </div>
+      </section>
+
+      <aside>
+        <div class="panel">
+          <h3>回放确定性</h3>
+          <div id="replay-status"></div>
+        </div>
+        <div class="panel">
+          <h3>本帧像素统计</h3>
+          <dl id="stats-grid"></dl>
+        </div>
+        <div class="panel">
+          <h3>脏矩形明细</h3>
+          <div id="rect-list"></div>
+        </div>
+        <div class="panel">
+          <h3>逐步时间线</h3>
+          <div id="timeline"></div>
+        </div>
+      </aside>
+    </main>
+    <script type="module" src="./dist/browser/app.js"></script>
+  </body>
+</html>

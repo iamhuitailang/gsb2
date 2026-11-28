@@ -1,0 +1,17 @@
+{
+  "name": "dirty-rect-compare",
+  "version": "1.0.0",
+  "private": true,
+  "description": "半透明卡片场景: 全画布重画 vs 脏矩形局部重画的逐像素对照页",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.json && node --test dist/node/selftest.js",
+    "report": "tsc -p tsconfig.json && node dist/node/report.js",
+    "start": "node server.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.6.3"
+  }
+}
