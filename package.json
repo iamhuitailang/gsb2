@@ -1,0 +1,20 @@
+{
+  "name": "hepai-cards",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "合拍牌:三人轮流跟色出牌的浏览器小游戏(规则引擎 + 逐手原因 + 复盘)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "vitest": "^2.1.8"
+  }
+}
