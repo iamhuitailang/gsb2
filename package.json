@@ -1,0 +1,32 @@
+{
+  "name": "repo",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test:demo": "node test/run-demo.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iamhuitailang/gsb2.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/iamhuitailang/gsb2/issues"
+  },
+  "homepage": "https://github.com/iamhuitailang/gsb2#readme",
+  "devDependencies": {
+    "puppeteer-core": "^25.19.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  },
+  "dependencies": {
+    "webm-muxer": "^5.1.4"
+  }
+}

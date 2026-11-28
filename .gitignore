@@ -45,3 +45,6 @@ coverage/
 
 # 生成的示例素材(可用 npm run generate:samples 恢复)
 public/samples/
+
+# 录制小样的导出产物(可用 npm run test:demo 重新生成)
+out/
