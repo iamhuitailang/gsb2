@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>多层遮罩可见性试验</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 16px;
+      background: #1b1b1f;
+      color: #ddd;
+      font-family: -apple-system, "PingFang SC", sans-serif;
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+    }
+    h2 { font-size: 14px; margin: 4px 0; }
+    canvas { border: 1px solid #444; cursor: crosshair; }
+    .panel { max-width: 460px; }
+    #layer-toggles label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin: 2px 10px 2px 0;
+      font-size: 13px;
+    }
+    .swatch {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      vertical-align: -2px;
+    }
+    #buttons { margin: 10px 0; display: flex; flex-wrap: wrap; gap: 6px; }
+    button {
+      background: #333;
+      color: #ddd;
+      border: 1px solid #555;
+      border-radius: 4px;
+      padding: 4px 10px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button:hover { background: #444; }
+    #legend { font-size: 12px; line-height: 1.9; }
+    #report {
+      background: #111;
+      border: 1px solid #333;
+      border-radius: 4px;
+      padding: 10px;
+      font-size: 12px;
+      white-space: pre-wrap;
+      min-height: 120px;
+    }
+  </style>
+</head>
+<body>
+  <div>
+    <h2>画面（点击查归属 / 拖动子窗B / 滚轮旋转）</h2>
+    <canvas id="view"></canvas>
+  </div>
+  <div>
+    <h2>可见图形编号图</h2>
+    <canvas id="idmap"></canvas>
+    <div id="legend"></div>
+  </div>
+  <div class="panel">
+    <h2>图层显隐（重算无残留）</h2>
+    <div id="layer-toggles"></div>
+    <div id="buttons"></div>
+    <h2>命中报告</h2>
+    <div id="report"></div>
+  </div>
+  <script type="module" src="dist/main.js"></script>
+</body>
+</html>
