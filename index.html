@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>远景雾与能见度调试台</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<header id="toolbar">
+  <span class="title">远景雾 · 能见度调试台</span>
+  <div class="group">
+    <span class="label">视角</span>
+    <button id="btnEye" class="btn">平视</button>
+    <button id="btnHigh" class="btn">高处观察</button>
+  </div>
+  <div class="group">
+    <span class="label">渲染分辨率</span>
+    <select id="resSelect">
+      <option value="1">100%</option>
+      <option value="0.75">75%</option>
+      <option value="0.5">50%</option>
+      <option value="0.25">25%</option>
+    </select>
+  </div>
+  <div class="group">
+    <span class="label">示例</span>
+    <button id="btnLightFog" class="btn">低雾示例</button>
+    <button id="btnThickFog" class="btn">厚雾示例</button>
+  </div>
+  <div class="group">
+    <label class="label"><input type="checkbox" id="compareToggle"> 双栏对照（左 A / 右 B）</label>
+  </div>
+  <div class="group">
+    <button id="btnReset" class="btn warn">清除存档并重置</button>
+  </div>
+</header>
+
+<div id="main">
+  <div id="viewportWrap">
+    <canvas id="view"></canvas>
+    <div id="compareTagA" class="compare-tag hidden">A</div>
+    <div id="compareTagB" class="compare-tag hidden">B</div>
+    <div id="hint">拖动旋转 · 滚轮缩放 · 点击画面读取像素信息</div>
+  </div>
+
+  <aside id="sidebar">
+    <section class="panel">
+      <h2>雾设置 <span id="slotIndicator" class="slot-tag">编辑槽位 A</span></h2>
+      <div class="row">
+        <label>槽位</label>
+        <label class="inline"><input type="radio" name="slot" value="A" checked> A</label>
+        <label class="inline"><input type="radio" name="slot" value="B"> B</label>
+        <span class="muted">两个槽位都会自动保存</span>
+      </div>
+      <div class="row">
+        <label>雾色</label>
+        <input type="color" id="fogColor" value="#9db4c8">
+      </div>
+      <div class="row">
+        <label>开始距离 (m)</label>
+        <input type="number" id="fogStart" min="0" step="1" value="60">
+      </div>
+      <div class="row">
+        <label>结束距离 (m)</label>
+        <input type="number" id="fogEnd" min="1" step="1" value="320">
+      </div>
+      <div id="fogWarning" class="warning hidden"></div>
+      <div class="row">
+        <label><input type="checkbox" id="heightMode"> 近地面更浓</label>
+      </div>
+      <div class="row sub">
+        <label>高度衰减</label>
+        <input type="range" id="falloff" min="0.01" max="0.3" step="0.01" value="0.08">
+        <span id="falloffVal" class="val">0.08</span>
+      </div>
+      <div class="row sub">
+        <label>地面雾密度</label>
+        <input type="range" id="density" min="0.2" max="3" step="0.1" value="1.2">
+        <span id="densityVal" class="val">1.2</span>
+      </div>
+      <div class="row">
+        <label>相机近平面 (m)</label>
+        <input type="range" id="nearPlane" min="0.1" max="8" step="0.1" value="0.5">
+        <span id="nearPlaneVal" class="val">0.5</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>辅助图 <span class="muted">与主画面逐像素对应</span></h2>
+      <div class="aux-block">
+        <div class="aux-title">深度图 <span class="muted">黑=近(0m) 白=远(≥600m) / 天空</span></div>
+        <div class="aux-wrap"><canvas id="depthView"></canvas><div id="depthDot" class="dot hidden"></div></div>
+      </div>
+      <div class="aux-block">
+        <div class="aux-title">雾量图 <span class="muted">黑=无雾(0%) 白=全雾(100%) / 天空无几何体为黑</span></div>
+        <div class="aux-wrap"><canvas id="fogView"></canvas><div id="fogDot" class="dot hidden"></div></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>像素信息 <span class="muted">点击主画面读取</span></h2>
+      <div id="pixelInfo" class="kv muted">尚未选择像素</div>
+    </section>
+
+    <section class="panel">
+      <h2>标志可见度分析</h2>
+      <div id="analysis" class="analysis"></div>
+    </section>
+  </aside>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
