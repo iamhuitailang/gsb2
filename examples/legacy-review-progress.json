@@ -1,0 +1,44 @@
+[
+  {
+    "zoneName": "主展区·盛世华章",
+    "materialCode": "M-001",
+    "status": "已通过",
+    "comment": "旧系统导出：主展区复核完成，说明文字已定稿。"
+  },
+  {
+    "zoneName": "临展区·民俗记忆",
+    "materialCode": "M-001",
+    "status": "通过",
+    "comment": "同一张青铜器图谱在临展区的独立批注：民俗对照页已核对。"
+  },
+  {
+    "zoneName": "序厅·文明初光",
+    "materialCode": "M-003",
+    "status": "待审核",
+    "note": "旧字段名 note 也应被识别为批注。"
+  },
+  {
+    "zoneName": "户外互动区",
+    "materialCode": "M-001",
+    "status": "已通过",
+    "comment": "该分区在本次布展中已取消，无法定位分区。"
+  },
+  {
+    "zoneName": "主展区·盛世华章",
+    "materialCode": "M-099",
+    "status": "待审核",
+    "comment": "材料编号在当前材料库中不存在。"
+  },
+  {
+    "zoneName": "主展区·盛世华章",
+    "materialCode": "M-005",
+    "status": "需修改",
+    "comment": "年画集已被移出主展区，仅保留在序厅与临展区。"
+  },
+  {
+    "zoneName": "临展区·民俗记忆",
+    "materialCode": "M-002",
+    "status": "待定",
+    "comment": "状态值不在五种合法状态内，先挂起。"
+  }
+]

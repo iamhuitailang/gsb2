@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>布展分区审核台</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>布展分区审核台</h1>
+    <span class="header-sub">同一张参考材料可属于多个分区，审核状态与批注按「分区 × 材料」分别保存</span>
+    <div class="header-actions">
+      <button class="btn" data-action="open-suspended" id="suspended-nav">
+        挂起批注<span id="suspended-count" class="hidden"></span>
+      </button>
+      <button class="btn" data-action="import">导入旧进度</button>
+      <button class="btn" data-action="export">导出审核进度</button>
+      <button class="btn btn-ghost" data-action="reset">恢复预置数据</button>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <section class="panes">
+      <div class="pane" id="pane-0"></div>
+      <div class="pane" id="pane-1"></div>
+    </section>
+
+    <section class="detail-wrap" id="detail-panel"></section>
+  </main>
+
+  <!-- 批量确认浮动条 -->
+  <div id="batch-bar"></div>
+
+  <!-- 批量确认预览 -->
+  <div class="modal" id="batch-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2>批量确认预览</h2>
+        <button class="modal-close" data-close aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body" id="batch-modal-body"></div>
+      <div class="modal-foot">
+        <button class="btn" data-close>取消</button>
+        <button class="btn btn-primary" id="batch-confirm-btn">确认批量通过</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 导入预览 -->
+  <div class="modal" id="import-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2>导入旧审核进度</h2>
+        <button class="modal-close" data-close aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body" id="import-modal-body"></div>
+      <div class="modal-foot">
+        <button class="btn" data-close>取消</button>
+        <button class="btn btn-primary" id="import-confirm-btn">写入可导入项并挂起其余</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 挂起批注处理 -->
+  <div class="modal" id="suspended-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2>挂起批注（<span id="suspended-panel-count">0</span>）</h2>
+        <button class="modal-close" data-close aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body" id="suspended-list"></div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" data-action="suspended-discard-all">全部丢弃</button>
+        <button class="btn" data-close>完成</button>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="import-file" accept="application/json,.json" style="display:none">
+  <div id="toast"></div>
+
+  <script src="js/seed.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
