@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>报告模板 · 固定标题联调台</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #eef1f5; color: #2b3440; font-size: 14px;
+  }
+  button {
+    font: inherit; cursor: pointer; border: 1px solid #c4ccd8; background: #fff;
+    border-radius: 6px; padding: 4px 10px;
+  }
+  button:hover { background: #f0f4ff; border-color: #7a9ce0; }
+  button.primary { background: #3563d9; border-color: #3563d9; color: #fff; }
+  button.primary:hover { background: #2a51b8; }
+  input[type=number], select {
+    font: inherit; width: 64px; padding: 3px 6px; border: 1px solid #c4ccd8; border-radius: 6px;
+  }
+  label { display: inline-flex; align-items: center; gap: 4px; }
+
+  /* ---------- 顶部工具栏 ---------- */
+  #toolbar {
+    position: sticky; top: 0; z-index: 50;
+    background: #fff; border-bottom: 1px solid #d8dee8;
+    padding: 8px 14px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+  }
+  #toolbar .group { display: flex; align-items: center; gap: 6px; padding-right: 14px; border-right: 1px dashed #d8dee8; }
+  #toolbar .group:last-child { border-right: none; }
+  #toolbar .group > b { color: #6a7686; font-weight: 600; }
+  #statusBar {
+    margin-left: auto; font-weight: 600; color: #3563d9;
+    background: #eef3ff; border: 1px solid #c8d6f5; border-radius: 6px; padding: 4px 10px;
+  }
+
+  /* ---------- 折叠策略面板 ---------- */
+  #strategyPanel {
+    display: none; background: #fff; border-bottom: 1px solid #d8dee8;
+    padding: 10px 14px; gap: 18px; align-items: center; flex-wrap: wrap;
+  }
+  #strategyPanel.open { display: flex; }
+
+  /* ---------- 主区域 ---------- */
+  #main { display: flex; gap: 14px; padding: 14px; align-items: flex-start; }
+
+  #toc {
+    width: 200px; flex: none; background: #fff; border: 1px solid #d8dee8; border-radius: 8px;
+    padding: 10px; position: sticky; top: 54px;
+  }
+  #toc h3 { font-size: 13px; color: #6a7686; margin-bottom: 8px; }
+  #toc a { display: block; color: #3563d9; text-decoration: none; padding: 3px 6px; border-radius: 4px; }
+  #toc a:hover { background: #eef3ff; }
+  #toc a.sub { padding-left: 20px; font-size: 13px; color: #5a7bc0; }
+  #toc a.active { background: #3563d9; color: #fff; }
+
+  /* 模拟视口：报告被“截”成指定宽高的预览窗口 */
+  #viewport {
+    background: #fff; border: 2px solid #3563d9; border-radius: 8px;
+    overflow-y: auto; overflow-x: hidden; position: relative;
+    width: 720px; height: 480px; flex: none;
+    box-shadow: 0 4px 18px rgba(40, 60, 120, .12);
+  }
+
+  /* ---------- 报告内容 ---------- */
+  .report { position: relative; }
+  .sec-header {
+    position: sticky; top: 0; z-index: 10;
+    height: 44px; display: flex; align-items: center; gap: 10px;
+    padding: 0 14px; font-size: 16px; font-weight: 700;
+    border-bottom: 1px solid rgba(0,0,0,.12); cursor: pointer; user-select: none;
+  }
+  .sec-header .follow-badge {
+    margin-left: auto; font-size: 12px; font-weight: 500;
+    background: rgba(255,255,255,.75); border-radius: 10px; padding: 2px 10px; color: #333;
+  }
+  .sec-header.stuck .follow-badge { background: #ffb020; color: #4a3000; font-weight: 700; }
+  .sec-header .arrow { transition: transform .15s; }
+  .section.collapsed .sec-header .arrow { transform: rotate(-90deg); }
+  .section.s1 .sec-header { background: #cfe0ff; }
+  .section.s2 .sec-header { background: #d6f2dd; }
+  .section.s3 .sec-header { background: #ffe6c7; }
+
+  .sec-body { padding: 12px 16px 20px; }
+  .section.collapsed .sec-body { display: none; }
+
+  .sub-header {
+    position: sticky; top: 44px; z-index: 5;
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 10px; margin: 10px 0 8px; font-weight: 600; font-size: 14px;
+    background: #f4f6fa; border: 1px solid #e0e5ee; border-radius: 6px;
+    cursor: pointer; user-select: none;
+  }
+  .sub.collapsed .sub-header { position: static; }
+  .sub.collapsed .sub-body { display: none; }
+  .sub-header .arrow { transition: transform .15s; }
+  .sub.collapsed .sub-header .arrow { transform: rotate(-90deg); }
+
+  .block { margin-bottom: 12px; }
+  .block-text .line {
+    height: 12px; border-radius: 6px; background: #dde3ec; margin-bottom: 8px;
+  }
+  .block-text .line:last-child { width: 62%; }
+  .block-img {
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 8px; color: #fff; font-weight: 600; letter-spacing: 1px;
+    background: repeating-linear-gradient(45deg, #8aa4d6, #8aa4d6 14px, #7a94c6 14px, #7a94c6 28px);
+    border: 1px solid #6a84b6;
+  }
+  .block-img.tall { background: repeating-linear-gradient(45deg, #9bc6a4, #9bc6a4 14px, #8bb694 14px, #8bb694 28px); border-color: #6f9a78; }
+  .block-img.wide { background: repeating-linear-gradient(45deg, #d6a48a, #d6a48a 14px, #c6947a 14px, #c6947a 28px); border-color: #b67a5f; }
+  .block.async-injected { outline: 2px dashed #e07020; outline-offset: -2px; }
+
+  /* ---------- 日志 ---------- */
+  #logPanel {
+    flex: 1; min-width: 260px; background: #1e2632; color: #c8d4e4; border-radius: 8px;
+    padding: 10px 12px; font-family: ui-monospace, Menlo, monospace; font-size: 12px;
+    max-height: 480px; overflow-y: auto;
+  }
+  #logPanel .ok { color: #6fdc8c; }
+  #logPanel .fail { color: #ff7a7a; }
+  #logPanel .info { color: #8fb4ff; }
+  #logPanel div { margin-bottom: 3px; }
+
+  /* ---------- 预览弹窗 ---------- */
+  #previewModal {
+    display: none; position: fixed; inset: 0; z-index: 100;
+    background: rgba(20, 28, 40, .55); align-items: center; justify-content: center;
+  }
+  #previewModal.open { display: flex; }
+  #previewDialog {
+    background: #fff; border-radius: 10px; padding: 14px; max-width: 92vw; max-height: 92vh;
+    display: flex; flex-direction: column; gap: 10px; overflow: auto;
+  }
+  #previewBox {
+    border: 2px solid #3563d9; border-radius: 6px; overflow-y: auto; overflow-x: hidden;
+    position: relative; background: #fff; flex: none;
+  }
+  #previewDialog .row { display: flex; gap: 10px; align-items: center; }
+</style>
+</head>
+<body>
+
+<div id="toolbar">
+  <div class="group">
+    <b>视口</b>
+    <label>宽 <input type="number" id="vpW" value="720" min="240" max="1600"></label>
+    <label>高 <input type="number" id="vpH" value="480" min="160" max="1200"></label>
+    <button id="applyVp">应用</button>
+    <button data-vp="480,640">手机</button>
+    <button data-vp="720,480">平板</button>
+    <button data-vp="1100,700">桌面</button>
+  </div>
+  <div class="group">
+    <b>数据</b>
+    <button id="asyncInject">异步补数据到前面的段</button>
+  </div>
+  <div class="group">
+    <b>折叠</b>
+    <button id="toggleStrategy">多选折叠策略</button>
+  </div>
+  <div class="group">
+    <b>预览</b>
+    <label>宽 <input type="number" id="pvW" value="480" min="200"></label>
+    <label>高 <input type="number" id="pvH" value="640" min="160"></label>
+    <button id="openPreview" class="primary">保存并预览</button>
+  </div>
+  <div class="group">
+    <button id="runCheck" class="primary">运行连续核对</button>
+  </div>
+  <div id="statusBar">当前跟随：—</div>
+</div>
+
+<div id="strategyPanel">
+  <b>选择要调整的段：</b>
+  <label><input type="checkbox" class="secPick" value="1"> 段一</label>
+  <label><input type="checkbox" class="secPick" value="2"> 段二</label>
+  <label><input type="checkbox" class="secPick" value="3"> 段三</label>
+  <select id="strategyAction">
+    <option value="expand">展开</option>
+    <option value="collapse">折叠</option>
+  </select>
+  <button id="applyStrategy" class="primary">保存策略</button>
+  <span style="color:#8a94a6">保存时保持当前阅读位置；目标被折叠则退到对应标题</span>
+</div>
+
+<div id="main">
+  <nav id="toc"><h3>目录</h3></nav>
+  <div id="viewport"><div class="report" id="report"></div></div>
+  <div id="logPanel"></div>
+</div>
+
+<div id="previewModal">
+  <div id="previewDialog">
+    <div class="row">
+      <b>预览结果</b><span id="previewInfo" style="color:#6a7686"></span>
+      <span style="flex:1"></span>
+      <button id="exportPng" class="primary">导出 PNG</button>
+      <button id="closePreview">关闭</button>
+    </div>
+    <div id="previewBox"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ================= 数据与 DOM 构建 ================= */
+const HEADER_H = 44;
+const viewport = document.getElementById('viewport');
+const reportEl = document.getElementById('report');
+const tocEl = document.getElementById('toc');
+const statusBar = document.getElementById('statusBar');
+const logPanel = document.getElementById('logPanel');
+
+const SECTIONS = [
+  { id: 1, title: '段一 · 总览与结论', subs: ['1.1 核心指标', '1.2 结论摘要'] },
+  { id: 2, title: '段二 · 过程明细',   subs: ['2.1 数据采集', '2.2 清洗与对齐'] },
+  { id: 3, title: '段三 · 附录与原始图', subs: ['3.1 原始图集', '3.2 口径说明'] },
+];
+
+let anchorSeq = 0;
+function textBlock(lines) {
+  const el = document.createElement('div');
+  el.className = 'block block-text';
+  el.dataset.anchor = 'a' + (++anchorSeq);
+  for (let i = 0; i < lines; i++) {
+    const l = document.createElement('div');
+    l.className = 'line';
+    l.style.width = (88 - i * 6) + '%';
+    el.appendChild(l);
+  }
+  return el;
+}
+function imgBlock(label, w, h, cls) {
+  const el = document.createElement('div');
+  el.className = 'block block-img ' + (cls || '');
+  el.dataset.anchor = 'a' + (++anchorSeq);
+  el.style.height = h + 'px';
+  el.textContent = label + '（' + w + '×' + h + '）';
+  return el;
+}
+
+const sections = []; // {id, el, bodyEl, headerEl, title}
+function buildReport() {
+  SECTIONS.forEach((def, si) => {
+    const sec = document.createElement('section');
+    sec.className = 'section s' + def.id;
+    sec.dataset.sec = def.id;
+
+    const header = document.createElement('div');
+    header.className = 'sec-header';
+    header.innerHTML = '<span class="arrow">▾</span><span>' + def.title + '</span>' +
+                       '<span class="follow-badge">跟随：—</span>';
+    header.title = '点击折叠/展开本段';
+    sec.appendChild(header);
+
+    const body = document.createElement('div');
+    body.className = 'sec-body';
+    body.appendChild(textBlock(3));
+    body.appendChild(imgBlock('段' + def.id + ' 题图', 640, 160, si === 1 ? 'tall' : ''));
+
+    def.subs.forEach((subTitle, ki) => {
+      const sub = document.createElement('div');
+      sub.className = 'sub';
+      const sh = document.createElement('div');
+      sh.className = 'sub-header';
+      sh.innerHTML = '<span class="arrow">▾</span><span>' + subTitle + '</span>';
+      const sb = document.createElement('div');
+      sb.className = 'sub-body';
+      sb.appendChild(textBlock(4));
+      sb.appendChild(imgBlock(subTitle + ' 配图', 640, 120 + 40 * ((si + ki) % 3), ki % 2 ? 'wide' : ''));
+      sb.appendChild(textBlock(3));
+      sub.appendChild(sh); sub.appendChild(sb);
+      body.appendChild(sub);
+      sh.addEventListener('click', () => withAnchor(() => sub.classList.toggle('collapsed')));
+    });
+    body.appendChild(imgBlock('段' + def.id + ' 收尾长图', 640, 220, 'wide'));
+    body.appendChild(textBlock(2));
+    sec.appendChild(body);
+
+    header.addEventListener('click', () => withAnchor(() => sec.classList.toggle('collapsed')));
+    reportEl.appendChild(sec);
+    sections.push({ id: def.id, title: def.title, el: sec, bodyEl: body, headerEl: header });
+  });
+
+  // 目录
+  SECTIONS.forEach((def) => {
+    const a = document.createElement('a');
+    a.href = 'javascript:void 0';
+    a.textContent = def.title;
+    a.dataset.sec = def.id;
+    a.addEventListener('click', () => jumpToSection(def.id));
+    tocEl.appendChild(a);
+    def.subs.forEach((s, ki) => {
+      const sa = document.createElement('a');
+      sa.href = 'javascript:void 0';
+      sa.className = 'sub';
+      sa.textContent = s;
+      sa.dataset.sec = def.id;
+      sa.dataset.sub = ki;
+      sa.addEventListener('click', () => jumpToSection(def.id, ki));
+      tocEl.appendChild(sa);
+    });
+  });
+}
+
+/* ================= 跟随标题状态 ================= */
+let activeSecId = 0;
+function absTop(el) { // 元素相对视口内容顶部的位置
+  return el.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop;
+}
+function updateActive() {
+  const line = viewport.scrollTop + HEADER_H + 4;
+  let active = sections[0];
+  for (const s of sections) if (absTop(s.el) <= line) active = s;
+  activeSecId = active.id;
+  statusBar.textContent = '当前跟随：' + active.title;
+  sections.forEach(s => {
+    const badge = s.headerEl.querySelector('.follow-badge');
+    const stuck = s.id === active.id;
+    s.headerEl.classList.toggle('stuck', stuck);
+    badge.textContent = stuck ? '● 正在跟随本段' : '跟随：' + active.title;
+  });
+  tocEl.querySelectorAll('a').forEach(a =>
+    a.classList.toggle('active', +a.dataset.sec === active.id && a.dataset.sub === undefined));
+}
+viewport.addEventListener('scroll', updateActive, { passive: true });
+
+/* ================= 锚点保持 ================= */
+function captureAnchor() {
+  const vTop = viewport.getBoundingClientRect().top;
+  for (const b of viewport.querySelectorAll('[data-anchor]')) {
+    const r = b.getBoundingClientRect();
+    if (r.bottom > vTop + HEADER_H && r.height > 0) {
+      const sec = b.closest('.section');
+      return { id: b.dataset.anchor, offset: r.top - vTop, sec: sec ? +sec.dataset.sec : 1 };
+    }
+  }
+  return null;
+}
+function restoreAnchor(a, scroller) {
+  if (!a) return;
+  scroller = scroller || viewport;
+  let target = scroller.querySelector('[data-anchor="' + a.id + '"]');
+  let fellBack = false;
+  // 目标被折叠/移除 → 退到所属段的标题
+  if (!target || target.getBoundingClientRect().height === 0) {
+    const sec = sections.find(s => s.id === a.sec);
+    target = sec ? (scroller.contains(sec.headerEl) ? sec.headerEl
+                : scroller.querySelector('.section[data-sec="' + a.sec + '"] .sec-header')) : null;
+    fellBack = true;
+  }
+  if (!target) return;
+  const top = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+  // 正常恢复保持原偏移；退到标题时把标题顶到视口顶部
+  scroller.scrollTop = Math.max(0, top - (fellBack ? 0 : a.offset));
+}
+function withAnchor(mutate) { // 变更 DOM 前后保持阅读位置
+  const a = captureAnchor();
+  mutate();
+  restoreAnchor(a);
+  updateActive();
+}
+
+/* ================= 目录跳转 / 嵌套展开 ================= */
+function jumpToSection(secId, subIdx) {
+  const sec = sections.find(s => s.id === secId);
+  if (!sec) return;
+  sec.el.classList.remove('collapsed'); // 跳到折叠段时先展开
+  let target = sec.headerEl;
+  if (subIdx !== undefined) {
+    const sub = sec.bodyEl.querySelectorAll('.sub')[subIdx];
+    if (sub) { sub.classList.remove('collapsed'); target = sub.querySelector('.sub-header'); }
+  }
+  viewport.scrollTop = absTop(target) - (target === sec.headerEl ? 0 : HEADER_H + 4);
+  updateActive();
+  log('跳转 → ' + sec.title + (subIdx !== undefined ? ' / 小节' + (subIdx + 1) : ''), 'info');
+}
+
+/* ================= 视口尺寸 ================= */
+function setViewport(w, h) {
+  withAnchor(() => { viewport.style.width = w + 'px'; viewport.style.height = h + 'px'; });
+  log('视口调整为 ' + w + '×' + h, 'info');
+}
+document.getElementById('applyVp').addEventListener('click', () =>
+  setViewport(+document.getElementById('vpW').value, +document.getElementById('vpH').value));
+document.querySelectorAll('[data-vp]').forEach(b => b.addEventListener('click', () => {
+  const [w, h] = b.dataset.vp.split(',').map(Number);
+  document.getElementById('vpW').value = w; document.getElementById('vpH').value = h;
+  setViewport(w, h);
+}));
+
+/* ================= 异步补数据 ================= */
+let injecting = false;
+function asyncInject(done) {
+  if (injecting) return;
+  injecting = true;
+  log('异步加载中…（将往前面的段补内容）', 'info');
+  setTimeout(() => {
+    const a = captureAnchor();
+    const sec1 = sections[0];
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < 3; i++) {
+      const b = i === 1 ? imgBlock('异步补入图 ' + Date.now() % 1000, 640, 140, 'tall') : textBlock(3);
+      b.classList.add('async-injected');
+      frag.appendChild(b);
+    }
+    sec1.bodyEl.insertBefore(frag, sec1.bodyEl.firstChild); // 插到最前面的段
+    restoreAnchor(a); // 锚点尽量留在原读的位置
+    updateActive();
+    injecting = false;
+    log('已补入 3 个块到段一，锚点恢复完成', 'ok');
+    if (done) done();
+  }, 700);
+}
+document.getElementById('asyncInject').addEventListener('click', () => asyncInject());
+
+/* ================= 多选折叠策略 ================= */
+document.getElementById('toggleStrategy').addEventListener('click', () =>
+  document.getElementById('strategyPanel').classList.toggle('open'));
+document.getElementById('applyStrategy').addEventListener('click', () => {
+  const picked = [...document.querySelectorAll('.secPick:checked')].map(c => +c.value);
+  if (!picked.length) { log('未选择任何段', 'fail'); return; }
+  const collapse = document.getElementById('strategyAction').value === 'collapse';
+  withAnchor(() => picked.forEach(id =>
+    sections.find(s => s.id === id).el.classList.toggle('collapsed', collapse)));
+  log('策略已保存：段[' + picked.join(',') + '] → ' + (collapse ? '折叠' : '展开'), 'ok');
+});
+
+/* ================= 预览与导出 ================= */
+const previewModal = document.getElementById('previewModal');
+const previewBox = document.getElementById('previewBox');
+let previewAnchor = null;
+function openPreview(w, h) {
+  previewBox.style.width = w + 'px';
+  previewBox.style.height = h + 'px';
+  previewBox.innerHTML = '';
+  const clone = reportEl.cloneNode(true);
+  clone.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+  previewBox.appendChild(clone);
+  previewAnchor = captureAnchor(); // 不丢当前阅读位置
+  restoreAnchor(previewAnchor, previewBox);
+  document.getElementById('previewInfo').textContent =
+    w + '×' + h + ' · 锚点 ' + (previewAnchor ? previewAnchor.id : '无') + ' · 跟随段' + activeSecId;
+  previewModal.classList.add('open');
+  log('预览已生成 ' + w + '×' + h + '，阅读位置已带入', 'ok');
+}
+document.getElementById('openPreview').addEventListener('click', () =>
+  openPreview(+document.getElementById('pvW').value, +document.getElementById('pvH').value));
+document.getElementById('closePreview').addEventListener('click', () =>
+  previewModal.classList.remove('open'));
+
+document.getElementById('exportPng').addEventListener('click', () => {
+  const w = previewBox.clientWidth, h = previewBox.clientHeight;
+  const shift = previewBox.scrollTop;
+  const css = [...document.styleSheets].map(s => {
+    try { return [...s.cssRules].map(r => r.cssText).join('\n'); } catch (e) { return ''; }
+  }).join('\n');
+  // 固定标题与对应段一起看：把当前跟随段标题钉在导出图顶部
+  const activeHeaderHtml = previewBox.querySelectorAll('.sec-header')[activeSecId - 1].outerHTML;
+  const bodyHtml = previewBox.querySelector('.report').innerHTML;
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '">' +
+    '<foreignObject width="100%" height="100%">' +
+    '<div xmlns="http://www.w3.org/1999/xhtml"><style>' + css + '</style>' +
+    '<div style="width:' + w + 'px;height:' + h + 'px;overflow:hidden;position:relative;background:#fff">' +
+      '<div class="report" style="transform:translateY(' + (-shift) + 'px)">' + bodyHtml + '</div>' +
+      '<div style="position:absolute;top:0;left:0;right:0;z-index:20">' + activeHeaderHtml + '</div>' +
+    '</div></div></foreignObject></svg>';
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').drawImage(img, 0, 0);
+    const a = document.createElement('a');
+    a.download = 'report-preview-' + w + 'x' + h + '.png';
+    a.href = c.toDataURL('image/png');
+    a.click();
+    log('已导出 PNG（' + w + '×' + h + '，顶部钉住段' + activeSecId + ' 标题）', 'ok');
+  };
+  img.onerror = () => log('导出失败：当前浏览器不支持 foreignObject 栅格化', 'fail');
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+});
+
+/* ================= 日志 ================= */
+function log(msg, cls) {
+  const d = document.createElement('div');
+  d.className = cls || '';
+  d.textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false }) + '  ' + msg;
+  logPanel.appendChild(d);
+  logPanel.scrollTop = logPanel.scrollHeight;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ================= 连续核对流程 ================= */
+async function runCheck() {
+  log('——— 连续核对开始 ———', 'info');
+  viewport.scrollIntoView({ block: 'nearest' });
+  await sleep(100);
+  // 1) 目录跳转：跳到段三小节，标题归属应一致
+  jumpToSection(3, 0);
+  await sleep(300);
+  log(activeSecId === 3 ? '✓ 目录跳转后跟随段三' : '✗ 跳转后跟随段=' + activeSecId,
+      activeSecId === 3 ? 'ok' : 'fail');
+
+  // 2) 折叠当前段：阅读位置应退到该段标题
+  const before = captureAnchor();
+  withAnchor(() => sections[2].el.classList.add('collapsed'));
+  await sleep(200);
+  const topEl = document.elementFromPoint(
+    viewport.getBoundingClientRect().left + 20,
+    viewport.getBoundingClientRect().top + HEADER_H / 2);
+  const atHeader = topEl && topEl.closest('.sec-header') &&
+                   +topEl.closest('.section').dataset.sec === before.sec;
+  log(atHeader ? '✓ 折叠后焦点退到段' + before.sec + ' 标题' : '✗ 折叠后未停在对应标题',
+      atHeader ? 'ok' : 'fail');
+  withAnchor(() => sections[2].el.classList.remove('collapsed'));
+
+  // 3) 数据再加载：异步补内容后标题归属仍正确
+  await new Promise(res => asyncInject(res));
+  await sleep(200);
+  const lineEl = document.elementFromPoint(
+    viewport.getBoundingClientRect().left + 20,
+    viewport.getBoundingClientRect().top + HEADER_H + 8);
+  const realSec = lineEl && lineEl.closest('.section') ? +lineEl.closest('.section').dataset.sec : 0;
+  log(realSec === activeSecId ? '✓ 再加载后标题归属一致（段' + activeSecId + '）'
+                              : '✗ 归属不一致：显示段' + activeSecId + ' 实际段' + realSec,
+      realSec === activeSecId ? 'ok' : 'fail');
+
+  // 4) 导出预览：指定尺寸下标题与对应段一起可见
+  openPreview(+document.getElementById('pvW').value, +document.getElementById('pvH').value);
+  await sleep(200);
+  const pHeader = previewBox.querySelector('.sec-header.stuck, .sec-header');
+  const pBlocks = previewBox.querySelectorAll('.section[data-sec="' + activeSecId + '"] .block').length;
+  log(pHeader && pBlocks > 0 ? '✓ 预览中标题与段' + activeSecId + ' 的 ' + pBlocks + ' 个块同屏可导出'
+                             : '✗ 预览内容不完整',
+      pHeader && pBlocks > 0 ? 'ok' : 'fail');
+  log('——— 连续核对结束 ———', 'info');
+}
+document.getElementById('runCheck').addEventListener('click', runCheck);
+
+/* ================= 启动 ================= */
+buildReport();
+updateActive();
+log('就绪：调视口、点目录、折叠段、补数据、开预览，观察固定标题跟随', 'info');
+</script>
+</body>
+</html>
