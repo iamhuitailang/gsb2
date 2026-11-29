@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>打样素材可用性检查工具</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-title">
+      <h1>打样素材可用性检查</h1>
+      <p class="subtitle">按地区 / 日期 / 版面版本实时评估素材限制、区域规则与引用变更</p>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-report" class="btn">检查报告</button>
+      <button id="btn-export-json" class="btn btn-primary">导出 JSON</button>
+      <button id="btn-export-csv" class="btn">导出 CSV</button>
+      <button id="btn-reset" class="btn btn-ghost">重置草稿</button>
+    </div>
+  </header>
+
+  <section class="toolbar" aria-label="上下文设置">
+    <div class="field">
+      <label for="sel-region">目标地区</label>
+      <select id="sel-region"></select>
+    </div>
+    <div class="field">
+      <label for="sel-language">语言</label>
+      <select id="sel-language"></select>
+    </div>
+    <div class="field">
+      <label for="inp-date">有效日期</label>
+      <input type="date" id="inp-date" />
+    </div>
+    <div class="field field-grow">
+      <label for="inp-search">引用定位（素材名 / ID / 槽位）</label>
+      <input type="search" id="inp-search" placeholder="输入关键字，高亮所有版面中的匹配引用" />
+    </div>
+  </section>
+
+  <section class="legend" aria-label="状态说明">
+    <span class="legend-item"><i class="dot dot-ok"></i>可用</span>
+    <span class="legend-item"><i class="dot dot-warning"></i>预警（即将到期）</span>
+    <span class="legend-item"><i class="dot dot-blocked"></i>不可用</span>
+    <span class="legend-item"><i class="tag tag-material">素材本身限制</i></span>
+    <span class="legend-item"><i class="tag tag-rule">区域规则</i></span>
+    <span class="legend-item"><i class="tag tag-ref">版面引用变更</i></span>
+    <span id="summary-line" class="summary-line"></span>
+  </section>
+
+  <main class="main-grid">
+    <aside class="panel panel-materials" aria-label="素材库与规则">
+      <div class="panel-head">
+        <h2>素材库</h2>
+        <span id="materials-count" class="muted"></span>
+      </div>
+      <div id="material-list" class="material-list"></div>
+      <div class="panel-head panel-head-rules">
+        <h2>使用规则</h2>
+      </div>
+      <div id="rule-list" class="rule-list"></div>
+    </aside>
+
+    <section class="panel panel-preview" aria-label="版面预览与并排比较">
+      <div class="panel-head">
+        <h2>版面预览（原版 / 草稿并排）</h2>
+        <span class="muted">点击草稿侧任意引用可试换素材</span>
+      </div>
+      <div id="layout-wrap" class="layout-wrap"></div>
+    </section>
+  </main>
+
+  <!-- 素材替换弹层 -->
+  <div id="swap-modal" class="modal-mask" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="swap-title">
+      <h3 id="swap-title">试换素材</h3>
+      <p id="swap-context" class="muted"></p>
+      <label class="swap-picker-label" for="sel-swap-material">替换为</label>
+      <select id="sel-swap-material"></select>
+      <div class="swap-scope">
+        <label><input type="radio" name="swap-scope" value="single" checked /> 仅修改选中的这一次引用</label>
+        <label><input type="radio" name="swap-scope" value="version-all" /> 修改本版面内该素材的所有引用</label>
+      </div>
+      <p id="swap-preview" class="swap-preview"></p>
+      <div class="modal-actions">
+        <button id="btn-swap-cancel" class="btn btn-ghost">取消</button>
+        <button id="btn-swap-confirm" class="btn btn-primary">应用到草稿</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 检查报告弹层 -->
+  <div id="report-modal" class="modal-mask" hidden>
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="report-title">
+      <h3 id="report-title">版面素材检查报告</h3>
+      <p id="report-meta" class="muted"></p>
+      <div id="report-body" class="report-body"></div>
+      <div class="modal-actions">
+        <button id="btn-report-close" class="btn btn-ghost">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="src/engine.js"></script>
+  <script src="src/data.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
