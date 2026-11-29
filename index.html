@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>模块说明双视图核对台</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">双</span>
+    <div>
+      <div class="brand-title">模块说明双视图核对台</div>
+      <div class="brand-sub">装配顺序 / 阅读顺序 分开预览 · 改动后互报影响</div>
+    </div>
+  </div>
+
+  <div class="top-controls">
+    <label class="ctl">
+      <span>样例</span>
+      <select id="datasetSelect"></select>
+    </label>
+    <label class="ctl">
+      <span>版本</span>
+      <select id="versionSelect"></select>
+    </label>
+    <span id="modeBadge" class="mode-badge"></span>
+  </div>
+
+  <div class="top-actions">
+    <button id="btnPublish" class="btn primary" title="把当前草稿固化为已发布版本">发布版本</button>
+    <button id="btnUndo" class="btn" title="撤销草稿改动">↶ 撤销</button>
+    <button id="btnRedo" class="btn" title="重做">↷ 重做</button>
+    <button id="btnHistory" class="btn">历史/版本</button>
+    <button id="btnScenario" class="btn">复现场景</button>
+    <button id="btnExport" class="btn">导出</button>
+    <button id="btnReset" class="btn ghost danger" title="恢复样例初始数据">复位</button>
+  </div>
+</header>
+
+<div id="readonlyBar" class="banner readonly-banner hidden">
+  正在预览<strong>已发布的固定版本</strong>，内容只读；草稿仍在后台保留，切回「当前草稿」即可继续修改。
+</div>
+
+<div id="impactBar" class="banner impact-banner hidden"></div>
+
+<div id="pendingBar" class="banner pending-banner hidden"></div>
+
+<main class="layout">
+  <!-- 装配视图 -->
+  <section class="pane pane-asm" id="paneAsm">
+    <div class="pane-head asm-head">
+      <div>
+        <h2>装配视图 <small>按组装阶段排列</small></h2>
+        <div class="pane-hint">拖动卡片或用按钮挪动模块；阅读小节是手工维护的，不会被这里的改动改写。</div>
+      </div>
+      <div class="group-filter" id="groupFilter"></div>
+      <div class="pane-tools" style="margin-top:8px">
+        <button id="btnGroup" class="btn small">子组拆分 / 合并</button>
+      </div>
+    </div>
+    <div class="pane-body" id="asmBody"></div>
+  </section>
+
+  <!-- 阅读视图 -->
+  <section class="pane pane-read" id="paneRead">
+    <div class="pane-head read-head">
+      <div>
+        <h2>阅读视图 <small>按说明小节排列</small></h2>
+        <div class="pane-hint">小节可跨阶段（手工指定跨度）；装配位置调整后，本栏分节原样保留，问题在下方核对面板列出。</div>
+      </div>
+      <div class="pane-tools">
+        <button id="btnAddSection" class="btn small">＋ 新建小节</button>
+      </div>
+    </div>
+    <div class="pane-body" id="readBody"></div>
+  </section>
+
+  <!-- 定位/对照检视器 -->
+  <aside class="pane inspector" id="inspector">
+    <div class="pane-head insp-head"><h2>定位与版本对照</h2></div>
+    <div class="pane-body" id="inspectorBody"></div>
+  </aside>
+</main>
+
+<!-- 问题核对面板 -->
+<section class="issue-dock" id="issueDock">
+  <div class="dock-head" id="dockHead">
+    <div class="dock-title">
+      核对面板
+      <span class="chip chip-err" id="cntErr">0 先讲后用</span>
+      <span class="chip chip-warn" id="cntWarn">0 漏讲/漂移</span>
+      <span class="chip chip-info" id="cntInfo">0 提示</span>
+    </div>
+    <button class="btn small" id="btnToggleDock">收起</button>
+  </div>
+  <div class="dock-body" id="issueBody"></div>
+</section>
+
+<!-- 弹窗层 -->
+<div id="modalRoot" class="modal-root hidden">
+  <div class="modal-mask" data-close="1"></div>
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modalTitle"></h3>
+      <button class="modal-x" data-close="1">×</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="sample-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
