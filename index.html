@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>样册封面 · 安全边距排版检查器</title>
+<style>
+  :root{
+    --c-trim:#222; --c-bleed:#d33; --c-print:#2673d9; --c-safe:#1a9e4b;
+    --c-touch:#e6a23c; --c-over:#e0453a; --c-conflict:#b03060;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 "PingFang SC","Microsoft YaHei",sans-serif;background:#e8eaed;color:#222}
+  #app{display:flex;min-height:100vh}
+  /* ---------- 侧栏 ---------- */
+  #side{width:320px;flex:none;background:#fff;border-right:1px solid #ddd;padding:12px;overflow-y:auto;max-height:100vh;position:sticky;top:0}
+  #side h1{font-size:16px;margin:0 0 8px}
+  #side h2{font-size:13px;margin:14px 0 6px;color:#555;border-bottom:1px solid #eee;padding-bottom:4px}
+  .row{display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap}
+  .row label{min-width:64px;color:#555}
+  button{cursor:pointer;border:1px solid #bbb;background:#f7f7f7;border-radius:4px;padding:3px 10px;font-size:13px}
+  button:hover{background:#eee}
+  button.primary{background:#2673d9;border-color:#2673d9;color:#fff}
+  button.warn{background:#fff3e0;border-color:var(--c-touch)}
+  select,input[type=number],input[type=text],textarea{border:1px solid #ccc;border-radius:4px;padding:3px 6px;font-size:13px}
+  textarea{width:100%;min-height:54px;resize:vertical}
+  input[type=number]{width:72px}
+  .badge{display:inline-block;padding:0 8px;border-radius:10px;font-size:12px;color:#fff}
+  .b-ok{background:var(--c-safe)} .b-touch{background:var(--c-touch)} .b-over{background:var(--c-over)} .b-conflict{background:var(--c-conflict)}
+  .blk-item{padding:6px 8px;border:1px solid #ddd;border-radius:6px;margin:4px 0;cursor:pointer}
+  .blk-item.sel{border-color:#2673d9;background:#eef5ff}
+  .blk-item .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;display:inline-block;vertical-align:middle}
+  .conflict-box{border:1px solid var(--c-conflict);background:#fdeef4;border-radius:6px;padding:8px;margin:6px 0;font-size:13px}
+  .note-item{display:flex;justify-content:space-between;gap:6px;border-bottom:1px dashed #eee;padding:3px 0;font-size:13px}
+  .note-item button{padding:0 6px;font-size:12px}
+  .hint{font-size:12px;color:#888}
+  /* ---------- 画布 ---------- */
+  #stage{flex:1;overflow:auto;padding:30px;display:flex;gap:40px;align-items:flex-start;justify-content:center}
+  .view-col{display:flex;flex-direction:column;align-items:center;gap:8px}
+  .view-label{font-weight:600;color:#555}
+  .zoom-wrap{transform-origin:top left}
+  /* 页面:全部使用真实 mm 单位,保证屏幕与打印一致 */
+  .page{position:relative;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.25)}
+  .zone{position:absolute;pointer-events:none}
+  .z-bleed{border:1px dashed var(--c-bleed)}
+  .z-trim{border:1.5px solid var(--c-trim)}
+  .z-print{border:1px dashed var(--c-print)}
+  .z-safe{border:1.5px solid var(--c-safe);background:rgba(26,158,75,.05)}
+  .zlabel{position:absolute;font-size:9px;padding:0 3px;border-radius:2px;color:#fff;pointer-events:none;white-space:nowrap}
+  .zl-bleed{background:var(--c-bleed)} .zl-print{background:var(--c-print)} .zl-safe{background:var(--c-safe)}
+  .blk{position:absolute;cursor:move;border:1px solid transparent}
+  .blk:hover{border-color:#9cc3f0}
+  .blk.sel{border-color:#2673d9;outline:1px solid #2673d9}
+  .blk .txt{white-space:pre-wrap;word-break:break-all;line-height:1.4}
+  .blk.st-touch{background:rgba(230,162,60,.12)}
+  .blk.st-over{background:rgba(224,69,58,.08)}
+  .ovl{position:absolute;background:rgba(224,69,58,.35);pointer-events:none}
+  .ovl-touch{position:absolute;background:rgba(230,162,60,.35);pointer-events:none}
+  .note-badge{position:absolute;top:-8px;right:-8px;background:#7952b3;color:#fff;font-size:10px;border-radius:8px;padding:0 5px;pointer-events:none}
+  .legend{display:flex;gap:14px;font-size:12px;color:#555;flex-wrap:wrap}
+  .legend i{display:inline-block;width:12px;height:12px;margin-right:4px;vertical-align:-2px;border:1px solid}
+  /* ---------- 打印 ---------- */
+  #print-root{display:none}
+  @media print{
+    #app{display:none !important}
+    #print-root{display:block}
+    .page{box-shadow:none}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="side">
+    <h1>安全边距排版检查器</h1>
+
+    <h2>纸型</h2>
+    <div class="row">
+      <select id="paperSel"></select>
+      <button id="undoBtn" title="撤销纸型/样例切换">↩ 撤销</button>
+    </div>
+    <div class="row"><span class="hint" id="paperInfo"></span></div>
+
+    <h2>样例</h2>
+    <div class="row">
+      <button id="sample1">样例① 恰好贴边</button>
+      <button id="sample2">样例② 长标题换行</button>
+    </div>
+
+    <h2>文字块</h2>
+    <div class="row">
+      <button id="addTitle">+ 标题块</button>
+      <button id="addDesc">+ 说明块</button>
+    </div>
+    <div id="blkList"></div>
+
+    <div id="editor" style="display:none">
+      <h2>编辑选中块</h2>
+      <div class="row"><label>文字</label></div>
+      <textarea id="edText"></textarea>
+      <div class="row">
+        <label>字号(pt)</label><input type="number" id="edPt" step="0.5" min="5">
+        <label>宽(mm)</label><input type="number" id="edW" step="0.5" min="5">
+      </div>
+      <div class="row">
+        <label>对齐约束</label>
+        <label><input type="checkbox" id="edPinL"> 左贴安全区</label>
+        <label><input type="checkbox" id="edPinR"> 右贴安全区</label>
+      </div>
+      <div id="conflictBox"></div>
+      <div class="row"><button id="delBlk" class="warn">删除此块</button></div>
+      <h2>备注(跟随此区域)</h2>
+      <div class="row"><input type="text" id="noteText" placeholder="输入校对备注…" style="flex:1"><button id="addNote">添加</button></div>
+      <div id="noteList"></div>
+    </div>
+
+    <h2>检查状态</h2>
+    <div id="statusList"></div>
+
+    <h2>版本对比</h2>
+    <div class="row">
+      <button id="snapBtn">保存当前为快照</button>
+      <button id="cmpBtn" disabled>对比:关</button>
+    </div>
+    <div class="hint" id="snapInfo"></div>
+
+    <h2>导出</h2>
+    <div class="row"><button id="printBtn" class="primary">打印 / 导出打印视图</button></div>
+    <div class="hint">打印视图与屏幕预览使用同一套 mm 几何;打印时请选「实际大小 / 100%」。</div>
+
+    <h2>图例</h2>
+    <div class="legend">
+      <span><i style="border-color:var(--c-trim)"></i>裁切线</span>
+      <span><i style="border-color:var(--c-bleed)"></i>出血</span>
+      <span><i style="border-color:var(--c-print)"></i>可印区</span>
+      <span><i style="border-color:var(--c-safe)"></i>文字安全区</span>
+      <span><i style="border-color:var(--c-touch);background:rgba(230,162,60,.3)"></i>碰边</span>
+      <span><i style="border-color:var(--c-over);background:rgba(224,69,58,.3)"></i>越界</span>
+    </div>
+  </div>
+
+  <div id="stage"></div>
+</div>
+<div id="print-root"></div>
+
+<script>
+"use strict";
+/* ================= 配置 ================= */
+const PAPERS = {
+  A4:  {name:"A4 (210×297)",  w:210, h:297, bleed:3, printM:5,  safe:10},
+  K16: {name:"16开 (185×260)", w:185, h:260, bleed:3, printM:4,  safe:8 },
+};
+const PT2MM = 25.4/72, TOUCH_TOL = 1.0, EPS = 0.05;
+let PX_PER_MM = 96/25.4;
+(function(){const d=document.createElement("div");d.style.cssText="width:100mm;position:absolute;visibility:hidden";
+  document.body.appendChild(d);PX_PER_MM=d.offsetWidth/100;d.remove();})();
+
+/* ================= 状态 ================= */
+let uid=1;
+const nid=()=>"b"+(uid++);
+function mkBlock(kind,text,pt,x,y,w){return{id:nid(),kind,text,pt,x,y,w,pinL:false,pinR:false,rightOff:0,notes:[]};}
+
+let state, history=[], snapshot=null, compareOn=false, sel=null, zoom=1;
+
+function defaultState(){
+  const p=PAPERS.A4, sw=p.w-2*p.safe;
+  return {paper:"A4", blocks:[
+    Object.assign(mkBlock("title","2026 产品样册",28,0,10,sw*0.7),{pinL:true}),
+    Object.assign(mkBlock("desc","封面文字排版校对示例。拖动文字块、修改字号或文字,右侧会实时标出碰边与越界。",10.5,0,40,sw),{pinL:true,pinR:true,rightOff:0}),
+  ]};
+}
+function pushHistory(){history.push(JSON.stringify(state));if(history.length>50)history.shift();}
+function undo(){if(!history.length)return;state=JSON.parse(history.pop());sel=null;renderAll();}
+
+/* ================= 几何 / 检查 ================= */
+function safeSize(p){return{w:p.w-2*p.safe,h:p.h-2*p.safe};}
+function measureHeights(scope){
+  scope.querySelectorAll(".blk").forEach(el=>{
+    const b=findBlock(el.dataset.id, el.dataset.view==="old"?"old":"new");
+    if(b)b.hMm=el.offsetHeight/PX_PER_MM;
+  });
+}
+function findBlock(id,view){
+  const arr=(view==="old"&&snapshot)?snapshot.blocks:state.blocks;
+  return arr.find(b=>b.id===id);
+}
+function evaluate(b,p){
+  const sw=safeSize(p);
+  const edges=[
+    {side:"左",dist:b.x},{side:"右",dist:sw.w-(b.x+b.w)},
+    {side:"上",dist:b.y},{side:"下",dist:sw.h-(b.y+(b.hMm||0))},
+  ];
+  const over=edges.filter(e=>e.dist<-EPS);
+  const touch=edges.filter(e=>e.dist>=-EPS&&e.dist<=TOUCH_TOL);
+  let conflict=null;
+  if(b.pinL&&b.pinR){
+    const gap=sw.w-(b.x+b.w+b.rightOff);
+    if(Math.abs(gap)>EPS){
+      conflict={gap,msg:`「${b.text.slice(0,12)}…」左右约束冲突:左对齐要求左边距 ${b.x.toFixed(1)}mm,右对齐要求右边距 ${b.rightOff.toFixed(1)}mm,但当前纸型安全区宽 ${sw.w.toFixed(1)}mm、块宽 ${b.w.toFixed(1)}mm,两者相差 ${Math.abs(gap).toFixed(1)}mm,无法同时满足。`};
+    }
+  }
+  return{over,touch,conflict};
+}
+
+/* ================= 渲染 ================= */
+const stage=document.getElementById("stage");
+function el(tag,cls,parent){const e=document.createElement(tag);if(cls)e.className=cls;if(parent)parent.appendChild(e);return e;}
+
+function renderPage(st,container,view){
+  const p=PAPERS[st.paper], s=safeSize(p);
+  const page=el("div","page",container);
+  page.style.width=p.w+"mm";page.style.height=p.h+"mm";
+  const bleed=el("div","zone z-bleed",page);
+  bleed.style.cssText+=`left:${-p.bleed}mm;top:${-p.bleed}mm;width:${p.w+2*p.bleed}mm;height:${p.h+2*p.bleed}mm`;
+  el("div","zone z-trim",page).style.cssText+="left:0;top:0;width:100%;height:100%";
+  const pr=el("div","zone z-print",page);
+  pr.style.cssText+=`left:${p.printM}mm;top:${p.printM}mm;width:${p.w-2*p.printM}mm;height:${p.h-2*p.printM}mm`;
+  const sf=el("div","zone z-safe",page);
+  sf.style.cssText+=`left:${p.safe}mm;top:${p.safe}mm;width:${s.w}mm;height:${s.h}mm`;
+  const lbl=(cls,txt,parent,pos)=>{const l=el("div","zlabel "+cls,parent);l.textContent=txt;l.style.cssText+=pos;};
+  lbl("zl-bleed","出血 "+p.bleed+"mm",bleed,"left:0;top:0");
+  lbl("zl-print","可印区",pr,"left:0;top:0");
+  lbl("zl-safe","文字安全区",sf,"left:0;top:0");
+
+  st.blocks.forEach(b=>{
+    const ev=evaluate(b,p);
+    const d=el("div","blk",page);
+    d.dataset.id=b.id;d.dataset.view=view;
+    d.style.cssText=`left:${p.safe+b.x}mm;top:${p.safe+b.y}mm;width:${b.w}mm;font-size:${b.pt*PT2MM}mm;`;
+    if(ev.over.length)d.classList.add("st-over");else if(ev.touch.length)d.classList.add("st-touch");
+    if(sel&&sel.id===b.id&&sel.view===view)d.classList.add("sel");
+    const t=el("div","txt",d);t.textContent=b.text;
+    if(b.notes.length){const nb=el("div","note-badge",d);nb.textContent="💬"+b.notes.length;}
+    // 越界部分:红色高亮条
+    const h=b.hMm||0;
+    const strips=[];
+    if(b.x<-EPS)strips.push({x:0,y:0,w:-b.x,h});
+    if(b.x+b.w>s.w+EPS)strips.push({x:b.w-(b.x+b.w-s.w),y:0,w:b.x+b.w-s.w,h});
+    if(b.y<-EPS)strips.push({x:0,y:0,w:b.w,h:-b.y});
+    if(b.y+h>s.h+EPS)strips.push({x:0,y:h-(b.y+h-s.h),w:b.w,h:b.y+h-s.h});
+    strips.forEach(r=>{const o=el("div","ovl",d);
+      o.style.cssText=`left:${r.x}mm;top:${r.y}mm;width:${Math.max(r.w,0.5)}mm;height:${Math.max(r.h,0.5)}mm`;});
+    // 碰边部分:琥珀色细条(未越界时)
+    if(!ev.over.length)ev.touch.forEach(e=>{
+      const o=el("div","ovl-touch",d),T=0.8;
+      if(e.side==="左")o.style.cssText=`left:0;top:0;width:${T}mm;height:${h}mm`;
+      if(e.side==="右")o.style.cssText=`left:${b.w-T}mm;top:0;width:${T}mm;height:${h}mm`;
+      if(e.side==="上")o.style.cssText=`left:0;top:0;width:${b.w}mm;height:${T}mm`;
+      if(e.side==="下")o.style.cssText=`left:0;top:${h-T}mm;width:${b.w}mm;height:${T}mm`;
+    });
+    d.addEventListener("mousedown",ev2=>startDrag(ev2,b,view));
+    d.addEventListener("click",()=>{sel={id:b.id,view};renderAll();});
+  });
+  return page;
+}
+
+function renderAll(){
+  renderStage();
+  measureHeights(stage);   // 先测得实际文字高度
+  renderStage();           // 再用实测高度绘制碰边/越界标记
+  renderSidebar();
+  renderPrint();
+  updatePageSize();
+}
+function renderStage(){
+  stage.innerHTML="";
+  const cols=[];
+  if(compareOn&&snapshot)cols.push({st:snapshot,label:"旧版快照 · "+PAPERS[snapshot.paper].name,view:"old",ro:true});
+  cols.push({st:state,label:"当前版 · "+PAPERS[state.paper].name,view:"new",ro:false});
+  cols.forEach(c=>{
+    const col=el("div","view-col",stage);
+    el("div","view-label",col).textContent=c.label+(c.ro?"(只读)":"");
+    const zw=el("div","zoom-wrap",col);
+    zw.style.transform=`scale(${zoom})`;
+    renderPage(c.st,zw,c.view);
+    // 占位,防止缩放后重叠
+    const p=PAPERS[c.st.paper];
+    zw.style.width=p.w*PX_PER_MM*zoom+"px";
+    zw.style.height=p.h*PX_PER_MM*zoom+"px";
+  });
+}
+
+/* ================= 侧栏 ================= */
+const $=id=>document.getElementById(id);
+function renderSidebar(){
+  const p=PAPERS[state.paper],s=safeSize(p);
+  $("paperInfo").textContent=`成品 ${p.w}×${p.h}mm · 安全区 ${s.w.toFixed(0)}×${s.h.toFixed(0)}mm(内缩 ${p.safe}mm)`;
+  // 块列表 + 状态
+  const bl=$("blkList");bl.innerHTML="";
+  const sl=$("statusList");sl.innerHTML="";
+  state.blocks.forEach(b=>{
+    const ev=evaluate(b,p);
+    const it=el("div","blk-item"+(sel&&sel.id===b.id&&sel.view==="new"?" sel":""),bl);
+    const kind=b.kind==="title"?"标题":"说明";
+    it.innerHTML=`<span class="t">[${kind}] ${b.text.slice(0,16)||"(空)"}</span> `;
+    it.appendChild(statusBadge(ev));
+    it.onclick=()=>{sel={id:b.id,view:"new"};renderAll();};
+    const row=el("div",null,sl);
+    row.style.margin="3px 0";
+    row.appendChild(statusBadge(ev));
+    const det=[];
+    ev.over.forEach(e=>det.push(`${e.side}侧越界 ${(-e.dist).toFixed(1)}mm`));
+    if(!ev.over.length)ev.touch.forEach(e=>det.push(`${e.side}侧碰边(距 ${e.dist.toFixed(1)}mm)`));
+    if(ev.conflict)det.push("对齐约束冲突");
+    row.appendChild(document.createTextNode(" "+(det.join(";")||"在安全区内")));
+  });
+  renderEditor();
+  $("undoBtn").disabled=!history.length;
+  $("cmpBtn").disabled=!snapshot;
+  $("cmpBtn").textContent="对比:"+(compareOn?"开":"关");
+  $("snapInfo").textContent=snapshot?`快照:${PAPERS[snapshot.paper].name} · ${snapshot.blocks.length} 块 · ${snapshot.time}`:"尚未保存快照";
+}
+function statusBadge(ev){
+  const sp=document.createElement("span");
+  if(ev.conflict){sp.className="badge b-conflict";sp.textContent="冲突";}
+  else if(ev.over.length){sp.className="badge b-over";sp.textContent="越界";}
+  else if(ev.touch.length){sp.className="badge b-touch";sp.textContent="碰边";}
+  else{sp.className="badge b-ok";sp.textContent="安全";}
+  return sp;
+}
+function renderEditor(){
+  const ed=$("editor");
+  const b=sel?findBlock(sel.id,sel.view):null;
+  if(!b){ed.style.display="none";return;}
+  ed.style.display="block";
+  const ro=sel.view==="old";
+  $("edText").value=b.text;$("edText").disabled=ro;
+  $("edPt").value=b.pt;$("edPt").disabled=ro;
+  $("edW").value=+b.w.toFixed(1);$("edW").disabled=ro;
+  $("edPinL").checked=b.pinL;$("edPinL").disabled=ro;
+  $("edPinR").checked=b.pinR;$("edPinR").disabled=ro;
+  $("delBlk").style.display=ro?"none":"";
+  const p=PAPERS[sel.view==="old"?snapshot.paper:state.paper];
+  const ev=evaluate(b,p);
+  const cb=$("conflictBox");cb.innerHTML="";
+  if(ev.conflict){
+    const box=el("div","conflict-box",cb);
+    box.innerHTML=`<b>⚠ 对齐冲突</b><br>${ev.conflict.msg}<br>`;
+    if(!ro){
+      const bl=el("button",null,box);bl.textContent="保留左对齐";
+      bl.onclick=()=>{b.rightOff=safeSize(PAPERS[state.paper]).w-b.x-b.w;renderAll();};
+      const br=el("button",null,box);br.textContent="保留右对齐";br.style.marginLeft="6px";
+      br.onclick=()=>{b.x=safeSize(PAPERS[state.paper]).w-b.rightOff-b.w;renderAll();};
+    }
+  }
+  const nl=$("noteList");nl.innerHTML="";
+  b.notes.forEach((n,i)=>{
+    const it=el("div","note-item",nl);
+    it.innerHTML=`<span>📌 ${n.text}</span>`;
+    if(!ro){const del=el("button",null,it);del.textContent="删";
+      del.onclick=()=>{b.notes.splice(i,1);renderAll();};}
+  });
+  $("addNote").style.display=ro?"none":"";
+  $("noteText").style.display=ro?"none":"";
+}
+
+/* ================= 交互 ================= */
+function startDrag(e,b,view){
+  if(view==="old")return;
+  if(e.button!==0)return;
+  e.preventDefault();
+  sel={id:b.id,view};
+  const sx=e.clientX,sy=e.clientY,x0=b.x,y0=b.y;
+  function mv(ev){
+    b.x=+((x0+(ev.clientX-sx)/PX_PER_MM/zoom).toFixed(1));
+    b.y=+((y0+(ev.clientY-sy)/PX_PER_MM/zoom).toFixed(1));
+    renderAll();
+  }
+  function up(){document.removeEventListener("mousemove",mv);document.removeEventListener("mouseup",up);renderAll();}
+  document.addEventListener("mousemove",mv);
+  document.addEventListener("mouseup",up);
+}
+function applyPinsOnPaperChange(oldP,newP){
+  const os=safeSize(oldP),ns=safeSize(newP);
+  state.blocks.forEach(b=>{
+    if(b.pinL&&b.pinR){/* 保留 x 与 rightOff,冲突由检查器报出 */}
+    else if(b.pinR){b.x=+(ns.w-b.rightOff-b.w).toFixed(1);}
+    else if(!b.pinL){b.x=+(b.x*ns.w/os.w).toFixed(1);b.y=+(b.y*ns.h/os.h).toFixed(1);}
+  });
+}
+
+/* ================= 事件绑定 ================= */
+const paperSel=$("paperSel");
+Object.keys(PAPERS).forEach(k=>{const o=document.createElement("option");o.value=k;o.textContent=PAPERS[k].name;paperSel.appendChild(o);});
+paperSel.onchange=()=>{
+  pushHistory();
+  const old=PAPERS[state.paper];
+  state.paper=paperSel.value;
+  applyPinsOnPaperChange(old,PAPERS[state.paper]);
+  renderAll();
+};
+$("undoBtn").onclick=undo;
+document.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key==="z"){e.preventDefault();undo();}});
+$("addTitle").onclick=()=>{state.blocks.push(mkBlock("title","新标题",24,0,10,safeSize(PAPERS[state.paper]).w*0.6));renderAll();};
+$("addDesc").onclick=()=>{state.blocks.push(mkBlock("desc","新说明文字",10.5,0,60,safeSize(PAPERS[state.paper]).w*0.8));renderAll();};
+$("edText").oninput=e=>{const b=findBlock(sel.id,"new");if(b){b.text=e.target.value;renderAll();}};
+$("edPt").oninput=e=>{const b=findBlock(sel.id,"new");if(b){b.pt=+e.target.value||10;renderAll();}};
+$("edW").oninput=e=>{const b=findBlock(sel.id,"new");if(b){b.w=+e.target.value||10;renderAll();}};
+$("edPinL").onchange=e=>{const b=findBlock(sel.id,"new");if(b){b.pinL=e.target.checked;renderAll();}};
+$("edPinR").onchange=e=>{const b=findBlock(sel.id,"new");if(b){b.pinR=e.target.checked;
+  if(b.pinR)b.rightOff=+(safeSize(PAPERS[state.paper]).w-b.x-b.w).toFixed(1);renderAll();}};
+$("delBlk").onclick=()=>{pushHistory();state.blocks=state.blocks.filter(x=>x.id!==sel.id);sel=null;renderAll();};
+$("addNote").onclick=()=>{const b=findBlock(sel.id,"new");const v=$("noteText").value.trim();
+  if(b&&v){b.notes.push({text:v});$("noteText").value="";renderAll();}};
+$("snapBtn").onclick=()=>{snapshot=JSON.parse(JSON.stringify(state));snapshot.time=new Date().toLocaleString();renderAll();};
+$("cmpBtn").onclick=()=>{compareOn=!compareOn;renderAll();};
+$("printBtn").onclick=()=>window.print();
+
+/* ---- 样例 ---- */
+$("sample1").onclick=()=>{
+  pushHistory();
+  const p=PAPERS[state.paper],s=safeSize(p);
+  state.blocks=[
+    // 左、上恰好贴安全区边(距离 0 → 碰边)
+    Object.assign(mkBlock("title","2026 产品样册",28,0,0,s.w*0.7),{pinL:true}),
+    // 右缘恰好贴安全区右边
+    Object.assign(mkBlock("desc","本说明块右缘与文字安全区恰好相切,用于核对贴边判定与打印一致性。",10.5,s.w-90,50,90),{pinR:true,rightOff:0}),
+  ];
+  sel=null;renderAll();
+};
+$("sample2").onclick=()=>{
+  pushHistory();
+  const p=PAPERS[state.paper],s=safeSize(p);
+  state.blocks=[
+    Object.assign(mkBlock("title","2026 年度全系列工业产品样册 · 超长标题自动换行校验专用版本",32,0,0,s.w*0.55),{pinL:true}),
+    Object.assign(mkBlock("desc","长标题在安全区宽度内自动换行;换行后实际占用高度由浏览器实测,若下缘越出安全区会红色标记。",10.5,0,s.h-14,s.w*0.8),{pinL:true}),
+  ];
+  sel=null;renderAll();
+};
+
+/* ---- 打印:同几何独立渲染,scale=1 ---- */
+function renderPrint(){
+  const root=$("print-root");root.innerHTML="";
+  renderPage(state,root,"new");
+}
+let pageStyle=document.createElement("style");document.head.appendChild(pageStyle);
+function updatePageSize(){const p=PAPERS[state.paper];pageStyle.textContent=`@page{size:${p.w}mm ${p.h}mm;margin:0}`;}
+
+/* ================= 缩放(滚轮) ================= */
+stage.addEventListener("wheel",e=>{
+  if(!e.ctrlKey&&!e.metaKey)return;
+  e.preventDefault();
+  zoom=Math.min(3,Math.max(0.3,zoom*(e.deltaY<0?1.1:0.9)));
+  renderAll();
+},{passive:false});
+
+/* ================= 启动 ================= */
+state=defaultState();
+renderAll();
+</script>
+</body>
+</html>
