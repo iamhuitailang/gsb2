@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>展览名牌中外文批量修订</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">展</span>
+      <div>
+        <h1>展览名牌批量修订</h1>
+        <p class="subtitle">中外文拼写一处改、处处看 · 固定品牌与人名保留原样</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <div class="view-toggle" role="tablist" aria-label="视图切换">
+        <button id="viewSingle" class="toggle-btn" role="tab">单张预览</button>
+        <button id="viewBatch" class="toggle-btn" role="tab">整批对照</button>
+      </div>
+      <button id="undoBtn" class="btn btn-ghost" title="撤销上一次批量应用或导入">↶ 撤销</button>
+      <button id="exportBtn" class="btn btn-secondary">导出 JSON</button>
+      <button id="importBtn" class="btn btn-secondary">导入 JSON</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden />
+      <button id="guideBtn" class="btn btn-ghost" title="试改 → 部分应用 → 撤销 → 导出核对">演示指引</button>
+      <button id="resetBtn" class="btn btn-ghost">重置样例</button>
+    </div>
+  </header>
+
+  <section class="stats-bar" id="statsBar"><!-- 统计由 JS 注入 --></section>
+
+  <main class="layout">
+    <!-- 左栏：名牌区（单张 / 整批） -->
+    <section class="panel panel-badges" aria-label="名牌预览">
+      <div class="panel-head">
+        <h2 id="badgesPanelTitle">单张预览</h2>
+        <label class="projected-toggle" id="projectedToggleWrap" hidden>
+          <input type="checkbox" id="projectedToggle" />
+          显示应用后文本
+        </label>
+      </div>
+      <div id="badgeArea"><!-- 视图由 JS 注入 --></div>
+    </section>
+
+    <!-- 中栏：规则与例外 -->
+    <section class="panel panel-rules" aria-label="替换规则与例外">
+      <div class="panel-head"><h2>替换规则</h2></div>
+      <form id="ruleForm" class="rule-form">
+        <div class="form-row">
+          <label>查找
+            <input type="text" id="ruleFind" required placeholder="如 Co-op" />
+          </label>
+          <label>替换为
+            <input type="text" id="ruleReplace" required placeholder="如 Cooperative" />
+          </label>
+        </div>
+        <div class="form-row">
+          <label>限定字段
+            <select id="ruleField"></select>
+          </label>
+          <label>语言
+            <select id="ruleLang"></select>
+          </label>
+          <label class="check-label">
+            <input type="checkbox" id="ruleWholeWord" /> 完整词
+          </label>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">添加规则</button>
+      </form>
+      <ul class="rule-list" id="ruleList"></ul>
+
+      <div class="panel-head subsection-head"><h2>保留例外（品牌 / 人名）</h2></div>
+      <form id="protectedForm" class="rule-form">
+        <div class="form-row">
+          <label class="grow">固定拼写
+            <input type="text" id="protText" required placeholder="如 TechCorp" />
+          </label>
+          <label>语言
+            <select id="protLang"></select>
+          </label>
+        </div>
+        <div class="form-row">
+          <label class="grow">备注
+            <input type="text" id="protNote" placeholder="如 品牌拼写" />
+          </label>
+        </div>
+        <button type="submit" class="btn btn-secondary btn-block">添加例外</button>
+      </form>
+      <ul class="protected-list" id="protectedList"></ul>
+    </section>
+
+    <!-- 右栏：替换清单（预览范围 / 冲突决定） -->
+    <section class="panel panel-preview" aria-label="替换清单">
+      <div class="panel-head">
+        <h2>替换清单</h2>
+        <span class="hint" id="previewScopeHint"></span>
+      </div>
+      <div id="previewArea" class="preview-area"></div>
+    </section>
+  </main>
+
+  <section class="changelog-wrap">
+    <details>
+      <summary>变更日志（应用记录，导出后可核对变动范围）<span id="changelogCount" class="count-badge">0</span></summary>
+      <div class="changelog-table-wrap">
+        <table class="changelog-table">
+          <thead>
+            <tr><th>时间</th><th>名牌</th><th>字段</th><th>语言</th><th>原文</th><th>替换后</th><th>规则</th><th>来源</th></tr>
+          </thead>
+          <tbody id="changelogBody"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <!-- 操作演示指引 -->
+  <dialog id="guideDialog" class="guide-dialog">
+    <div class="guide-head">
+      <h3>操作演示：试改 → 部分应用 → 撤销 → 导出核对</h3>
+      <button class="btn btn-ghost" id="guideClose" aria-label="关闭">✕</button>
+    </div>
+    <ol class="guide-steps">
+      <li><b>先试改：</b>在中间栏增删规则或勾选「完整词」，右栏<em>替换清单</em>立即重算——只预览不落盘，红框表示多条规则命中同一处，需要你决定。</li>
+      <li><b>看重叠与连字符：</b>样例里 <code>AI-powered</code>、<code>艺术 / 艺术展</code>、<code>Co-op / op</code> 互相重叠；命中同一区间的规则会归为一组，选择「保留原样」或指定一条规则执行。</li>
+      <li><b>品牌与人名例外：</b><code>TechCorp</code>、<code>AI-powered</code>、<code>John Smith</code>、<code>Anna von Berg</code>、<code>美术馆</code> 被例外锁定，任何规则都不改动，清单中以灰色「例外」标出。</li>
+      <li><b>部分应用：</b>切到「整批对照」，勾选其中几张名牌后点「应用所选 N 张」；未选的名牌保持待处理，草稿继续保留。</li>
+      <li><b>手工例外不丢：</b>你在右栏做的每个「保留 / 执行某条」决定按「名牌+字段+语言+位置+命中词」记住，修改其他规则后仍然生效。</li>
+      <li><b>撤销：</b>顶部「撤销」回退最近一次批量应用或导入，文本与变更记录一起还原。</li>
+      <li><b>导出核对：</b>导出 JSON 后重新导入，名牌、规则、例外、手工决定和变更日志全部带回；变更日志逐条列出实际替换区间，可与预览清单对应核对。</li>
+    </ol>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
