@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>说明书外发版预览工具</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>说明书外发版预览工具</h1>
+  <div class="toolbar">
+    <button id="btn-export">导出外发版 HTML</button>
+    <button id="btn-validate">验证外发版</button>
+    <button id="btn-freeze">确认并冻结外发版</button>
+    <button id="btn-diff" disabled>与冻结版比较</button>
+    <button id="btn-undo" disabled>撤销</button>
+    <label class="reopen">打开外发版<input type="file" id="file-reopen" accept=".html,.htm"></label>
+    <span class="search-box">
+      <input type="search" id="search-input" placeholder="搜索外发内容…">
+      <span id="search-count"></span>
+    </span>
+    <button id="btn-copy">复制外发全文</button>
+  </div>
+  <div id="status-bar"></div>
+</header>
+
+<main>
+  <section id="pane-internal" class="pane">
+    <h2>内部稿 (完整)</h2>
+    <div id="internal-tree"></div>
+  </section>
+  <section id="pane-external" class="pane">
+    <h2>外发版预览 <span id="frozen-badge" class="badge hidden"></span></h2>
+    <div id="warnings-panel" class="hidden"></div>
+    <div id="external-view"></div>
+  </section>
+</main>
+
+<div id="modal-backdrop" class="hidden">
+  <div id="modal" role="dialog"></div>
+</div>
+
+<script src="sample-doc.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
