@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小样复称补录台账</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>小样复称补录台账</h1>
+    <p class="sub">补录不覆盖历史; 确认后才成为当前有效值, 公开查询只看已确认记录。</p>
+  </div>
+  <div class="actions">
+    <label class="toggle"><input type="checkbox" id="show-internal"> 显示待确认/已撤回(内部视图)</label>
+    <button id="btn-reset" class="ghost">重置为固定样例</button>
+  </div>
+</header>
+
+<main>
+  <nav id="samples" aria-label="小样列表"></nav>
+  <section id="detail" class="empty">选择左侧小样查看</section>
+</main>
+
+<dialog id="supplement-dialog">
+  <form method="dialog">
+    <h3>发起补录</h3>
+    <p class="context"></p>
+    <div class="field">
+      <label for="sup-value">补录称重 (g)</label>
+      <input id="sup-value" name="value_g" type="number" step="0.001" required>
+    </div>
+    <div class="field">
+      <label for="sup-time">测量时间</label>
+      <input id="sup-time" name="measured_at" type="datetime-local" required>
+    </div>
+    <div class="field">
+      <label for="sup-reason">更改原因 (必填)</label>
+      <textarea id="sup-reason" name="reason" required placeholder="例如: 天平复位后复称, 原始称重时小样未冷却"></textarea>
+    </div>
+    <div class="field">
+      <label for="sup-operator">操作人</label>
+      <input id="sup-operator" name="operator" required value="当班复核">
+    </div>
+    <p class="err"></p>
+    <div class="dialog-actions">
+      <button type="button" class="ghost" onclick="this.closest('dialog').close()">取消</button>
+      <button type="submit">登记为待确认</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/app.js"></script>
+</body>
+</html>
