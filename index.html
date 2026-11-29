@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>听写评分规则试算器</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <h1>听写评分规则试算器</h1>
+      <p class="subtitle">固定问答样例 · 对照参考规则修改草稿 · 定位每一项扣分对总分的影响</p>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- 左栏：样本与评分 -->
+    <section class="col col-left">
+      <div class="card">
+        <div class="card-head">
+          <h2>① 选择问答样例</h2>
+          <div id="sample-tabs" class="sample-tabs" role="tablist"></div>
+        </div>
+        <div id="sample-panel"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>② 评分结果与差异</h2>
+          <div class="tabs" id="result-tabs">
+            <button class="tab-btn" data-tab="diff">差异对照（核心）</button>
+            <button class="tab-btn" data-tab="ref">参考规则明细</button>
+            <button class="tab-btn" data-tab="draft">草稿规则明细</button>
+          </div>
+        </div>
+        <div id="result-panel"></div>
+      </div>
+    </section>
+
+    <!-- 右栏：规则编辑与冻结 -->
+    <section class="col col-right">
+      <div class="card">
+        <div class="card-head">
+          <h2>③ 规则配置</h2>
+          <div class="header-actions">
+            <button id="btn-reset-draft" class="btn btn-ghost" type="button">恢复为参考规则</button>
+            <button id="btn-save-draft" class="btn btn-primary" type="button">保存草稿</button>
+          </div>
+        </div>
+        <div id="draft-meta" class="meta-bar"></div>
+        <div id="rule-editor"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>④ 冻结结果与导出</h2>
+          <div class="header-actions">
+            <button id="btn-freeze" class="btn btn-primary" type="button">冻结当前全部评分</button>
+            <button id="btn-import" class="btn btn-ghost" type="button">导入快照</button>
+            <input type="file" id="import-file" accept="application/json,.json" hidden>
+          </div>
+        </div>
+        <p class="hint">冻结后规则再修改，快照内的扣分明细与总分保持不变；可导出 JSON 发给其他老师。</p>
+        <div id="freeze-panel"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
