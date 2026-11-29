@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>远程读稿演练 · 本地发言台</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">🎙️</span>
+      <div>
+        <h1>远程读稿演练 · 本地发言台</h1>
+        <p class="sub">不接麦克风、不联在线会议，仅模拟举手、插话与发言顺序</p>
+      </div>
+    </div>
+    <nav class="view-switch" id="view-switch">
+      <button class="nav-btn" data-view="home">选择视图</button>
+      <button class="nav-btn" data-view="host">主持人视图</button>
+      <button class="nav-btn" data-view="participant">参与者视图</button>
+      <span class="sync-badge" id="sync-badge" title="多标签页通过本地存储自动同步">本地同步就绪</span>
+    </nav>
+  </header>
+
+  <main id="app"></main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- 变动记录弹窗（两个视图共用） -->
+  <div class="modal-mask hidden" id="log-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>变动记录</h2>
+        <div class="modal-actions">
+          <label class="filter-line"><input type="checkbox" id="log-hide-blocked" /> 隐藏已拦截操作</label>
+          <button class="btn" data-close-modal>关闭</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <table class="log-table">
+          <thead>
+            <tr><th>#</th><th>时间</th><th>记录</th></tr>
+          </thead>
+          <tbody id="log-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/reducer.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/app.js"></script>
+  <script src="demo/demo.js"></script>
+  <script src="js/ui/host.js"></script>
+  <script src="js/ui/participant.js"></script>
+</body>
+</html>
