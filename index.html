@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>音标练习键盘</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>音标练习键盘</h1>
+
+  <section class="editor-section">
+    <div id="display" class="display" aria-label="编辑区"></div>
+    <div id="composition-indicator" class="composition"></div>
+    <div id="cluster-info" class="cluster-info"></div>
+    <div class="toolbar">
+      <button id="undo-btn">撤销</button>
+      <button id="redo-btn">重做</button>
+      <button id="clear-btn">清空</button>
+      <button id="verify-btn">校验</button>
+      <span id="status" class="status"></span>
+    </div>
+    <pre id="verify-result" class="verify-result"></pre>
+  </section>
+
+  <section>
+    <h2>键盘</h2>
+    <div id="layout-tabs" class="layout-tabs"></div>
+    <div id="keyboard" class="keyboard"></div>
+    <p class="hint">「附加标记」布局下:无选区时附加到光标前的字组;有选区时点击进入批量预览。</p>
+  </section>
+
+  <section id="batch-panel" class="batch-panel" hidden>
+    <h3 id="batch-title"></h3>
+    <ul id="batch-list"></ul>
+    <button id="batch-confirm">确认批量应用</button>
+    <button id="batch-cancel">取消</button>
+  </section>
+
+  <section>
+    <h2>已有短词</h2>
+    <div id="words" class="words"></div>
+  </section>
+
+  <section>
+    <h2>导出 / 导入</h2>
+    <div class="io">
+      <div>
+        <button id="export-btn">导出</button>
+        <textarea id="export-box" readonly placeholder="导出 JSON 显示在这里"></textarea>
+      </div>
+      <div>
+        <button id="import-btn">导入并校验</button>
+        <textarea id="import-box" placeholder="粘贴导出的 JSON"></textarea>
+      </div>
+    </div>
+  </section>
+
+  <!-- 隐藏输入框:承接物理键盘与输入法组合事件 -->
+  <textarea id="hidden-input" class="hidden-input" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="文本输入"></textarea>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
