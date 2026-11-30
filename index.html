@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>纸片小人嘴型对时台</title>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">口</span>
+    <div>
+      <h1>纸片小人嘴型对时台</h1>
+      <p class="sub">本地运行 · 无外部服务 · 波形 / 嘴型 / 角色同一时间基准</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button id="btnDemo" class="btn primary">生成演示工程</button>
+    <button id="btnOpenAudio" class="btn">导入音频</button>
+    <button id="btnImportCues" class="btn">导入嘴型清单</button>
+    <button id="btnSaveProject" class="btn">保存工程</button>
+    <button id="btnLoadProject" class="btn">读取工程</button>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- 左：角色预览 + 走带控制 + 时间轴 -->
+  <section class="center-col">
+    <div class="preview-card">
+      <div class="char-wrap">
+        <canvas id="charCanvas" width="300" height="300"></canvas>
+        <div class="char-badge" id="charBadge">A · 闭嘴</div>
+      </div>
+      <div class="transport">
+        <div class="transport-row">
+          <button id="btnStop" class="btn icon" title="停止并回到开头">⏹</button>
+          <button id="btnPlay" class="btn icon big" title="播放 / 暂停（空格）">▶</button>
+          <button id="btnFrameBack" class="btn icon" title="上一帧（←）">⏪</button>
+          <button id="btnFrameFwd" class="btn icon" title="下一帧（→）">⏩</button>
+          <label class="speed">速度
+            <select id="selRate">
+              <option value="0.25">0.25×</option>
+              <option value="0.5">0.5×</option>
+              <option value="0.75">0.75×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.25">1.25×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2×</option>
+            </select>
+          </label>
+        </div>
+        <div class="transport-row time-row">
+          <input id="seekTime" class="time-input" value="0:00.000" spellcheck="false">
+          <span class="time-sep">/</span>
+          <span id="durTime" class="time-dur">0:00.000</span>
+          <span id="frameReadout" class="frame-readout">帧 0</span>
+        </div>
+        <div class="transport-row blink-hint" id="audioMeta">尚未导入音频 —— 可先点「生成演示工程」体验完整流程</div>
+      </div>
+    </div>
+
+    <div class="timeline-card">
+      <div class="timeline-toolbar">
+        <div class="tool-group">
+          <label>重叠规则
+            <select id="selOverlap">
+              <option value="later">后者覆盖（新嘴型赢）</option>
+              <option value="earlier">前者优先（旧嘴型赢）</option>
+              <option value="split">重叠中点平分</option>
+            </select>
+          </label>
+          <label>默认过渡(秒)
+            <input id="inpTransition" type="number" min="0" step="0.01" value="0.08" class="num small">
+          </label>
+          <label class="check"><input type="checkbox" id="chkSnap" checked> 吸附帧</label>
+        </div>
+        <div class="tool-group">
+          <button id="btnZoomOut" class="btn icon" title="缩小">－</button>
+          <button id="btnZoomFit" class="btn" title="适配全长">适配</button>
+          <button id="btnZoomIn" class="btn icon" title="放大">＋</button>
+        </div>
+      </div>
+      <div class="timeline-scroll">
+        <canvas id="timelineCanvas"></canvas>
+      </div>
+      <div class="legend">
+        <span><i class="swatch" data-v="A"></i>A 闭嘴</span>
+        <span><i class="swatch" data-v="B"></i>B 微开</span>
+        <span><i class="swatch" data-v="C"></i>C 中开</span>
+        <span><i class="swatch" data-v="D"></i>D 大开</span>
+        <span><i class="swatch" data-v="E"></i>E 咧嘴</span>
+        <span><i class="swatch" data-v="F"></i>F 拢圆</span>
+        <span><i class="swatch" data-v="G"></i>G 咬唇</span>
+        <span class="legend-warn"><i class="hatch-sample"></i>重叠 / 超时长 / 过短告警</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 右：安排表 / 对照检查 / 导出 -->
+  <aside class="sidebar">
+    <details class="panel" open>
+      <summary>嘴型安排</summary>
+      <div class="panel-body">
+        <div class="row-between">
+          <label>新块嘴型
+            <select id="selNewViseme"></select>
+          </label>
+          <button id="btnAddAtPlayhead" class="btn">在播放头添加</button>
+        </div>
+        <div class="nudge-box">
+          <span class="nudge-label">批量微调选中段：</span>
+          <button class="btn" data-nudge="-0.1">−100ms</button>
+          <button class="btn" data-nudge="-0.01">−10ms</button>
+          <button class="btn" data-nudge="0.01">+10ms</button>
+          <button class="btn" data-nudge="0.1">+100ms</button>
+          <button id="btnDeleteSel" class="btn danger">删除选中</button>
+        </div>
+        <div class="table-wrap">
+          <table id="cueTable">
+            <thead>
+              <tr><th>#</th><th>开始</th><th>结束</th><th>嘴型</th><th>过渡(s)</th><th></th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="hint">提示：时间轴上可拖动整块或左右边界；按住 Ctrl / ⌘ 点击多选，空白处拖拽框选；双击空白处在播放头附近新建嘴型。</p>
+      </div>
+    </details>
+
+    <details class="panel" open>
+      <summary>对照录音与检查</summary>
+      <div class="panel-body">
+        <div class="row-between">
+          <button id="btnOpenAlt" class="btn">导入对照录音</button>
+          <div class="radio-pair">
+            <label class="check"><input type="radio" name="activeAudio" value="primary" checked> 主录音</label>
+            <label class="check"><input type="radio" name="activeAudio" value="alt" disabled> 对照</label>
+          </div>
+        </div>
+        <div id="altMeta" class="muted">未导入对照录音。同一份嘴型安排可套到另一段录音上校对。</div>
+        <ul id="warningList" class="warning-list"></ul>
+      </div>
+    </details>
+
+    <details class="panel" open>
+      <summary>导出与逐帧预览</summary>
+      <div class="panel-body">
+        <div class="row-between">
+          <label>帧率 FPS
+            <input id="inpFps" type="number" min="1" max="120" step="1" value="24" class="num small">
+          </label>
+          <label>最短可见时长(s)
+            <input id="inpMinDur" type="number" min="0" step="0.01" value="0.05" class="num small">
+          </label>
+        </div>
+        <div class="export-grid">
+          <button id="btnExportFramesJson" class="btn">帧清单 JSON</button>
+          <button id="btnExportFramesCsv" class="btn">帧清单 CSV</button>
+          <button id="btnExportCuesJson" class="btn">嘴型安排 JSON</button>
+          <button id="btnExportCuesCsv" class="btn">嘴型安排 CSV</button>
+          <button id="btnExportSprite" class="btn">精灵图 PNG</button>
+          <label class="check embed-check"><input type="checkbox" id="chkEmbed"> 工程内嵌音频</label>
+        </div>
+        <div class="frame-preview-head">
+          <span>逐帧预览（点击任意帧跳转）</span>
+          <div>
+            <button id="btnPagePrev" class="btn icon">‹</button>
+            <span id="pageInfo">0 / 0</span>
+            <button id="btnPageNext" class="btn icon">›</button>
+          </div>
+        </div>
+        <div id="frameGrid" class="frame-grid"></div>
+      </div>
+    </details>
+  </aside>
+</main>
+
+<!-- 隐藏文件输入 -->
+<input type="file" id="fileAudio" accept="audio/*,.wav,.mp3,.ogg,.m4a,.aac,.flac" hidden>
+<input type="file" id="fileAlt" accept="audio/*,.wav,.mp3,.ogg,.m4a,.aac,.flac" hidden>
+<input type="file" id="fileCues" accept=".json,.csv,.txt" hidden>
+<input type="file" id="fileProject" accept=".json" hidden>
+
+<script src="js/shapes.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/character.js"></script>
+<script src="js/timeline.js"></script>
+<script src="js/export.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

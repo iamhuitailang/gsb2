@@ -1,0 +1,11 @@
+{
+  "app": "paper-lipsync",
+  "note": "嘴型清单导入样例：字段名兼容 begin/to/shape/fade，时间支持时间码字符串或秒数，也可用 duration 代替 end",
+  "cues": [
+    { "start": "0:00.180", "end": "0:00.420", "viseme": "D", "transition": 0.06 },
+    { "start": "0:00.420", "end": "0:00.600", "shape": "mid", "fade": 0.06 },
+    { "begin": 0.6, "to": 0.9, "mouth": "round" },
+    { "start": 0.9, "duration": 0.2, "viseme": "ee" },
+    { "start": 1.32, "end": 1.5, "viseme": "bite", "transition": 0.05 }
+  ]
+}
