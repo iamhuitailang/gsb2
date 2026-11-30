@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>机房开机演练 · 可回放面板</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#171e2e; --panel2:#1d2638; --line:#2a3550;
+    --txt:#dbe4f5; --dim:#8b98b5; --ok:#34d399; --bad:#f87171; --warn:#fbbf24;
+    --accent:#60a5fa; --accent2:#3b82f6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.6 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  header{display:flex;align-items:center;gap:16px;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+  header h1{font-size:17px;margin:0;white-space:nowrap}
+  .tabs{display:flex;gap:6px}
+  .tabs button{background:transparent;border:1px solid var(--line);color:var(--dim);padding:6px 16px;border-radius:6px;cursor:pointer;font-size:14px}
+  .tabs button.active{background:var(--accent2);border-color:var(--accent2);color:#fff}
+  main{padding:16px 20px}
+  .view{display:none}
+  .view.active{display:block}
+  .grid{display:grid;grid-template-columns:300px 1fr 340px;gap:16px;align-items:start}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .card h2{font-size:14px;margin:0 0 10px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
+  /* 开关面板 */
+  .sw-row{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;background:var(--panel2)}
+  .sw-row .name{font-weight:600}
+  .sw-row .dep{font-size:12px;color:var(--dim)}
+  .toggle{width:52px;height:26px;border-radius:13px;background:#3a4560;position:relative;cursor:pointer;transition:background .15s;flex:none}
+  .toggle::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#cbd5e1;transition:left .15s}
+  .toggle.on{background:var(--ok)}
+  .toggle.on::after{left:29px;background:#fff}
+  .toggle.disabled{opacity:.45;cursor:not-allowed}
+  .sw-state{font-size:12px;width:2.2em;text-align:center;flex:none}
+  .sw-state.on{color:var(--ok)} .sw-state.off{color:var(--dim)}
+  /* 步骤 */
+  .step{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:8px;background:var(--panel2);cursor:pointer}
+  .step .t{font-weight:600}
+  .step .req{font-size:12px;color:var(--dim)}
+  .step .res{font-size:12px;color:var(--ok)}
+  .step.done{border-left:4px solid var(--ok)}
+  .step.next{border-left:4px solid var(--accent);background:#22304a}
+  .step.pending{opacity:.75}
+  .step.failed{border-left:4px solid var(--bad)}
+  .group-title{font-size:13px;color:var(--dim);margin:14px 0 6px;border-bottom:1px dashed var(--line);padding-bottom:4px}
+  /* 控件 */
+  .btn{background:var(--accent2);color:#fff;border:none;border-radius:6px;padding:8px 14px;cursor:pointer;font-size:14px;margin:0 6px 8px 0}
+  .btn:hover{filter:brightness(1.1)}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}
+  .btn.warn{background:#b45309}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .alert{border:1px solid var(--bad);background:#3a1d22;border-radius:8px;padding:10px 12px;margin-bottom:10px}
+  .alert.ok{border-color:var(--ok);background:#12362b}
+  .alert.info{border-color:var(--accent);background:#16263f}
+  .alert h3{margin:0 0 6px;font-size:14px}
+  .diff{font-family:ui-monospace,Menlo,monospace;font-size:13px}
+  .diff b{color:var(--bad)} .diff i{color:var(--ok);font-style:normal}
+  /* 日志 */
+  .log{max-height:320px;overflow:auto;font-size:13px}
+  .log .ev{padding:4px 8px;border-radius:6px;margin-bottom:3px;background:var(--panel2);border-left:3px solid var(--line)}
+  .log .ev.step{border-left-color:var(--ok)}
+  .log .ev.manual{border-left-color:var(--warn)}
+  .log .ev.stop{border-left-color:var(--bad)}
+  .log .ev.cur{outline:1px solid var(--accent)}
+  .log .time{color:var(--dim);font-size:11px;margin-right:6px}
+  /* 回放 */
+  .replay-bar{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  input[type=range]{flex:1;min-width:160px}
+  .drill-item{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:8px;background:var(--panel2);cursor:pointer}
+  .drill-item:hover{border-color:var(--accent)}
+  .drill-item.sel{border-color:var(--accent);background:#22304a}
+  .badge{display:inline-block;font-size:11px;padding:1px 8px;border-radius:10px;background:#2a3550;color:var(--dim);margin-left:8px}
+  .badge.ok{color:var(--ok)} .badge.bad{color:var(--bad)} .badge.warn{color:var(--warn)}
+  textarea{width:100%;min-height:260px;background:#0b0f1a;color:var(--txt);border:1px solid var(--line);border-radius:8px;font:12px/1.5 ui-monospace,Menlo,monospace;padding:10px}
+  .hint{color:var(--dim);font-size:12px}
+  .row{display:flex;gap:16px;flex-wrap:wrap}
+  .row>div{flex:1;min-width:280px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔌 机房开机演练 · 可回放面板</h1>
+  <div class="tabs">
+    <button data-view="live" class="active">演练</button>
+    <button data-view="replay">回放 / 历史</button>
+    <button data-view="script">步骤清单</button>
+  </div>
+  <span class="hint" id="hdrHint"></span>
+</header>
+
+<main>
+  <!-- ============ 演练视图 ============ -->
+  <section id="view-live" class="view active">
+    <div class="grid">
+      <div class="card">
+        <h2>开关面板（可手动拨动）</h2>
+        <div id="liveSwitches"></div>
+        <div class="hint">开关有依赖关系：上级断开时下级自动断开；上级未合时下级无法合闸。</div>
+      </div>
+      <div class="card">
+        <h2>步骤 <span class="badge" id="liveVer"></span></h2>
+        <div id="liveAlert"></div>
+        <div id="liveSteps"></div>
+        <div id="livePreview"></div>
+      </div>
+      <div class="card">
+        <h2>控制</h2>
+        <div>
+          <button class="btn" id="btnStep">单步执行</button>
+          <button class="btn" id="btnAuto">自动执行</button>
+          <button class="btn ghost" id="btnPause" disabled>暂停</button>
+          <button class="btn ghost" id="btnResume" disabled>继续</button>
+        </div>
+        <div>
+          <button class="btn warn" id="btnFix" disabled>恢复为预期状态</button>
+          <button class="btn ghost" id="btnPreview">从当前状态试跑预览</button>
+        </div>
+        <div>
+          <button class="btn ghost" id="btnFinish">结束本次演练</button>
+          <button class="btn ghost" id="btnNewDrill1">另开新演练</button>
+        </div>
+        <h2 style="margin-top:14px">事件记录</h2>
+        <div class="log" id="liveLog"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 回放视图 ============ -->
+  <section id="view-replay" class="view">
+    <div class="row" style="margin-bottom:14px">
+      <div class="card">
+        <h2>演练历史（两份历史可分别重看）</h2>
+        <div id="drillList"></div>
+      </div>
+    </div>
+    <div id="replayArea" style="display:none">
+      <div class="card" style="margin-bottom:14px">
+        <div class="replay-bar">
+          <strong id="replayTitle"></strong>
+          <button class="btn ghost" id="rpStart">⏮ 开头</button>
+          <button class="btn ghost" id="rpPrev">◀ 上一事件</button>
+          <button class="btn" id="rpPlay">▶ 播放</button>
+          <button class="btn ghost" id="rpNext">下一事件 ▶</button>
+          <input type="range" id="rpSlider" min="0" value="0">
+          <span id="rpPos" class="hint"></span>
+        </div>
+        <div class="hint">点击步骤可跳到该位置；面板状态由事件序列唯一决定，重复跳转结果一致。</div>
+      </div>
+      <div class="grid">
+        <div class="card"><h2>面板状态（只读）</h2><div id="rpSwitches"></div></div>
+        <div class="card">
+          <h2>步骤 <span class="badge" id="rpVer"></span></h2>
+          <div id="rpAlert"></div>
+          <div id="rpSteps"></div>
+        </div>
+        <div class="card"><h2>事件记录</h2><div class="log" id="rpLog"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 步骤清单视图 ============ -->
+  <section id="view-script" class="view">
+    <div class="row">
+      <div class="card">
+        <h2>当前步骤清单（保存即生成新版本，进行中的演练仍用旧版本）</h2>
+        <div id="verInfo" style="margin-bottom:8px"></div>
+        <textarea id="scriptEditor" spellcheck="false"></textarea>
+        <div style="margin-top:8px">
+          <button class="btn" id="btnSaveVer">保存为新版本</button>
+          <button class="btn ghost" id="btnResetEditor">还原为最新版本</button>
+        </div>
+        <div id="saveMsg" class="hint" style="margin-top:6px"></div>
+      </div>
+      <div class="card">
+        <h2>版本与演练</h2>
+        <div id="verList"></div>
+        <div style="margin-top:10px">
+          <button class="btn" id="btnNewDrill2">用最新版本另开新演练</button>
+          <button class="btn warn" id="btnExample">载入固定示例：风扇开关未打开</button>
+        </div>
+        <p class="hint">固定示例：一次完整演练中，操作员在风扇步骤后误将风扇拨回关闭，下一步前置检查不符而停止，手动修正后恢复执行直至完成。载入后可在「回放 / 历史」中重新播放同一次演练。</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ================= 基础数据 ================= */
+const SWITCHES = [
+  { id:"mains", name:"市电总闸",  deps:[] },
+  { id:"ups",   name:"UPS 主机",  deps:["mains"] },
+  { id:"pdu",   name:"PDU 配电",  deps:["ups"] },
+  { id:"fan",   name:"冷却风扇",  deps:["pdu"] },
+  { id:"srv1",  name:"服务器 1",  deps:["pdu","fan"] },
+  { id:"srv2",  name:"服务器 2",  deps:["pdu","fan"] },
+];
+const SW_NAME = Object.fromEntries(SWITCHES.map(s=>[s.id,s.name]));
+
+const DEFAULT_STEPS = [
+  { id:"s1", title:"合上市电总闸", require:{},                 apply:{mains:true}, result:"市电接入正常，电压 220V" },
+  { id:"s2", title:"启动 UPS",     require:{mains:true},       apply:{ups:true},   result:"UPS 上线，转入逆变供电" },
+  { id:"s3", title:"接通 PDU 配电", require:{ups:true},        apply:{pdu:true},   result:"机柜支路供电就绪" },
+  { id:"s4", title:"打开冷却风扇", require:{pdu:true},         apply:{fan:true},   result:"风道建立，出风正常" },
+  { id:"s5", title:"启动服务器 1", require:{pdu:true,fan:true},apply:{srv1:true},  result:"服务器 1 自检通过" },
+  { id:"s6", title:"启动服务器 2", require:{pdu:true,fan:true},apply:{srv2:true},  result:"服务器 2 自检通过，开机完成" },
+];
+
+/* ================= 持久化 ================= */
+const DB_KEY = "power-drill-db-v1";
+let DB = loadDB();
+function loadDB(){
+  try{
+    const raw = localStorage.getItem(DB_KEY);
+    if(raw){ const db = JSON.parse(raw); if(db.versions && db.drills) return db; }
+  }catch(e){}
+  return {
+    versions:[{ id:"v1", createdAt:Date.now(), steps:DEFAULT_STEPS }],
+    drills:[],
+    seq:1,
+    liveId:null,
+  };
+}
+function saveDB(){ localStorage.setItem(DB_KEY, JSON.stringify(DB)); }
+function versionOf(id){ return DB.versions.find(v=>v.id===id); }
+function latestVersion(){ return DB.versions[DB.versions.length-1]; }
+
+/* ================= 状态计算（纯函数，保证跳转唯一、可重复） ================= */
+function initialState(){ const s={}; SWITCHES.forEach(sw=>s[sw.id]=false); return s; }
+function setSwitch(st, id, val){
+  st[id]=val;
+  if(!val){ // 断开上级，级联断开下级
+    let changed=true;
+    while(changed){
+      changed=false;
+      for(const sw of SWITCHES){
+        if(st[sw.id] && sw.deps.some(d=>!st[d])){ st[sw.id]=false; changed=true; }
+      }
+    }
+  }
+}
+/** 折叠前 n 个事件得到面板状态 */
+function stateAfterEvents(steps, events, n){
+  const st = initialState();
+  const upto = Math.min(n, events.length);
+  for(let i=0;i<upto;i++){
+    const e = events[i];
+    if(e.t==="step"){
+      const step = steps.find(s=>s.id===e.step);
+      if(step) for(const k in step.apply) setSwitch(st, k, step.apply[k]);
+    }else if(e.t==="manual"){
+      setSwitch(st, e.sw, e.to);
+    }
+  }
+  return st;
+}
+/** 预期状态：忽略所有手动事件（即“如果没有误操作”时应有的状态） */
+function expectedState(steps, events){
+  return stateAfterEvents(steps, events.filter(e=>e.t==="step"), Infinity);
+}
+function executedCount(events){ return events.filter(e=>e.t==="step").length; }
+function diffRequire(require, st){
+  const d=[];
+  for(const k in require){
+    if(st[k]!==require[k]) d.push({sw:k, need:require[k], cur:st[k]});
+  }
+  return d;
+}
+function fmtDiff(d){
+  return d.map(x=>`${SW_NAME[x.sw]}：需要 <i>${x.need?"开":"关"}</i>，当前 <b>${x.cur?"开":"关"}</b>`).join("<br>");
+}
+function fmtReq(req){
+  const keys=Object.keys(req);
+  if(!keys.length) return "（无前置要求）";
+  return "前置：" + keys.map(k=>`${SW_NAME[k]}=${req[k]?"开":"关"}`).join("，");
+}
+const ONOFF = v=>v?"开":"关";
+
+/* ================= 演练（live） ================= */
+let autoTimer=null;
+
+function getLiveDrill(){
+  let d = DB.drills.find(x=>x.id===DB.liveId);
+  if(!d){
+    d = newDrill(latestVersion().id, "演练 " + new Date().toLocaleString());
+    DB.liveId = d.id; saveDB();
+  }
+  return d;
+}
+function newDrill(versionId, name){
+  const d = { id:"d"+(DB.seq++), name, versionId, createdAt:Date.now(), status:"ready", events:[] };
+  DB.drills.push(d); saveDB(); return d;
+}
+function liveCtx(){
+  const d = getLiveDrill();
+  const steps = versionOf(d.versionId).steps;
+  return { d, steps };
+}
+function pushEvent(d, e){ e.at=Date.now(); d.events.push(e); saveDB(); }
+
+function tryExecuteNext(){
+  const { d, steps } = liveCtx();
+  const idx = executedCount(d.events);
+  if(idx>=steps.length){ stopAuto(); d.status="done"; saveDB(); renderLive(); return; }
+  const step = steps[idx];
+  const cur = stateAfterEvents(steps, d.events, Infinity);
+  const diff = diffRequire(step.require, cur);
+  if(diff.length){
+    pushEvent(d, { t:"stop", step:step.id, diff });
+    d.status="stopped"; saveDB(); stopAuto();
+  }else{
+    pushEvent(d, { t:"step", step:step.id });
+    if(d.status!=="stopped") d.status="running";
+    if(executedCount(d.events)>=steps.length){ d.status="done"; stopAuto(); }
+    saveDB();
+  }
+  renderLive();
+}
+function startAuto(){
+  const { d } = liveCtx();
+  if(d.status==="stopped") return;
+  stopAuto();
+  d.status="running"; saveDB();
+  autoTimer=setInterval(tryExecuteNext, 1000);
+  renderLive();
+}
+function stopAuto(){ if(autoTimer){ clearInterval(autoTimer); autoTimer=null; } }
+
+function manualToggle(swId){
+  const { d, steps } = liveCtx();
+  if(autoTimer) return; // 自动执行中先暂停
+  if(d.status==="done"){ flashAlert("本次演练已结束，如需再练请「另开新演练」。"); return; }
+  const cur = stateAfterEvents(steps, d.events, Infinity);
+  const to = !cur[swId];
+  if(to){
+    const sw = SWITCHES.find(s=>s.id===swId);
+    const missing = sw.deps.filter(dep=>!cur[dep]);
+    if(missing.length){ flashAlert(`无法合上「${SW_NAME[swId]}」：请先合上 ${missing.map(x=>SW_NAME[x]).join("、")}`); return; }
+  }
+  pushEvent(d, { t:"manual", sw:swId, to, fix:false });
+  // 手动修正后若已满足下一步前置，则解除停止状态，可以继续
+  if(d.status==="stopped"){
+    const idx = executedCount(d.events);
+    const now = stateAfterEvents(steps, d.events, Infinity);
+    if(idx<steps.length && !diffRequire(steps[idx].require, now).length) d.status="ready";
+  }
+  saveDB(); renderLive();
+}
+function restoreExpected(){
+  const { d, steps } = liveCtx();
+  if(d.status==="done") return;
+  const cur = stateAfterEvents(steps, d.events, Infinity);
+  const exp = expectedState(steps, d.events);
+  // 先补合、后断开，避免依赖冲突；修正也作为手动事件记录，回放可见
+  for(const sw of SWITCHES) if(exp[sw.id] && !cur[sw.id]) pushEvent(d, {t:"manual", sw:sw.id, to:true, fix:true});
+  for(const sw of SWITCHES) if(!exp[sw.id] && cur[sw.id]) pushEvent(d, {t:"manual", sw:sw.id, to:false, fix:true});
+  if(d.status==="stopped") d.status="ready";
+  saveDB(); renderLive();
+}
+function previewFromCurrent(){
+  const { d, steps } = liveCtx();
+  const idx = executedCount(d.events);
+  let sim = stateAfterEvents(steps, d.events, Infinity);
+  const rows=[];
+  for(let i=idx;i<steps.length;i++){
+    const step=steps[i];
+    const diff=diffRequire(step.require, sim);
+    if(diff.length){
+      rows.push({step, ok:false, diff});
+      for(let j=i+1;j<steps.length;j++) rows.push({step:steps[j], ok:null});
+      break;
+    }
+    for(const k in step.apply) setSwitch(sim, k, step.apply[k]);
+    rows.push({step, ok:true});
+  }
+  if(!rows.length) rows.push({step:null, ok:true});
+  renderPreview(rows);
+}
+
+/* ================= 固定示例：风扇未打开 ================= */
+function loadExample(){
+  let d = DB.drills.find(x=>x.name==="固定示例：风扇开关未打开");
+  if(!d){
+    d = newDrill("v1", "固定示例：风扇开关未打开");
+    const ev = [
+      { t:"step", step:"s1" },
+      { t:"step", step:"s2" },
+      { t:"step", step:"s3" },
+      { t:"step", step:"s4" },
+      { t:"manual", sw:"fan", to:false, fix:false },                 // 误操作：风扇被拨回关闭
+      { t:"stop", step:"s5", diff:[{sw:"fan", need:true, cur:false}] }, // 前置检查不符，停止
+      { t:"manual", sw:"fan", to:true, fix:true },                   // 手动修正
+      { t:"step", step:"s5" },
+      { t:"step", step:"s6" },
+    ];
+    ev.forEach(e=>pushEvent(d, e));
+    d.status="done"; saveDB();
+  }
+  switchView("replay");
+  selectDrill(d.id);
+}
+
+/* ================= 渲染：开关面板 ================= */
+function renderSwitches(el, st, clickable){
+  el.innerHTML="";
+  for(const sw of SWITCHES){
+    const row=document.createElement("div"); row.className="sw-row";
+    const depTxt = sw.deps.length? `依赖：${sw.deps.map(d=>SW_NAME[d]).join("、")}` : "无依赖";
+    row.innerHTML = `<div><div class="name">${sw.name}</div><div class="dep">${depTxt}</div></div>`;
+    const right=document.createElement("div"); right.style.display="flex"; right.style.alignItems="center"; right.style.gap="8px";
+    const lab=document.createElement("span"); lab.className="sw-state "+(st[sw.id]?"on":"off"); lab.textContent=ONOFF(st[sw.id]);
+    const tg=document.createElement("div"); tg.className="toggle"+(st[sw.id]?" on":"")+(clickable?"":" disabled");
+    if(clickable) tg.onclick=()=>manualToggle(sw.id);
+    right.append(lab,tg); row.append(right); el.append(row);
+  }
+}
+
+/* ================= 渲染：演练视图 ================= */
+let lastAlert="";
+function flashAlert(msg){ lastAlert=msg; renderLive(); }
+
+function renderLive(){
+  const { d, steps } = liveCtx();
+  const cur = stateAfterEvents(steps, d.events, Infinity);
+  const idx = executedCount(d.events);
+  $("#liveVer").textContent = d.versionId + " · " + d.name;
+
+  renderSwitches($("#liveSwitches"), cur, !autoTimer);
+
+  // 顶部提示：停止 / 与下一步差异 / 普通提示
+  const alertEl=$("#liveAlert"); alertEl.innerHTML="";
+  const lastStop = d.status==="stopped" ? [...d.events].reverse().find(e=>e.t==="stop") : null;
+  if(lastStop){
+    const step = steps.find(s=>s.id===lastStop.step);
+    alertEl.innerHTML = `<div class="alert"><h3>⛔ 已停止：「${step.title}」前置状态不符</h3>
+      <div class="diff">${fmtDiff(lastStop.diff)}</div>
+      <div class="hint" style="margin-top:6px">可手动拨动开关修正，或点「恢复为预期状态」，也可「从当前状态试跑预览」查看后果。</div></div>`;
+  }else if(idx<steps.length){
+    const diff = diffRequire(steps[idx].require, cur);
+    if(diff.length){
+      alertEl.innerHTML = `<div class="alert"><h3>⚠ 当前面板与下一步「${steps[idx].title}」要求不符</h3>
+        <div class="diff">${fmtDiff(diff)}</div></div>`;
+    }
+  }
+  if(lastAlert){
+    alertEl.insertAdjacentHTML("beforeend", `<div class="alert info">${lastAlert}</div>`);
+    lastAlert="";
+  }
+  if(idx>=steps.length){
+    alertEl.insertAdjacentHTML("beforeend", `<div class="alert ok">✅ 全部步骤执行完毕，本次演练已存档，可在「回放 / 历史」中重看。</div>`);
+  }
+
+  // 步骤分组：已执行 / 待执行
+  const box=$("#liveSteps"); box.innerHTML="";
+  const doneTitle=document.createElement("div"); doneTitle.className="group-title";
+  doneTitle.textContent=`已执行（${idx}）`; box.append(doneTitle);
+  steps.slice(0,idx).forEach(s=>{
+    box.append(stepEl(s,"done",`<div class="res">结果：${s.result}</div>`));
+  });
+  const pendTitle=document.createElement("div"); pendTitle.className="group-title";
+  pendTitle.textContent=`待执行（${steps.length-idx}）`; box.append(pendTitle);
+  steps.slice(idx).forEach((s,i)=>{
+    box.append(stepEl(s, i===0?"next":"pending", i===0?`<div class="req">${fmtReq(s.require)}</div>`:`<div class="req">${fmtReq(s.require)}</div>`));
+  });
+
+  // 控制按钮状态
+  $("#btnStep").disabled = !!autoTimer || idx>=steps.length;
+  $("#btnAuto").disabled = !!autoTimer || idx>=steps.length || d.status==="stopped";
+  $("#btnPause").disabled = !autoTimer;
+  $("#btnResume").disabled = !!autoTimer || idx>=steps.length;
+  $("#btnFix").disabled = !stateDiffers(cur, expectedState(steps, d.events));
+
+  renderLog($("#liveLog"), d.events, d.events.length, steps);
+}
+function stateDiffers(a,b){ return SWITCHES.some(s=>a[s.id]!==b[s.id]); }
+
+function stepEl(s, cls, extra){
+  const el=document.createElement("div"); el.className="step "+cls;
+  el.innerHTML=`<div class="t">${s.title}</div>${extra||""}`;
+  return el;
+}
+function renderPreview(rows){
+  const box=$("#livePreview");
+  box.innerHTML=`<div class="group-title">试跑预览（不改动真实状态）</div>`;
+  rows.forEach(r=>{
+    if(!r.step){ box.insertAdjacentHTML("beforeend",`<div class="hint">没有剩余步骤。</div>`); return; }
+    if(r.ok===true) box.append(stepEl(r.step,"done",`<div class="res">✔ 可通过 → ${r.step.result}</div>`));
+    else if(r.ok===false) box.append(stepEl(r.step,"failed",`<div class="req">${fmtReq(r.step.require)}</div><div class="diff">✖ 将在此停止：<br>${fmtDiff(r.diff)}</div>`));
+    else box.append(stepEl(r.step,"pending",`<div class="req">（前序失败，未模拟）</div>`));
+  });
+}
+
+/* ================= 渲染：事件日志 ================= */
+function renderLog(el, events, pointer, steps){
+  el.innerHTML="";
+  events.forEach((e,i)=>{
+    const div=document.createElement("div");
+    div.className="ev "+(e.t==="step"?"step":e.t==="manual"?"manual":"stop")+(i===pointer-1?" cur":"");
+    const time=`<span class="time">${new Date(e.at).toLocaleTimeString()}</span>`;
+    if(e.t==="step"){
+      const s=steps.find(x=>x.id===e.step);
+      div.innerHTML=`${time}✔ 执行「${s?s.title:e.step}」${s?` → ${s.result}`:""}`;
+    }else if(e.t==="manual"){
+      div.innerHTML=`${time}✎ 手动${e.fix?"修正":"拨动"} ${SW_NAME[e.sw]} → ${ONOFF(e.to)}`;
+    }else{
+      const s=steps.find(x=>x.id===e.step);
+      div.innerHTML=`${time}⛔ 停止：「${s?s.title:e.step}」前置不符`;
+    }
+    el.append(div);
+  });
+  el.scrollTop=el.scrollHeight;
+}
+
+/* ================= 回放 ================= */
+let replay={ drillId:null, p:0, timer:null };
+
+function renderDrillList(){
+  const el=$("#drillList"); el.innerHTML="";
+  if(!DB.drills.length){ el.innerHTML=`<div class="hint">暂无演练历史。</div>`; return; }
+  [...DB.drills].reverse().forEach(d=>{
+    const div=document.createElement("div");
+    div.className="drill-item"+(replay.drillId===d.id?" sel":"");
+    const st = d.status==="done" ? `<span class="badge ok">已完成</span>`
+             : d.status==="stopped" ? `<span class="badge bad">停止中</span>` : `<span class="badge warn">进行中</span>`;
+    const stopped = d.events.some(e=>e.t==="stop") ? `<span class="badge bad">含停止/修正</span>` : "";
+    div.innerHTML=`<strong>${d.name}</strong><span class="badge">${d.versionId}</span>${st}${stopped}
+      <div class="hint">${new Date(d.createdAt).toLocaleString()} · ${executedCount(d.events)} 步 · ${d.events.length} 事件</div>`;
+    div.onclick=()=>selectDrill(d.id);
+    el.append(div);
+  });
+}
+function selectDrill(id){
+  replay.drillId=id; replay.p=0; stopReplay();
+  $("#replayArea").style.display="block";
+  renderReplay(); renderDrillList();
+}
+function replayCtx(){
+  const d=DB.drills.find(x=>x.id===replay.drillId);
+  return { d, steps:versionOf(d.versionId).steps };
+}
+function stopReplay(){ if(replay.timer){ clearInterval(replay.timer); replay.timer=null; } }
+function renderReplay(){
+  const { d, steps } = replayCtx();
+  if(!d) return;
+  $("#replayTitle").textContent = d.name;
+  $("#rpVer").textContent = d.versionId;
+  const st = stateAfterEvents(steps, d.events, replay.p);
+  renderSwitches($("#rpSwitches"), st, false);
+
+  const doneCount = executedCount(d.events.slice(0,replay.p));
+  // 提示：指针停在 stop 事件上时展示差异
+  const alertEl=$("#rpAlert"); alertEl.innerHTML="";
+  const ev = d.events[replay.p-1];
+  if(ev && ev.t==="stop"){
+    const s=steps.find(x=>x.id===ev.step);
+    alertEl.innerHTML=`<div class="alert"><h3>⛔ 此处停止：「${s?s.title:""}」前置不符</h3><div class="diff">${fmtDiff(ev.diff)}</div></div>`;
+  }else if(ev && ev.t==="manual"){
+    alertEl.innerHTML=`<div class="alert info">${ev.fix?"🔧 手动修正":"✎ 手动拨动"}：${SW_NAME[ev.sw]} → ${ONOFF(ev.to)}</div>`;
+  }
+
+  // 步骤：已执行 / 待执行 分组
+  const box=$("#rpSteps"); box.innerHTML="";
+  box.insertAdjacentHTML("beforeend",`<div class="group-title">已执行（${doneCount}）</div>`);
+  steps.slice(0,doneCount).forEach((s,i)=>{
+    const el=stepEl(s,"done",`<div class="res">结果：${s.result}</div>`);
+    el.onclick=()=>{ jumpToStep(i+1); };
+    box.append(el);
+  });
+  box.insertAdjacentHTML("beforeend",`<div class="group-title">尚未执行（${steps.length-doneCount}）</div>`);
+  steps.slice(doneCount).forEach((s,i)=>{
+    const el=stepEl(s, i===0?"next":"pending", `<div class="req">${fmtReq(s.require)}</div>`);
+    el.onclick=()=>{ jumpToStep(doneCount+i+1); };
+    box.append(el);
+  });
+
+  // 控件
+  const sl=$("#rpSlider"); sl.max=d.events.length; sl.value=replay.p;
+  $("#rpPos").textContent=`事件 ${replay.p} / ${d.events.length}`;
+  $("#rpPlay").textContent = replay.timer ? "⏸ 暂停" : "▶ 播放";
+  renderLog($("#rpLog"), d.events, replay.p, steps);
+}
+/** 跳到第 k 个步骤完成后的位置（或该步骤的停止点）；纯查找，重复跳转一致 */
+function jumpToStep(k){
+  const { d } = replayCtx();
+  let count=0, target=null;
+  for(let i=0;i<d.events.length;i++){
+    const e=d.events[i];
+    if(e.t==="step"){ count++; if(count===k){ target=i+1; break; } }
+    else if(e.t==="stop" && count===k-1){ target=i+1; break; }
+  }
+  if(target===null) target=d.events.length;
+  replay.p=target; stopReplay(); renderReplay();
+}
+
+/* ================= 步骤清单 / 版本 ================= */
+function renderScript(){
+  const v=latestVersion();
+  $("#verInfo").innerHTML=`最新版本 <span class="badge">${v.id}</span> · ${new Date(v.createdAt).toLocaleString()} · ${v.steps.length} 步`;
+  if(!$("#scriptEditor").dataset.dirty) $("#scriptEditor").value=JSON.stringify(v.steps,null,2);
+  const vl=$("#verList"); vl.innerHTML="";
+  DB.versions.forEach(ver=>{
+    const used=DB.drills.filter(d=>d.versionId===ver.id).length;
+    vl.insertAdjacentHTML("beforeend",
+      `<div class="drill-item"><strong>${ver.id}</strong><span class="badge">${ver.steps.length} 步</span>
+       <span class="badge">${used} 次演练使用</span>
+       <div class="hint">${new Date(ver.createdAt).toLocaleString()}</div></div>`);
+  });
+}
+function saveNewVersion(){
+  const msg=$("#saveMsg");
+  let steps;
+  try{ steps=JSON.parse($("#scriptEditor").value); }
+  catch(e){ msg.textContent="JSON 解析失败："+e.message; return; }
+  const err=validateSteps(steps);
+  if(err){ msg.textContent="校验失败："+err; return; }
+  const id="v"+(DB.versions.length+1);
+  DB.versions.push({ id, createdAt:Date.now(), steps });
+  saveDB();
+  $("#scriptEditor").dataset.dirty="";
+  msg.textContent=`已保存为 ${id}。进行中的演练仍使用旧版本；另开新演练将使用 ${id}。`;
+  renderScript();
+}
+function validateSteps(steps){
+  if(!Array.isArray(steps)||!steps.length) return "必须是非空数组";
+  const ids=new Set();
+  for(const s of steps){
+    if(!s.id||!s.title) return "每步需要 id 和 title";
+    if(ids.has(s.id)) return "步骤 id 重复："+s.id;
+    ids.add(s.id);
+    for(const m of [s.require||{}, s.apply||{}])
+      for(const k in m) if(!SW_NAME[k]) return "未知开关："+k;
+  }
+  return null;
+}
+
+/* ================= 视图切换与事件绑定 ================= */
+function switchView(name){
+  document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active", b.dataset.view===name));
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active", v.id==="view-"+name));
+  if(name==="live") renderLive();
+  if(name==="replay"){ renderDrillList(); if(replay.drillId) renderReplay(); }
+  if(name==="script") renderScript();
+}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>switchView(b.dataset.view));
+
+$("#btnStep").onclick=()=>tryExecuteNext();
+$("#btnAuto").onclick=()=>startAuto();
+$("#btnPause").onclick=()=>{ stopAuto(); renderLive(); };
+$("#btnResume").onclick=()=>startAuto();
+$("#btnFix").onclick=()=>restoreExpected();
+$("#btnPreview").onclick=()=>previewFromCurrent();
+$("#btnFinish").onclick=()=>{
+  const { d }=liveCtx(); stopAuto(); d.status="done"; DB.liveId=null; saveDB();
+  switchView("replay"); selectDrill(d.id);
+};
+$("#btnNewDrill1").onclick=()=>{
+  const { d }=liveCtx(); stopAuto(); d.status="done"; saveDB();
+  DB.liveId=null; getLiveDrill(); renderLive();
+};
+$("#btnNewDrill2").onclick=()=>{
+  const cur=DB.drills.find(x=>x.id===DB.liveId);
+  if(cur && cur.status!=="done"){ cur.status="done"; }
+  DB.liveId=null; saveDB(); getLiveDrill(); switchView("live");
+};
+$("#btnExample").onclick=()=>loadExample();
+$("#btnSaveVer").onclick=()=>saveNewVersion();
+$("#btnResetEditor").onclick=()=>{ $("#scriptEditor").dataset.dirty=""; renderScript(); };
+$("#scriptEditor").addEventListener("input", e=>{ e.target.dataset.dirty="1"; });
+
+$("#rpStart").onclick=()=>{ replay.p=0; stopReplay(); renderReplay(); };
+$("#rpPrev").onclick=()=>{ if(replay.p>0){ replay.p--; stopReplay(); renderReplay(); } };
+$("#rpNext").onclick=()=>{
+  const { d }=replayCtx();
+  if(replay.p<d.events.length){ replay.p++; stopReplay(); renderReplay(); }
+};
+$("#rpPlay").onclick=()=>{
+  if(replay.timer){ stopReplay(); renderReplay(); return; }
+  replay.timer=setInterval(()=>{
+    const { d }=replayCtx();
+    if(replay.p>=d.events.length){ stopReplay(); renderReplay(); return; }
+    replay.p++; renderReplay();
+  }, 900);
+  renderReplay();
+};
+$("#rpSlider").oninput=e=>{ replay.p=+e.target.value; stopReplay(); renderReplay(); };
+
+/* ================= 启动 ================= */
+// 上次会话若已结束演练，则另开新演练
+if(DB.liveId){
+  const d=DB.drills.find(x=>x.id===DB.liveId);
+  if(!d || d.status==="done"){ DB.liveId=null; saveDB(); }
+}
+getLiveDrill();
+renderLive();
+</script>
+</body>
+</html>
