@@ -19,6 +19,8 @@ data.json
 *.sqlite
 *.sqlite3
 tmp/
+# 凭条交接服务的运行期事件日志与演示数据
+data/
 
 # ---- 依赖与构建产物 ----
 node_modules/
