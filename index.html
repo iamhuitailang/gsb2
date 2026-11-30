@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>物品格子排布规则试验场</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #1e1f24; color: #e4e6eb; font-size: 14px;
+  }
+  header {
+    padding: 10px 16px; background: #26272d; border-bottom: 1px solid #3a3b42;
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    position: sticky; top: 0; z-index: 10;
+  }
+  header .title { font-weight: 700; margin-right: 12px; }
+  button {
+    background: #3a3b42; color: #e4e6eb; border: 1px solid #4c4d55; border-radius: 6px;
+    padding: 5px 10px; cursor: pointer; font-size: 13px;
+  }
+  button:hover { background: #4c4d55; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: #2d5a2d; border-color: #3f7a3f; }
+  button.primary:hover { background: #3f7a3f; }
+  .sep { width: 1px; height: 20px; background: #3a3b42; }
+  #fingerprint { font-family: ui-monospace, monospace; color: #8fd3a0; }
+  main { display: flex; gap: 16px; padding: 16px; align-items: flex-start; }
+  #boards { display: flex; flex-wrap: wrap; gap: 20px; flex: 1; min-width: 0; }
+  .container-box { background: #26272d; border: 1px solid #3a3b42; border-radius: 8px; padding: 10px; }
+  .container-box h3 { margin: 0 0 8px; font-size: 13px; color: #aab; font-weight: 600; }
+  .container-box h3 .ver { color: #778; font-weight: 400; }
+  .grid { display: grid; gap: 2px; touch-action: none; user-select: none; }
+  .cell {
+    background: #33343b; border: 1px solid #40414a; border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; color: #fff; overflow: hidden; cursor: default;
+    text-shadow: 0 1px 2px rgba(0,0,0,.6);
+  }
+  .cell.disabled { background: #1a1b1f; border-color: #26272d; color: #555; }
+  .cell.occupied { cursor: grab; font-weight: 700; }
+  .cell.selected { outline: 2px solid #ffd54a; outline-offset: -2px; }
+  .cell.moving { opacity: .45; border-style: dashed; }
+  .cell.pv-ok { background: #2e7d32 !important; border-color: #66bb6a; }
+  .cell.pv-block { background: #8a6d1a !important; border-color: #c9a227; }
+  .cell.pv-fail { background: #b3261e !important; border-color: #ff6b60; }
+  .cell.pv-swap { outline: 3px solid #42a5f5; outline-offset: -3px; }
+  aside { width: 340px; flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; }
+  .panel { background: #26272d; border: 1px solid #3a3b42; border-radius: 8px; padding: 10px; }
+  .panel h3 { margin: 0 0 8px; font-size: 13px; color: #aab; }
+  #log { height: 260px; overflow-y: auto; font-size: 12px; line-height: 1.6;
+         font-family: ui-monospace, monospace; white-space: pre-wrap; word-break: break-all; }
+  #log .err { color: #ff8a80; }
+  #log .ok { color: #8fd3a0; }
+  #log .hint { color: #90caf9; }
+  #ioText { width: 100%; height: 110px; background: #1a1b1f; color: #cde; border: 1px solid #3a3b42;
+            border-radius: 6px; font-family: ui-monospace, monospace; font-size: 11px; resize: vertical; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  #ghost { position: fixed; pointer-events: none; z-index: 100; display: none; opacity: .85; }
+  #ghost .gcell { position: absolute; width: 12px; height: 12px; border-radius: 2px;
+                  border: 1px solid rgba(255,255,255,.7); }
+  kbd { background: #3a3b42; border-radius: 4px; padding: 1px 5px; font-size: 11px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="title">格子排布试验场</span>
+  <button id="btnPresetSwap">内置组1：可交换摆法</button>
+  <button id="btnPresetRotate">内置组2：方向限定摆法</button>
+  <button id="btnBlank">空白场地</button>
+  <button id="btnCheck" class="primary" disabled>逐件核对</button>
+  <span class="sep"></span>
+  <button id="btnRotate">旋转选中 (R)</button>
+  <button id="btnUndo">撤销</button>
+  <button id="btnRedo">重做</button>
+  <button id="btnCancel">取消拖动 (Esc)</button>
+  <span class="sep"></span>
+  <span>布局指纹 <span id="fingerprint">-</span></span>
+</header>
+<main>
+  <div id="boards"></div>
+  <aside>
+    <div class="panel">
+      <h3>日志 / 校验结果</h3>
+      <div id="log"></div>
+    </div>
+    <div class="panel">
+      <h3>保存 / 导入布局（JSON）</h3>
+      <textarea id="ioText" placeholder="点「导出」生成当前布局；粘贴 JSON 后点「导入」"></textarea>
+      <div class="row">
+        <button id="btnExport">导出到文本框</button>
+        <button id="btnImport" class="primary">从文本框导入</button>
+        <button id="btnDownload">下载文件</button>
+        <input type="file" id="fileInput" accept=".json" style="font-size:12px">
+      </div>
+    </div>
+    <div class="panel">
+      <h3>操作说明</h3>
+      <div style="font-size:12px;line-height:1.8;color:#bbc">
+        拖动物品到目标格子，绿色=可放下，黄色=被牵连，红色=失败格，蓝框=可交换。<br>
+        <kbd>Shift</kbd>+点击 多选，一次拖走整组；<kbd>R</kbd> 旋转；<kbd>Esc</kbd> 取消；双击物品原地旋转。<br>
+        拖到他人物品上会尝试交换：双方都放得下才同时生效，否则各自保留原布局。
+      </div>
+    </div>
+  </aside>
+</main>
+<div id="ghost"></div>
+<script src="app.js"></script>
+</body>
+</html>
