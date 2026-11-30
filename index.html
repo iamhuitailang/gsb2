@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>乐团翻页核对 · 排练展开视图</title>
+<style>
+  :root {
+    --ink: #2b2620; --paper: #f7f3ea; --panel: #fffdf7; --line: #ddd3bf;
+    --accent: #8a5a2b; --accent-soft: #f0e2cd; --cur: #b34724; --cur-soft: #fbe3d8;
+    --ok: #3d7a4f; --err: #b03030; --err-soft: #fbe4e4; --muted: #8a8172;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px 20px 40px; background: var(--paper); color: var(--ink);
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    font-size: 14px; line-height: 1.55;
+  }
+  h1 { font-size: 20px; margin: 0 0 2px; }
+  h2 { font-size: 15px; margin: 0 0 8px; color: var(--accent); }
+  .sub { color: var(--muted); margin-bottom: 14px; }
+  .layout { display: grid; grid-template-columns: 300px 1fr 340px; gap: 16px; align-items: start; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  button {
+    font: inherit; cursor: pointer; border: 1px solid var(--accent); background: #fff;
+    color: var(--accent); border-radius: 6px; padding: 4px 12px;
+  }
+  button:hover { background: var(--accent-soft); }
+  button.primary { background: var(--accent); color: #fff; }
+  button.primary:hover { background: #75491f; }
+  button.small { padding: 1px 8px; font-size: 12px; }
+  input, select {
+    font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: 5px;
+    background: #fff; color: var(--ink); width: 64px;
+  }
+  select { width: auto; }
+
+  /* 印刷页 */
+  .pages { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .page {
+    border: 1.5px solid var(--line); border-radius: 6px; padding: 8px 10px; background: #fff;
+    position: relative; min-height: 74px;
+  }
+  .page .pno { font-weight: 700; }
+  .page .range { color: var(--muted); font-size: 12px; }
+  .page.current { border-color: var(--cur); background: var(--cur-soft); }
+  .page.skipped { opacity: .45; background: repeating-linear-gradient(45deg,#fff,#fff 6px,#f3eee2 6px,#f3eee2 12px); }
+  .occs { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .occ {
+    font-size: 11px; border: 1px solid var(--accent); color: var(--accent);
+    border-radius: 10px; padding: 0 7px; cursor: pointer; background: #fff;
+  }
+  .occ:hover { background: var(--accent-soft); }
+  .occ.cur { background: var(--cur); border-color: var(--cur); color: #fff; }
+  .skip-tag { font-size: 11px; color: var(--muted); }
+
+  /* 展开顺序 */
+  .events { display: flex; flex-direction: column; gap: 4px; max-height: 52vh; overflow-y: auto; padding-right: 4px; }
+  .ev {
+    display: flex; gap: 10px; align-items: baseline; border: 1px solid var(--line);
+    border-radius: 6px; padding: 5px 10px; background: #fff; cursor: pointer;
+  }
+  .ev:hover { background: var(--accent-soft); }
+  .ev.cur { border-color: var(--cur); background: var(--cur-soft); }
+  .ev.past { opacity: .55; }
+  .ev .idx { color: var(--muted); width: 24px; text-align: right; flex: none; }
+  .ev .pg { font-weight: 700; flex: none; }
+  .ev .ms { color: var(--muted); flex: none; }
+  .ev .hint { color: var(--accent); font-size: 12px; }
+  .nowbar {
+    display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+    background: var(--cur-soft); border: 1px solid var(--cur); border-radius: 8px;
+    padding: 8px 12px; margin-bottom: 10px; font-size: 15px;
+  }
+  .nowbar b { color: var(--cur); }
+  .transport { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+
+  /* 标记编辑 */
+  .dir-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
+  .dir-row .desc { flex: 1; color: var(--muted); font-size: 12px; }
+  .errors { background: var(--err-soft); border: 1px solid var(--err); border-radius: 8px; padding: 8px 12px; margin-top: 10px; }
+  .errors b { color: var(--err); }
+  .errors ul { margin: 4px 0 0; padding-left: 18px; }
+  .errors li { color: var(--err); }
+  .stale-note { color: var(--err); font-size: 12px; margin-top: 6px; }
+  .ok-note { color: var(--ok); font-size: 12px; margin-top: 6px; }
+
+  textarea {
+    width: 100%; height: 220px; font-family: ui-monospace, Menlo, monospace; font-size: 12px;
+    border: 1px solid var(--line); border-radius: 6px; padding: 8px; background: #fff; color: var(--ink);
+  }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<h1>乐团翻页核对</h1>
+<div class="sub" id="scoreInfo"></div>
+
+<div class="layout">
+  <!-- 左: 演奏标记 -->
+  <div class="panel">
+    <h2>演奏标记</h2>
+    <div id="dirList"></div>
+    <div class="row">
+      <select id="newType">
+        <option value="repeat">反复段</option>
+        <option value="dacapo">返始</option>
+        <option value="skip">跳过段</option>
+      </select>
+      <button class="small" id="addDir">+ 添加</button>
+      <button class="small" id="resetSample">恢复样例</button>
+    </div>
+    <div id="errBox" class="errors hidden"></div>
+    <div id="okNote" class="ok-note"></div>
+
+    <h2 style="margin-top:16px">现场起奏</h2>
+    <div class="row">
+      从第 <input id="startMeasure" type="number" min="1" value="1" style="width:56px"> 小节开始
+      <button class="small primary" id="startBtn">定位</button>
+    </div>
+    <div class="row" style="color:var(--muted);font-size:12px">定位后下方展开列表即为剩余翻页顺序</div>
+
+    <h2 style="margin-top:16px">排练提示单</h2>
+    <div class="row">
+      <button class="small" id="exportBtn">生成提示单</button>
+      <button class="small hidden" id="dlBtn">下载 .txt</button>
+    </div>
+    <textarea id="cueOut" class="hidden" readonly style="margin-top:8px"></textarea>
+  </div>
+
+  <!-- 中: 展开顺序 -->
+  <div class="panel">
+    <h2>排练展开顺序(实际翻页)</h2>
+    <div class="nowbar" id="nowbar"></div>
+    <div class="events" id="events"></div>
+    <div class="transport">
+      <button id="prevBtn">← 上一页</button>
+      <button id="nextBtn" class="primary">下一页 →</button>
+      <span style="color:var(--muted);font-size:12px">点击列表中任意一步可直接跳转</span>
+    </div>
+  </div>
+
+  <!-- 右: 印刷顺序 -->
+  <div class="panel">
+    <h2>印刷顺序(纸面页码)</h2>
+    <div class="pages" id="pages"></div>
+  </div>
+</div>
+
+<script src="expansion.js"></script>
+<script>
+'use strict';
+const L = ScoreLogic;
+
+/* ---------- 内置样例谱: 8页 x 4小节 = 32小节, 反复一次 + 跳过一页 ---------- */
+const SCORE = {
+  title: '样例谱《排练占位曲》(占位页, 每页标小节范围)',
+  totalMeasures: 32,
+  pages: Array.from({ length: 8 }, (_, i) => ({ no: i + 1, from: i * 4 + 1, to: i * 4 + 4 })),
+};
+const SAMPLE_DIRECTIVES = [
+  { id: 'r1', type: 'repeat', from: 5, to: 12, times: 2 },   // 第2–3页反复一次
+  { id: 's1', type: 'skip', from: 17, to: 20 },              // 跳过第5页
+];
+let uid = 100;
+
+/* ---------- 状态 ---------- */
+let directives = structuredClone(SAMPLE_DIRECTIVES);
+let expansion = null;   // 上一份可用展开结果 { visits, events }
+let errors = [];
+let curEventIdx = 0;    // 当前位置 = 翻页事件下标
+
+/* ---------- 展开与位置保持 ---------- */
+function currentAnchor() {
+  if (!expansion) return null;
+  const ev = expansion.events[curEventIdx];
+  if (!ev) return null;
+  // 用 (小节, 该小节第几次出现) 作锚点, 同一小节多次出现也能找回原位置
+  const m = ev.from;
+  let occ = 0;
+  for (let i = 0; i <= ev.startVisit; i++) if (expansion.visits[i] === m) occ++;
+  return { measure: m, occ };
+}
+
+function relocate(anchor) {
+  if (!anchor || !expansion) { curEventIdx = 0; return; }
+  // 优先找同小节同次数
+  let occ = 0, sameMeasureEvent = null;
+  for (let i = 0; i < expansion.events.length; i++) {
+    const ev = expansion.events[i];
+    for (let v = ev.startVisit; v <= ev.endVisit; v++) {
+      if (expansion.visits[v] === anchor.measure) {
+        occ++;
+        if (!sameMeasureEvent) sameMeasureEvent = i;
+        if (occ === anchor.occ) { curEventIdx = i; return; }
+      }
+    }
+  }
+  if (sameMeasureEvent !== null) { curEventIdx = sameMeasureEvent; return; }
+  // 小节已不存在(被新标记跳过): 找最近的不小于它的小节
+  for (let i = 0; i < expansion.visits.length; i++) {
+    if (expansion.visits[i] >= anchor.measure) {
+      curEventIdx = expansion.events.findIndex(e => e.startVisit <= i && i <= e.endVisit);
+      return;
+    }
+  }
+  curEventIdx = expansion.events.length - 1;
+}
+
+function recompute(keepPos = true) {
+  const anchor = keepPos ? currentAnchor() : null;
+  const res = L.expand(SCORE, directives);
+  if (res.errors.length) {
+    errors = res.errors;               // 保留上一份可用展开结果
+  } else {
+    errors = [];
+    expansion = { visits: res.visits, events: L.buildEvents(SCORE, res.visits) };
+    relocate(anchor);
+  }
+  render();
+}
+
+/* ---------- 渲染 ---------- */
+const $ = id => document.getElementById(id);
+
+function render() {
+  $('scoreInfo').textContent =
+    `${SCORE.title} — 印刷 ${SCORE.pages.length} 页 / ${SCORE.totalMeasures} 小节` +
+    (expansion ? `;展开后 ${expansion.visits.length} 小节, 翻页 ${expansion.events.length} 次` : '');
+  renderDirs(); renderErrors(); renderEvents(); renderPages(); renderNow();
+}
+
+function renderDirs() {
+  const box = $('dirList');
+  box.innerHTML = '';
+  directives.forEach((d, i) => {
+    const row = document.createElement('div');
+    row.className = 'dir-row';
+    const sel = document.createElement('select');
+    sel.innerHTML = '<option value="repeat">反复段</option><option value="dacapo">返始</option><option value="skip">跳过段</option>';
+    sel.value = d.type;
+    sel.onchange = () => {
+      const t = sel.value;
+      directives[i] = t === 'repeat' ? { id: d.id, type: t, from: 1, to: 4, times: 2 }
+                    : t === 'dacapo' ? { id: d.id, type: t, at: 16, to: 1 }
+                    : { id: d.id, type: t, from: 1, to: 4 };
+      recompute();
+    };
+    row.appendChild(sel);
+
+    const num = (val, cb, min = 1) => {
+      const inp = document.createElement('input');
+      inp.type = 'number'; inp.min = min; inp.value = val;
+      inp.onchange = () => { cb(parseInt(inp.value, 10)); recompute(); };
+      return inp;
+    };
+    const label = t => { const s = document.createElement('span'); s.textContent = t; return s; };
+
+    if (d.type === 'repeat') {
+      row.append(label('第'), num(d.from, v => d.from = v), label('–'), num(d.to, v => d.to = v),
+                 label('小节, 共'), num(d.times, v => d.times = v, 2), label('遍'));
+    } else if (d.type === 'dacapo') {
+      row.append(label('第'), num(d.at, v => d.at = v), label('小节后, 回到第'), num(d.to, v => d.to = v), label('小节'));
+    } else {
+      row.append(label('跳过第'), num(d.from, v => d.from = v), label('–'), num(d.to, v => d.to = v), label('小节'));
+    }
+    const del = document.createElement('button');
+    del.className = 'small'; del.textContent = '删除';
+    del.onclick = () => { directives.splice(i, 1); recompute(); };
+    row.appendChild(del);
+    box.appendChild(row);
+  });
+  if (!directives.length) box.innerHTML = '<div style="color:var(--muted)">(无标记, 按印刷顺序演奏)</div>';
+}
+
+function renderErrors() {
+  const box = $('errBox');
+  if (!errors.length) {
+    box.classList.add('hidden');
+    $('okNote').textContent = expansion ? '标记有效, 展开结果已更新' : '';
+    return;
+  }
+  box.classList.remove('hidden');
+  box.innerHTML = '<b>标记有误, 已保留上一份可用展开结果:</b><ul>' +
+    errors.map(e => `<li>${e}</li>`).join('') + '</ul>';
+  $('okNote').textContent = '';
+}
+
+function renderNow() {
+  const bar = $('nowbar');
+  if (!expansion) { bar.innerHTML = '<b>无可用展开结果</b>'; return; }
+  const ev = expansion.events[curEventIdx];
+  const total = expansion.events.filter(e => e.page === ev.page).length;
+  const occText = total > 1 ? `(该页第${ev.occ}次)` : '';
+  bar.innerHTML =
+    `<span>当前位置: 展开第 <b>${curEventIdx + 1}</b> / ${expansion.events.length} 步</span>` +
+    `<span>印刷 <b>第${ev.page}页</b>${occText}</span>` +
+    `<span>小节 <b>${ev.from}–${ev.to}</b></span>`;
+}
+
+function renderEvents() {
+  const box = $('events');
+  box.innerHTML = '';
+  if (!expansion) return;
+  expansion.events.forEach((ev, i) => {
+    const div = document.createElement('div');
+    div.className = 'ev' + (i === curEventIdx ? ' cur' : i < curEventIdx ? ' past' : '');
+    const total = expansion.events.filter(e => e.page === ev.page).length;
+    const occText = total > 1 ? ` 第${ev.occ}次` : '';
+    const hint = L.turnHint(SCORE, expansion.events, i);
+    div.innerHTML =
+      `<span class="idx">${i + 1}</span><span class="pg">第${ev.page}页${occText}</span>` +
+      `<span class="ms">小节${ev.from}–${ev.to}</span>` +
+      (hint ? `<span class="hint">${hint}</span>` : '');
+    div.onclick = () => { curEventIdx = i; render(); };
+    box.appendChild(div);
+  });
+  const cur = box.children[curEventIdx];
+  if (cur) cur.scrollIntoView({ block: 'nearest' });
+}
+
+function renderPages() {
+  const box = $('pages');
+  box.innerHTML = '';
+  if (!expansion) return;
+  const curEv = expansion.events[curEventIdx];
+  SCORE.pages.forEach(p => {
+    const occs = expansion.events.map((e, i) => ({ e, i })).filter(x => x.e.page === p.no);
+    const div = document.createElement('div');
+    div.className = 'page' +
+      (curEv && curEv.page === p.no ? ' current' : '') +
+      (occs.length ? '' : ' skipped');
+    let html = `<div class="pno">第${p.no}页</div><div class="range">小节 ${p.from}–${p.to}</div>`;
+    if (occs.length) {
+      html += '<div class="occs">' + occs.map(x =>
+        `<span class="occ${x.i === curEventIdx ? ' cur' : ''}" data-ev="${x.i}">第${x.e.occ}次 · 展开#${x.i + 1}</span>`
+      ).join('') + '</div>';
+    } else {
+      html += '<div class="skip-tag">本页在展开中被跳过</div>';
+    }
+    div.innerHTML = html;
+    div.querySelectorAll('.occ').forEach(el => {
+      el.onclick = () => { curEventIdx = parseInt(el.dataset.ev, 10); render(); };
+    });
+    box.appendChild(div);
+  });
+}
+
+/* ---------- 交互 ---------- */
+$('addDir').onclick = () => {
+  const t = $('newType').value;
+  const d = t === 'repeat' ? { id: 'd' + uid++, type: t, from: 1, to: 4, times: 2 }
+          : t === 'dacapo' ? { id: 'd' + uid++, type: t, at: 16, to: 1 }
+          : { id: 'd' + uid++, type: t, from: 1, to: 4 };
+  directives.push(d);
+  recompute();
+};
+$('resetSample').onclick = () => {
+  directives = structuredClone(SAMPLE_DIRECTIVES);
+  curEventIdx = 0;
+  recompute(false);
+};
+$('prevBtn').onclick = () => { if (expansion && curEventIdx > 0) { curEventIdx--; render(); } };
+$('nextBtn').onclick = () => {
+  if (expansion && curEventIdx < expansion.events.length - 1) { curEventIdx++; render(); }
+};
+$('startBtn').onclick = () => {
+  if (!expansion) return;
+  const target = parseInt($('startMeasure').value, 10);
+  if (!Number.isInteger(target)) return;
+  // 现场改从某小节开始: 找该小节在展开中的第一次出现; 若被跳过则找其后最近的可演奏小节
+  let idx = -1;
+  for (let i = 0; i < expansion.visits.length; i++) {
+    if (expansion.visits[i] >= target) { idx = i; break; }
+  }
+  if (idx === -1) idx = expansion.visits.length - 1;
+  curEventIdx = expansion.events.findIndex(e => e.startVisit <= idx && idx <= e.endVisit);
+  render();
+};
+$('exportBtn').onclick = () => {
+  if (!expansion) return;
+  const text = L.buildCueSheet(SCORE, directives, expansion.visits, expansion.events);
+  const out = $('cueOut');
+  out.value = text;
+  out.classList.remove('hidden');
+  $('dlBtn').classList.remove('hidden');
+};
+$('dlBtn').onclick = () => {
+  const blob = new Blob([$('cueOut').value], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '排练提示单.txt';
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') $('nextBtn').click();
+  if (e.key === 'ArrowLeft' || e.key === 'PageUp') $('prevBtn').click();
+});
+
+recompute(false);
+</script>
+</body>
+</html>
