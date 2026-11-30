@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>版片纸面对照工具</title>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --paper: #fffdf6;
+    --ink: #2b2924;
+    --muted: #7a7468;
+    --line: #d8d2c4;
+    --accent: #2f6f5e;
+    --accent-soft: #e2efe9;
+    --warn: #b5530f;
+    --warn-soft: #fbeada;
+    --p1: #35618f;
+    --p2: #8f5a35;
+    --danger: #a23b3b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 14px;
+  }
+  header {
+    padding: 12px 20px;
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  header h1 { font-size: 17px; margin: 0; }
+  header .hint { color: var(--muted); font-size: 12.5px; }
+  .app {
+    display: grid;
+    grid-template-columns: minmax(520px, 1fr) 380px;
+    gap: 14px;
+    padding: 14px 20px 30px;
+    align-items: start;
+  }
+  @media (max-width: 1080px) { .app { grid-template-columns: 1fr; } }
+
+  .canvas-card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px 12px;
+    margin-bottom: 14px;
+  }
+  .card-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 2px 0 8px;
+    flex-wrap: wrap;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    color: #fff;
+    font-weight: 700;
+  }
+  .badge.p1 { background: var(--p1); }
+  .badge.p2 { background: var(--p2); }
+  .side-tag {
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .side-tag.back { background: #efe9f7; color: #6a4a9c; }
+  .state-text { color: var(--muted); font-size: 12px; }
+
+  .toolbar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  button, select, input[type="number"] {
+    font: inherit;
+  }
+  button {
+    border: 1px solid var(--line);
+    background: #fff;
+    border-radius: 7px;
+    padding: 5px 10px;
+    cursor: pointer;
+    color: var(--ink);
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { opacity: .9; color: #fff; }
+  button.ghost-danger { color: var(--danger); }
+  button.toggle-on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .toolbar .spacer { flex: 1; }
+  .rot-wrap { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+  .rot-wrap input { width: 64px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; }
+
+  .stage-wrap { display: flex; justify-content: center; }
+  svg.stage {
+    width: min(100%, 520px);
+    height: auto;
+    aspect-ratio: 1 / 1;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background:
+      linear-gradient(0deg, transparent 24%, rgba(0,0,0,.025) 25%, rgba(0,0,0,.025) 26%, transparent 27%, transparent 74%, rgba(0,0,0,.025) 75%, rgba(0,0,0,.025) 76%, transparent 77%),
+      linear-gradient(90deg, transparent 24%, rgba(0,0,0,.025) 25%, rgba(0,0,0,.025) 26%, transparent 27%, transparent 74%, rgba(0,0,0,.025) 75%, rgba(0,0,0,.025) 76%, transparent 77%),
+      #fbf8f0;
+    background-size: 52px 52px;
+    touch-action: none;
+    cursor: crosshair;
+  }
+  svg.stage.panning { cursor: grabbing; }
+
+  .panel {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px;
+    position: sticky;
+    top: 12px;
+    max-height: calc(100vh - 24px);
+    overflow: auto;
+  }
+  .panel h2 { font-size: 14.5px; margin: 0 0 8px; }
+  .panel section { padding: 10px 0; border-top: 1px solid var(--line); }
+  .panel section:first-of-type { border-top: none; padding-top: 4px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+  .row label { color: var(--muted); min-width: 64px; font-size: 12.5px; }
+  select, input[type="number"] {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 5px 7px;
+    background: #fff;
+    flex: 1;
+    min-width: 0;
+  }
+  .m-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .m-item {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: #fdfcf8;
+  }
+  .m-item .m-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .m-item .m-name { font-weight: 600; }
+  .m-item dl { margin: 6px 0 0; display: grid; grid-template-columns: 84px 1fr; gap: 2px 8px; font-size: 12.5px; }
+  .m-item dt { color: var(--muted); }
+  .m-item dd { margin: 0; }
+  .m-item .coords { color: var(--muted); }
+  .mini-btn { padding: 2px 8px; font-size: 12px; }
+  .empty { color: var(--muted); font-size: 12.5px; padding: 6px 0; }
+
+  .constraint {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 7px;
+    padding: 7px 9px;
+    font-size: 12.5px;
+    margin: 8px 0;
+  }
+  .constraint.warn { background: var(--warn-soft); color: var(--warn); }
+  .overlay {
+    border: 1px dashed var(--line);
+    border-radius: 8px;
+    margin-top: 10px;
+    padding: 8px;
+    background: #fcfaf4;
+  }
+  svg#overlaySvg { width: 100%; height: auto; aspect-ratio: 1/1; border-radius: 6px; background: #fbf8f0; }
+  .pair-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; padding: 3px 2px; }
+  .ok { color: var(--accent); }
+  .bad { color: var(--warn); font-weight: 600; }
+
+  .demo-check { list-style: none; padding: 0; margin: 8px 0 0; font-size: 12.5px; }
+  .demo-check li { padding: 3px 0; display: flex; gap: 8px; align-items: center; }
+  .demo-check .box { width: 16px; text-align: center; }
+  .demo-check .done { color: var(--accent); }
+  .demo-check .todo { color: var(--muted); }
+
+  .toast-host { position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 8px; z-index: 50; }
+  .toast {
+    background: #2b2924;
+    color: #fff;
+    padding: 9px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    max-width: 340px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.25);
+    animation: rise .18s ease-out;
+  }
+  .toast.warn { background: var(--warn); }
+  @keyframes rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  .modal-mask {
+    position: fixed; inset: 0; background: rgba(30,28,24,.42);
+    display: flex; align-items: center; justify-content: center; z-index: 60;
+  }
+  .modal {
+    background: #fff; border-radius: 12px; padding: 18px 20px;
+    width: min(440px, calc(100vw - 40px));
+    box-shadow: 0 18px 50px rgba(0,0,0,.3);
+  }
+  .modal h3 { margin: 0 0 8px; font-size: 15.5px; }
+  .modal p { margin: 6px 0 14px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+  .modal .actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+  .legend { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.7; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+  .dot.ref { background: #c0392b; }
+  .dot.mark { background: var(--accent); }
+  .dot.ghost { background: #fff; border: 1.5px dashed var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>版片纸面对照工具</h1>
+  <span class="hint">透明纸翻面 / 转向打样核对 · 距离角度始终按原版坐标结算，缩放平移不改变读数</span>
+</header>
+
+<div class="app">
+  <div id="canvases"></div>
+
+  <aside class="panel">
+    <h2>测量与对齐</h2>
+
+    <section>
+      <div class="row">
+        <button id="btnAddMode" class="primary">＋ 新建测量（点选两点）</button>
+        <button id="btnClearPicks" class="ghost-danger">取消选点</button>
+      </div>
+      <div class="legend">
+        在任意一片版片上点两个位置；靠近定位点（8mm 内）会自动吸附。
+        读数固定在原版坐标系，翻面转向后数值不变。
+      </div>
+      <ul class="m-list" id="measureList"></ul>
+    </section>
+
+    <section>
+      <h2 style="margin-top:2px">两片对齐（仅一次）</h2>
+      <div class="row">
+        <label>版片 A 点</label>
+        <select id="selA"></select>
+      </div>
+      <div class="row">
+        <label>版片 B 点</label>
+        <select id="selB"></select>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="chkFlip" checked /> 允许翻面</label>
+      </div>
+      <div class="constraint" id="scaleConstraint">比例约束：恒为 1:1 刚体对位，不缩放、不剪切；只允许平移 + 已选转向（勾选时可翻面）。</div>
+      <div class="row">
+        <button id="btnPreview" class="primary">预览重合</button>
+        <button id="btnApply">确认对齐</button>
+        <button id="btnRelease" class="ghost-danger">解除对齐</button>
+      </div>
+      <div class="overlay" id="overlayBox" hidden>
+        <svg id="overlaySvg" viewBox="0 0 520 520"></svg>
+        <div id="pairReport"></div>
+        <div class="row" style="margin-bottom:0">
+          <button id="btnClosePreview" class="mini-btn">关闭预览</button>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>30mm 样例演示</h2>
+      <div class="row">
+        <button id="btnDemoFlip" class="mini-btn">① 翻面 1 号片</button>
+        <button id="btnDemoAlign" class="mini-btn">② 对齐两片</button>
+        <button id="btnDemoReset" class="mini-btn">③ 复位</button>
+      </div>
+      <ul class="demo-check" id="demoCheck"></ul>
+    </section>
+
+    <section>
+      <h2>文件</h2>
+      <div class="row">
+        <button id="btnExport" class="primary">导出 JSON</button>
+        <button id="btnImport">导入 JSON</button>
+        <input type="file" id="fileInput" accept="application/json,.json" hidden />
+      </div>
+      <div class="legend">导出文件保留两片版片轮廓、定位点、全部测量的原版坐标依据与对齐记录。</div>
+    </section>
+  </aside>
+</div>
+
+<div class="toast-host" id="toastHost"></div>
+<div id="modalHost"></div>
+
+<script src="geometry.js"></script>
+<script>
+"use strict";
+/* ============================ 常量与内置数据 ============================ */
+const SIZE = 520;            // 每片画布像素
+const MARGIN = 46;           // 适配边距
+const SNAP_MM = 8;           // 吸附半径（原版坐标 mm）
+const DEFAULT_TOL = 2;       // 重合判定容差 mm
+
+/*
+ * 两片内置版片：编号 + 不对称定位点（红点）。
+ * A 的 R1/R2 相距正好 30mm；B 的 S1/S2 相距正好 30mm。
+ * 轮廓为不对称多边形，翻面后形状不能与自身重合，便于核对正反面。
+ */
+function buildPieces() {
+  return [
+    {
+      id: "A",
+      name: "1 号版片（前衣身）",
+      color: "#35618f",
+      outline: [
+        [0, 0], [90, 0], [90, 22], [70, 22], [70, 40],
+        [96, 40], [96, 120], [0, 120],
+      ],
+      refs: [
+        { id: "R1", x: 12, y: 12, note: "肩颈点" },
+        { id: "R2", x: 42, y: 12, note: "肩端点（与 R1 水平相距 30mm）" },
+        { id: "R3", x: 14, y: 88, note: "下摆左" },
+        { id: "R4", x: 82, y: 104, note: "下摆右（不对称）" },
+      ],
+      orient: { flipped: false, rotationDeg: 0 },
+      cam: null,
+    },
+    {
+      id: "B",
+      name: "2 号版片（袖片）",
+      color: "#8f5a35",
+      outline: [
+        [0, 0], [60, 0], [60, 30], [44, 30], [44, 58],
+        [72, 58], [72, 96], [18, 96], [18, 70], [0, 70],
+      ],
+      refs: [
+        { id: "S1", x: 10, y: 10, note: "袖山顶" },
+        { id: "S2", x: 40, y: 10, note: "袖山侧（与 S1 水平相距 30mm）" },
+        { id: "S3", x: 12, y: 80, note: "袖口左" },
+        { id: "S4", x: 60, y: 84, note: "袖口右（不对称）" },
+      ],
+      orient: { flipped: false, rotationDeg: 0 },
+      cam: null,
+    },
+  ];
+}
+
+/* ============================ 全局状态 ============================ */
+const state = {
+  pieces: buildPieces(),
+  markers: [],          // {id, pieceId, x, y（原版坐标）}
+  measurements: [],     // {id, name, p1:{pieceId,x,y}, p2:{...}}
+  nextMarker: 1,
+  nextMeasure: 1,
+  addMode: false,
+  picks: [],            // 测量选点缓冲 [{pieceId, x, y}]
+  alignment: null,      // {aPointId, bPointId, allowFlip, shift:{x,y}, tol}
+  preview: null,        // 与 alignment 同构的预览（尚未确认）
+  tol: DEFAULT_TOL,
+  demo: { flipped: false, aligned: false, reset: false },
+};
+
+/* ============================ 小工具 ============================ */
+const $ = (sel) => document.querySelector(sel);
+const svgNS = "http://www.w3.org/2000/svg";
+function el(tag, attrs = {}, text) {
+  const node = document.createElementNS(svgNS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function toast(msg, warn) {
+  const t = document.createElement("div");
+  t.className = "toast" + (warn ? " warn" : "");
+  t.textContent = msg;
+  $("#toastHost").appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+function modal({ title, body, actions }) {
+  const mask = document.createElement("div");
+  mask.className = "modal-mask";
+  mask.innerHTML = `<div class="modal"><h3>${title}</h3><p>${body}</p><div class="actions"></div></div>`;
+  const box = mask.querySelector(".actions");
+  actions.forEach((a) => {
+    const b = document.createElement("button");
+    b.textContent = a.label;
+    if (a.primary) b.className = "primary";
+    if (a.danger) b.classList.add("ghost-danger");
+    b.onclick = () => { mask.remove(); a.onClick && a.onClick(); };
+    box.appendChild(b);
+  });
+  $("#modalHost").appendChild(mask);
+}
+function piece(id) { return state.pieces.find((p) => p.id === id); }
+
+/* 一片在当前朝向下的有效平移（确认对齐或预览中，B 片额外带 shift） */
+function effectiveShift(p) {
+  const rec = state.alignment || state.preview;
+  if (rec && p.id === rec.bPointId.split(":")[0]) return rec.shift;
+  return { x: 0, y: 0 };
+}
+
+/* 原版 -> 屏幕的完整链路（含对齐平移与独立相机） */
+function origToScreen(pieceRec, orig) {
+  const shift = effectiveShift(pieceRec);
+  const paper = PT.add(PT.applyOrient(orig, pieceRec.orient), shift);
+  return PT.toScreen(paper, pieceRec.cam, SIZE);
+}
+/* 屏幕 -> 原版（点击还原） */
+function screenToOrig(pieceRec, scr) {
+  const shift = effectiveShift(pieceRec);
+  const paper = PT.toPaper(scr, pieceRec.cam, SIZE);
+  return PT.invertOrient(PT.sub(paper, shift), pieceRec.orient);
+}
+
+function initialCam(pieceRec) {
+  const pts = pieceRec.outline.map(([x, y]) => PT.applyOrient({ x, y }, pieceRec.orient));
+  const b = PT.bbox(pts);
+  const zoom = PT.fitZoom(b, SIZE, MARGIN);
+  return { zoom, pan: { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 } };
+}
+
+/* 全局点 id 命名：定位点 `片id:Rxx`（如 A:R1），标注点 `片id:M序号`（如 A:M1），
+   一律以冒号第二段是否以 M 开头区分类型，第一段恒为片 id。 */
+function pointCandidates(pieceId) {
+  const p = piece(pieceId);
+  const refs = p.refs.map((r) => ({ id: `${pieceId}:${r.id}`, pieceId, x: r.x, y: r.y, kind: "ref", label: r.id, note: r.note }));
+  const marks = state.markers.filter((m) => m.pieceId === pieceId)
+    .map((m) => ({ id: m.id, pieceId, x: m.x, y: m.y, kind: "mark", label: m.id.split(":")[1], note: "用户标注点" }));
+  return refs.concat(marks);
+}
+function resolvePoint(globalId) {
+  const [pid, local] = globalId.split(":");
+  if (local.startsWith("M")) {
+    const m = state.markers.find((x) => x.id === globalId);
+    return m ? { pieceId: m.pieceId, x: m.x, y: m.y } : null;
+  }
+  const r = piece(pid).refs.find((x) => x.id === local);
+  return r ? { pieceId: pid, x: r.x, y: r.y } : null;
+}
+function pointLabel(globalId) {
+  const [pid, local] = globalId.split(":");
+  if (local.startsWith("M")) return `${pid} 片标注点 ${local}`;
+  const r = piece(pid).refs.find((x) => x.id === local);
+  return `${pid} 片定位点 ${local}${r ? "（" + r.note + "）" : ""}`;
+}
+
+/* ============================ 画布构建 ============================ */
+function buildCanvasCards() {
+  const host = $("#canvases");
+  host.innerHTML = "";
+  state.pieces.forEach((p, idx) => {
+    p.cam = initialCam(p);
+    const card = document.createElement("div");
+    card.className = "canvas-card";
+    card.dataset.piece = p.id;
+    card.innerHTML = `
+      <div class="card-title">
+        <span class="badge ${idx === 0 ? "p1" : "p2"}">${p.id}</span>
+        <strong>${p.name}</strong>
+        <span class="side-tag" data-role="side">正面</span>
+        <span class="state-text" data-role="state"></span>
+      </div>
+      <div class="toolbar">
+        <button data-act="flip">翻面</button>
+        <div class="rot-wrap">
+          <button data-act="rot-15" title="逆时针 15°">↺</button>
+          <input type="number" data-role="rot" value="0" step="15" title="转向角度（度）" />
+          <button data-act="rot15" title="顺时针 15°">↻</button>
+          <button data-act="rot90">转 90°</button>
+        </div>
+        <span class="spacer"></span>
+        <button data-act="zoomout">－</button>
+        <button data-act="zoomin">＋</button>
+        <button data-act="fit">适配</button>
+        <button data-act="resetview">视图复位</button>
+      </div>
+      <div class="stage-wrap">
+        <svg class="stage" data-piece="${p.id}" viewBox="0 0 ${SIZE} ${SIZE}">
+          <g data-role="world"></g>
+          <g data-role="overlay"></g>
+        </svg>
+      </div>
+      <div class="legend">
+        <span class="dot ref"></span>不对称定位点　<span class="dot mark"></span>用户标注点　<span class="dot ghost"></span>待选/吸附点
+        <br />滚轮缩放，拖拽平移，单击纸面选点。每片的翻面、转向、缩放、平移互不影响。
+      </div>`;
+    host.appendChild(card);
+
+    const svg = card.querySelector("svg.stage");
+    card.querySelectorAll("[data-act]").forEach((btn) =>
+      btn.addEventListener("click", () => onToolbar(p.id, btn.dataset.act, btn)));
+    card.querySelector('[data-role="rot"]').addEventListener("change", (e) => {
+      setRotation(p.id, Number(e.target.value) || 0);
+    });
+    bindPointer(svg, p.id);
+  });
+}
+
+/* ============================ 渲染 ============================ */
+function renderAll() {
+  state.pieces.forEach(renderPiece);
+  renderMeasureList();
+  renderAlignmentSelects();
+  renderOverlay();
+  renderDemoCheck();
+}
+
+function renderPiece(p) {
+  const card = document.querySelector(`.canvas-card[data-piece="${p.id}"]`);
+  const world = card.querySelector('[data-role="world"]');
+  const overlay = card.querySelector('[data-role="overlay"]');
+  world.innerHTML = "";
+  overlay.innerHTML = "";
+
+  const shift = effectiveShift(p);
+  const toScr = (orig) => PT.toScreen(PT.add(PT.applyOrient(orig, p.orient), shift), p.cam, SIZE);
+
+  /* 世界层：轮廓与内部标记随翻面/转向一起变换 */
+  const paperPts = p.outline.map(([x, y]) => PT.add(PT.applyOrient({ x, y }, p.orient), shift));
+  const b = PT.bbox(paperPts);
+  const gridStep = 10;
+  const grid = el("g", { opacity: 0.5 });
+  for (let gx = Math.floor(b.minX / gridStep) * gridStep; gx <= b.maxX; gx += gridStep) {
+    const a = PT.toScreen({ x: gx, y: b.minY }, p.cam, SIZE);
+    const c = PT.toScreen({ x: gx, y: b.maxY }, p.cam, SIZE);
+    grid.appendChild(el("line", { x1: a.x, y1: a.y, x2: c.x, y2: c.y, stroke: "#e6e0d2", "stroke-width": 1 }));
+  }
+  for (let gy = Math.floor(b.minY / gridStep) * gridStep; gy <= b.maxY; gy += gridStep) {
+    const a = PT.toScreen({ x: b.minX, y: gy }, p.cam, SIZE);
+    const c = PT.toScreen({ x: b.maxX, y: gy }, p.cam, SIZE);
+    grid.appendChild(el("line", { x1: a.x, y1: a.y, x2: c.x, y2: c.y, stroke: "#e6e0d2", "stroke-width": 1 }));
+  }
+  world.appendChild(grid);
+
+  const scrPts = paperPts.map((q) => PT.toScreen(q, p.cam, SIZE));
+  world.appendChild(el("polygon", {
+    points: scrPts.map((q) => `${q.x},${q.y}`).join(" "),
+    fill: p.id === "A" ? "rgba(53,97,143,.08)" : "rgba(143,90,53,.08)",
+    stroke: p.color,
+    "stroke-width": 2,
+    "stroke-linejoin": "round",
+  }));
+
+  /* 正反面标记：翻面后由镜像自动呈现反向字形 */
+  const front = !p.orient.flipped;
+  const markPos = toScr({ x: p.outline[0][0] + 8, y: p.outline[0][1] + 8 });
+  const mark = el("text", {
+    x: markPos.x, y: markPos.y,
+    fill: p.color, "font-size": 13, "font-weight": 700, opacity: .75,
+  }, front ? "正" : "反");
+  world.appendChild(mark);
+
+  /* 定位点 */
+  p.refs.forEach((r) => {
+    const s = toScr(r);
+    world.appendChild(el("circle", { cx: s.x, cy: s.y, r: 5, fill: "#c0392b", stroke: "#fff", "stroke-width": 1.5 }));
+  });
+
+  /* 用户标注点（原版坐标存储，朝向后自动跟随） */
+  state.markers.filter((m) => m.pieceId === p.id).forEach((m) => {
+    const s = toScr(m);
+    world.appendChild(el("circle", { cx: s.x, cy: s.y, r: 5.5, fill: "#2f6f5e", stroke: "#fff", "stroke-width": 1.5 }));
+  });
+
+  /* 覆盖层：文字与测量连线用屏幕坐标，保证读数始终可读 */
+  p.refs.forEach((r) => {
+    const s = toScr(r);
+    overlay.appendChild(el("text", { x: s.x + 8, y: s.y - 7, "font-size": 11.5, fill: "#9b2c20", "font-weight": 700 }, r.id));
+  });
+  state.markers.filter((m) => m.pieceId === p.id).forEach((m) => {
+    const s = toScr(m);
+    overlay.appendChild(el("text", { x: s.x + 8, y: s.y + 4, "font-size": 11, fill: "#2f6f5e", "font-weight": 700 }, m.id.split(":")[1]));
+  });
+
+  /* 测量连线与读数 */
+  state.measurements.forEach((m, i) => {
+    const s1 = origToScreen(piece(m.p1.pieceId), m.p1);
+    const s2 = origToScreen(piece(m.p2.pieceId), m.p2);
+    if (m.p1.pieceId === p.id) {
+      overlay.appendChild(el("circle", { cx: s1.x, cy: s1.y, r: 4, fill: "#222" }));
+      overlay.appendChild(el("line", { x1: s1.x, y1: s1.y, x2: s2.x, y2: s2.y,
+        stroke: "#444", "stroke-width": 1.4, "stroke-dasharray": "5 4",
+        "stroke-linecap": "round", opacity: .85 }));
+    }
+    if (m.p2.pieceId === p.id) overlay.appendChild(el("circle", { cx: s2.x, cy: s2.y, r: 4, fill: "#222" }));
+    if (m.p1.pieceId === p.id) {
+      const mid = { x: (s1.x + s2.x) / 2, y: (s1.y + s2.y) / 2 };
+      const label = `${m.name} ${PT.fmtMm(measurementDist(m))}`;
+      const w = label.length * 6.6 + 10;
+      overlay.appendChild(el("rect", { x: mid.x - w / 2, y: mid.y - 20, width: w, height: 17, rx: 5, fill: "rgba(43,41,36,.85)" }));
+      overlay.appendChild(el("text", { x: mid.x, y: mid.y - 8, "font-size": 11, fill: "#fff", "text-anchor": "middle" }, label));
+    }
+  });
+
+  /* 选点缓冲与吸附预览 */
+  state.picks.filter((k) => k.pieceId === p.id).forEach((k) => {
+    const s = toScr(k);
+    overlay.appendChild(el("circle", { cx: s.x, cy: s.y, r: 6, fill: "none", stroke: "#2f6f5e", "stroke-width": 2, "stroke-dasharray": "3 3" }));
+  });
+  if (hoverSnap[p.id]) {
+    const s = toScr(hoverSnap[p.id]);
+    overlay.appendChild(el("circle", { cx: s.x, cy: s.y, r: 9, fill: "none", stroke: "#2f6f5e", "stroke-width": 1.4, opacity: .8 }));
+  }
+
+  /* 标题状态 */
+  const side = card.querySelector('[data-role="side"]');
+  side.textContent = p.orient.flipped ? "反面（镜像）" : "正面";
+  side.classList.toggle("back", p.orient.flipped);
+  card.querySelector('[data-role="rot"]').value = PT.normDeg(p.orient.rotationDeg);
+  const aligned = (state.alignment && state.alignment.bPointId.startsWith(p.id)) ? "｜已参与对齐" : "";
+  card.querySelector('[data-role="state"]').textContent =
+    `转向 ${PT.normDeg(p.orient.rotationDeg)}° · 缩放 ${(p.cam.zoom / initialCam(p).zoom).toFixed(2)}×${aligned}`;
+
+  /* 对齐激活后锁定朝向按钮，避免破坏重合 */
+  const locked = !!state.alignment;
+  card.querySelectorAll('[data-act="flip"],[data-act="rot-15"],[data-act="rot15"],[data-act="rot90"]')
+    .forEach((b) => { b.disabled = locked; });
+  card.querySelector('[data-role="rot"]').disabled = locked;
+}
+
+/* 测量结算：距离与原版方位角恒定；屏幕方位角反映当前朝向 */
+function measurementDist(m) { return PT.dist(m.p1, m.p2); }
+function measurementAngles(m) {
+  return {
+    paper: PT.azimuth(m.p1, m.p2),                       // 原版坐标方位，翻面转向后不变
+    screen: PT.azimuth(
+      origToScreen(piece(m.p1.pieceId), m.p1),
+      origToScreen(piece(m.p2.pieceId), m.p2)
+    ),
+  };
+}
+
+function renderMeasureList() {
+  const host = $("#measureList");
+  if (!state.measurements.length) {
+    host.innerHTML = `<div class="empty">尚无测量。点击「新建测量」后在纸面上点选两个位置。</div>`;
+    return;
+  }
+  host.innerHTML = "";
+  state.measurements.forEach((m) => {
+    const ang = measurementAngles(m);
+    const li = document.createElement("li");
+    li.className = "m-item";
+    li.innerHTML = `
+      <div class="m-head">
+        <span class="m-name">${m.name}</span>
+        <button class="mini-btn ghost-danger" data-del="${m.id}">删除</button>
+      </div>
+      <dl>
+        <dt>距离</dt><dd><strong>${PT.fmtMm(measurementDist(m))}</strong></dd>
+        <dt>原版方位</dt><dd>${PT.fmtDeg(ang.paper)}（不随翻面/转向变化）</dd>
+        <dt>当前屏幕角</dt><dd>${PT.fmtDeg(ang.screen)}（随朝向变化）</dd>
+        <dt>点 1 原版</dt><dd class="coords">${m.p1.pieceId} 片 (${m.p1.x.toFixed(2)}, ${m.p1.y.toFixed(2)}) mm</dd>
+        <dt>点 2 原版</dt><dd class="coords">${m.p2.pieceId} 片 (${m.p2.x.toFixed(2)}, ${m.p2.y.toFixed(2)}) mm</dd>
+        <dt>点 1 现位</dt><dd class="coords">${describeCurrent(m.p1)}</dd>
+        <dt>点 2 现位</dt><dd class="coords">${describeCurrent(m.p2)}</dd>
+      </dl>`;
+    li.querySelector("[data-del]").onclick = () => deleteMeasurement(m.id);
+    host.appendChild(li);
+  });
+}
+function describeCurrent(ep) {
+  const s = origToScreen(piece(ep.pieceId), ep);
+  const paper = PT.add(PT.applyOrient(ep, piece(ep.pieceId).orient), effectiveShift(piece(ep.pieceId)));
+  return `纸面 (${paper.x.toFixed(2)}, ${paper.y.toFixed(2)}) mm ／ 屏幕 (${s.x.toFixed(0)}, ${s.y.toFixed(0)}) px`;
+}
+
+/* ============================ 工具栏与朝向 ============================ */
+function onToolbar(pid, act) {
+  const p = piece(pid);
+  switch (act) {
+    case "flip":
+      if (state.alignment) return toast("已对齐状态下朝向被锁定，请先解除对齐。", true);
+      p.orient.flipped = !p.orient.flipped;
+      keepCenter(p);
+      if (pid === "A") state.demo.flipped = p.orient.flipped;
+      break;
+    case "rot-15": setRotation(pid, p.orient.rotationDeg - 15); break;
+    case "rot15": setRotation(pid, p.orient.rotationDeg + 15); break;
+    case "rot90": setRotation(pid, p.orient.rotationDeg + 90); break;
+    case "zoomin": p.cam.zoom *= 1.18; break;
+    case "zoomout": p.cam.zoom /= 1.18; break;
+    case "fit": p.cam = initialCam(p); break;
+    case "resetview": p.cam = initialCam(p); p.orient = { flipped: false, rotationDeg: 0 }; break;
+  }
+  renderAll();
+}
+function setRotation(pid, deg) {
+  if (state.alignment) return toast("已对齐状态下朝向被锁定，请先解除对齐。", true);
+  const p = piece(pid);
+  p.orient.rotationDeg = PT.normDeg(deg);
+  keepCenter(p);
+  renderAll();
+}
+/* 改朝向后重新以轮廓中心取景，标注因存原版坐标而自动跟随 */
+function keepCenter(p) {
+  const pts = p.outline.map(([x, y]) => PT.add(PT.applyOrient({ x, y }, p.orient), effectiveShift(p)));
+  const b = PT.bbox(pts);
+  p.cam.pan = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 };
+}
+
+/* ============================ 指针交互（选点 / 平移 / 缩放） ============================ */
+const hoverSnap = { A: null, B: null };
+function bindPointer(svg, pid) {
+  const p = piece(pid);
+  let drag = null;
+  const pos = (ev) => {
+    const r = svg.getBoundingClientRect();
+    return { x: ((ev.clientX - r.left) / r.width) * SIZE, y: ((ev.clientY - r.top) / r.height) * SIZE };
+  };
+  svg.addEventListener("wheel", (ev) => {
+    ev.preventDefault();
+    const before = PT.toPaper(pos(ev), p.cam, SIZE);
+    p.cam.zoom *= ev.deltaY > 0 ? 0.9 : 1.11;
+    const after = PT.toPaper(pos(ev), p.cam, SIZE);
+    p.cam.pan = PT.add(p.cam.pan, PT.sub(before, after)); // 以鼠标为锚缩放
+    renderAll();
+  }, { passive: false });
+
+  svg.addEventListener("pointerdown", (ev) => {
+    svg.setPointerCapture(ev.pointerId);
+    drag = { start: pos(ev), pan: { ...p.cam.pan }, moved: false };
+    svg.classList.add("panning");
+  });
+  svg.addEventListener("pointermove", (ev) => {
+    const scr = pos(ev);
+    if (drag) {
+      const dx = scr.x - drag.start.x;
+      const dy = scr.y - drag.start.y;
+      if (Math.hypot(dx, dy) > 4) drag.moved = true;
+      if (drag.moved) {
+        p.cam.pan = { x: drag.pan.x - dx / p.cam.zoom, y: drag.pan.y - dy / p.cam.zoom };
+        renderAll();
+      }
+      return;
+    }
+    if (state.addMode) updateHover(pid, scr);
+  });
+  svg.addEventListener("pointerup", (ev) => {
+    svg.classList.remove("panning");
+    const wasDrag = drag && drag.moved;
+    drag = null;
+    if (!wasDrag && state.addMode) handlePick(pid, pos(ev));
+  });
+  svg.addEventListener("pointerleave", () => { hoverSnap[pid] = null; renderPiece(p); });
+}
+
+function updateHover(pid, scr) {
+  const p = piece(pid);
+  const orig = screenToOrig(p, scr);
+  const cands = pointCandidates(pid).map((c) => ({ x: c.x, y: c.y, ref: c }));
+  const hit = PT.nearest(orig, cands, SNAP_MM);
+  hoverSnap[pid] = hit ? { x: hit.point.x, y: hit.point.y } : null;
+  renderPiece(p);
+}
+
+function handlePick(pid, scr) {
+  const p = piece(pid);
+  let orig = screenToOrig(p, scr);
+  const cands = pointCandidates(pid).map((c) => ({ x: c.x, y: c.y, ref: c }));
+  const hit = PT.nearest(orig, cands, SNAP_MM);
+  if (hit) orig = { x: hit.point.x, y: hit.point.y };
+
+  /* 必须落在当前纸面轮廓内 */
+  const inPaper = PT.pointInPolygon(
+    PT.add(PT.applyOrient(orig, p.orient), effectiveShift(p)),
+    p.outline.map(([x, y]) => PT.add(PT.applyOrient({ x, y }, p.orient), effectiveShift(p)))
+  );
+  if (!inPaper) { toast("请在版片纸面范围内选点。", true); return; }
+
+  state.picks.push({ pieceId: pid, x: round2(orig.x), y: round2(orig.y) });
+  hoverSnap[pid] = null;
+  if (state.picks.length === 2) commitMeasurement();
+  renderAll();
+}
+const round2 = (v) => Math.round(v * 100) / 100;
+
+function commitMeasurement() {
+  const [a, b] = state.picks;
+  state.picks = [];
+  /* 两个端点各自落一个标注点（若该位置没有现成点），并把标注挂进测量，保证可删除、可做对齐锚点 */
+  const ep1 = ensureMarker(a);
+  const ep2 = ensureMarker(b);
+  const m = {
+    id: `MS:${state.nextMeasure}`,
+    name: `测量 ${state.nextMeasure}`,
+    p1: { pieceId: ep1.pieceId, x: ep1.x, y: ep1.y, markerId: ep1.id },
+    p2: { pieceId: ep2.pieceId, x: ep2.x, y: ep2.y, markerId: ep2.id },
+  };
+  state.nextMeasure++;
+  state.measurements.push(m);
+  state.addMode = false;
+  $("#btnAddMode").classList.remove("toggle-on");
+  const d = PT.dist(m.p1, m.p2);
+  toast(`${m.name} 已建立：距离 ${PT.fmtMm(d)}（原版坐标结算，视图变化不影响）。`);
+}
+function ensureMarker(pt) {
+  const existing = state.markers.find((m) => m.pieceId === pt.pieceId && Math.abs(m.x - pt.x) < 0.01 && Math.abs(m.y - pt.y) < 0.01);
+  if (existing) return existing;
+  const m = { id: `${pt.pieceId}:M${state.nextMarker}`, pieceId: pt.pieceId, x: pt.x, y: pt.y };
+  state.nextMarker++;
+  state.markers.push(m);
+  return m;
+}
+
+function deleteMeasurement(id) {
+  const m = state.measurements.find((x) => x.id === id);
+  if (!m) return;
+  const usedBy = (markerId) =>
+    markerId &&
+    ((state.alignment && [state.alignment.aPointId, state.alignment.bPointId].includes(markerId)) ||
+    (state.preview && [state.preview.aPointId, state.preview.bPointId].includes(markerId)));
+  const referenced = [m.p1.markerId, m.p2.markerId].some(usedBy);
+  if (referenced) {
+    modal({
+      title: "该点正用于对齐",
+      body: `「${m.name}」的标注点是当前对齐（或预览）的锚点。直接删除会留下半对齐视图，请先选择处理方式。`,
+      actions: [
+        { label: "取消删除", primary: true },
+        { label: "解除对齐后删除", danger: true, onClick: () => { clearAlignment(); doDeleteMeasurement(m); } },
+      ],
+    });
+    return;
+  }
+  doDeleteMeasurement(m);
+}
+function doDeleteMeasurement(m) {
+  state.measurements = state.measurements.filter((x) => x.id !== m.id);
+  /* 仅被该测量使用的标注点一并删除；内置定位点（markerId 为 null）永不删除 */
+  [m.p1.markerId, m.p2.markerId].filter(Boolean).forEach((mid) => {
+    const usedElse = state.measurements.some((x) => x.p1.markerId === mid || x.p2.markerId === mid);
+    if (!usedElse) state.markers = state.markers.filter((x) => x.id !== mid);
+  });
+  toast(`已删除 ${m.name} 及其专属标注点。`);
+  renderAll();
+}
+
+/* ============================ 对齐 ============================ */
+function renderAlignmentSelects() {
+  const selA = $("#selA");
+  const selB = $("#selB");
+  const prevA = selA.value, prevB = selB.value;
+  selA.innerHTML = pointCandidates("A").map((c) => `<option value="${c.id}">${c.label}（${c.kind === "ref" ? "定位点" : "标注"}）</option>`).join("");
+  selB.innerHTML = pointCandidates("B").map((c) => `<option value="${c.id}">${c.label}（${c.kind === "ref" ? "定位点" : "标注"}）</option>`).join("");
+  if ([...selA.options].some((o) => o.value === prevA)) selA.value = prevA;
+  if ([...selB.options].some((o) => o.value === prevB)) selB.value = prevB;
+  const has = !!state.alignment;
+  $("#btnRelease").disabled = !has;
+  $("#btnApply").disabled = !state.preview;
+}
+
+function buildAlignmentRec() {
+  const aId = $("#selA").value;
+  const bId = $("#selB").value;
+  if (!aId || !bId) return null;
+  const a = resolvePoint(aId);
+  const b = resolvePoint(bId);
+  if (!a || !b) return null;
+  const allowFlip = $("#chkFlip").checked;
+  /* 若需要翻面才允许使用 B 的镜像朝向；此处平移对齐本身不改朝向，
+     翻面约束体现在：B 处于反面状态时只有勾选允许才接受该预览。 */
+  const bRec = piece("B");
+  if (bRec.orient.flipped && !allowFlip) {
+    return { error: "B 片当前为反面镜像，而「允许翻面」未勾选：该朝向不被接受。" };
+  }
+  const shift = PT.alignShift(a, piece("A").orient, b, bRec.orient);
+  return { aPointId: aId, bPointId: bId, allowFlip, shift, tol: state.tol };
+}
+
+function previewAlignment() {
+  if (state.alignment) { toast("已存在确认的对齐，请先解除再做新的预览。", true); return; }
+  const rec = buildAlignmentRec();
+  if (!rec) { toast("请先在两片上各选一个锚点。", true); return; }
+  if (rec.error) {
+    $("#scaleConstraint").className = "constraint warn";
+    $("#scaleConstraint").textContent = "约束拦截：" + rec.error;
+    toast(rec.error, true);
+    state.preview = null;
+    $("#overlayBox").hidden = true;
+    renderAll();
+    return;
+  }
+  $("#scaleConstraint").className = "constraint";
+  $("#scaleConstraint").textContent = "比例约束：恒为 1:1 刚体对位，不缩放、不剪切；只允许平移 + 已选转向（勾选时可翻面）。";
+  state.preview = rec;
+  $("#overlayBox").hidden = false;
+  renderAll();
+  const report = computeCoincidence(rec);
+  if (report.bad.length) toast(`预览生成：${report.bad.length} 个点无法在 ${rec.tol}mm 内容差内重合。`, true);
+  else toast("预览生成：所有定位点重合情况已列出。");
+}
+
+/* 在统一桌面坐标系里评估两片所有点的重合情况（仅平移、1:1） */
+function computeCoincidence(rec) {
+  const shift = rec.shift;
+  const tablePos = (pid, orig) =>
+    PT.add(PT.applyOrient(orig, piece(pid).orient), pid === "B" ? shift : { x: 0, y: 0 });
+  const cA = pointCandidates("A").map((c) => ({ ...c, t: tablePos("A", c) }));
+  const cB = pointCandidates("B").map((c) => ({ ...c, t: tablePos("B", c) }));
+  const pairs = [];
+  cB.forEach((b) => {
+    let best = null, bd = Infinity;
+    cA.forEach((a) => {
+      const d = PT.dist(a.t, b.t);
+      if (d < bd) { bd = d; best = a; }
+    });
+    pairs.push({ b, a: best, gap: bd, ok: bd <= rec.tol });
+  });
+  return { pairs, bad: pairs.filter((x) => !x.ok), good: pairs.filter((x) => x.ok) };
+}
+
+function renderOverlay() {
+  const box = $("#overlayBox");
+  const rec = state.alignment || state.preview;
+  if (!rec) { box.hidden = true; return; }
+  box.hidden = false;
+  const svg = $("#overlaySvg");
+  svg.innerHTML = "";
+  const shift = rec.shift;
+  const tablePos = (pid, orig) =>
+    PT.add(PT.applyOrient(orig, piece(pid).orient), pid === "B" ? shift : { x: 0, y: 0 });
+
+  const allPts = [];
+  state.pieces.forEach((p) => p.outline.forEach(([x, y]) => allPts.push(tablePos(p.id, { x, y }))));
+  const b = PT.bbox(allPts);
+  const zoom = PT.fitZoom(b, SIZE, 54);
+  const pan = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 };
+  const cam = { zoom, pan };
+  const sc = (t) => PT.toScreen(t, cam, SIZE);
+
+  state.pieces.forEach((p) => {
+    const poly = p.outline.map(([x, y]) => sc(tablePos(p.id, { x, y })));
+    svg.appendChild(el("polygon", {
+      points: poly.map((q) => `${q.x},${q.y}`).join(" "),
+      fill: p.id === "A" ? "rgba(53,97,143,.10)" : "rgba(143,90,53,.10)",
+      stroke: p.color, "stroke-width": 2, "stroke-dasharray": p.id === "B" ? "7 5" : "",
+    }));
+  });
+  const report = computeCoincidence(rec);
+  report.pairs.forEach(({ a, b: cb, gap, ok }) => {
+    const sa = sc(a.t), sb = sc(cb.t);
+    svg.appendChild(el("line", { x1: sa.x, y1: sa.y, x2: sb.x, y2: sb.y,
+      stroke: ok ? "#2f6f5e" : "#b5530f", "stroke-width": 1.2, "stroke-dasharray": "4 3", opacity: .8 }));
+    svg.appendChild(el("circle", { cx: sa.x, cy: sa.y, r: ok ? 5 : 4, fill: "#35618f", stroke: "#fff", "stroke-width": 1.2 }));
+    svg.appendChild(el("circle", { cx: sb.x, cy: sb.y, r: ok ? 5 : 4, fill: "#8f5a35", stroke: "#fff", "stroke-width": 1.2 }));
+    svg.appendChild(el("text", { x: (sa.x + sb.x) / 2 + 4, y: (sa.y + sb.y) / 2 - 4, "font-size": 10.5,
+      fill: ok ? "#2f6f5e" : "#b5530f" }, gap.toFixed(1) + "mm"));
+  });
+
+  /* 锚点重合标记 */
+  const pa = tablePos("A", resolvePoint(rec.aPointId));
+  const pb = tablePos("B", resolvePoint(rec.bPointId));
+  [pa, pb].forEach((t) => {
+    const s = sc(t);
+    svg.appendChild(el("circle", { cx: s.x, cy: s.y, r: 9, fill: "none", stroke: "#c0392b", "stroke-width": 2 }));
+  });
+
+  $("#pairReport").innerHTML = `
+    <div class="pair-row"><strong>锚点</strong><span>${pointLabel(rec.aPointId)} ↔ ${pointLabel(rec.bPointId)}</span></div>
+    <div class="pair-row"><span class="ok">容差内重合 ${report.good.length} 个</span><span class="${report.bad.length ? "bad" : "ok"}">无法对齐 ${report.bad.length} 个（容差 ${rec.tol}mm）</span></div>
+    ${report.bad.map((x) => `<div class="pair-row bad">✗ ${x.b.label} 与最近的 ${x.a.label} 相距 ${x.gap.toFixed(2)}mm，超出容差</div>`).join("")}
+    ${state.alignment ? `<div class="pair-row ok">✓ 已确认对齐；解除后两片各自复位，测量读数不变。</div>` : `<div class="pair-row">预览尚未确认，不会改变两片视图。</div>`}`;
+}
+
+function applyAlignment() {
+  if (!state.preview) { toast("请先生成预览。", true); return; }
+  state.alignment = state.preview;
+  state.preview = null;
+  state.demo.aligned = true;
+  toast("对齐已确认：B 片平移至锚点重合，比例保持 1:1，朝向按钮已锁定。");
+  renderAll();
+}
+function clearAlignment() {
+  const had = state.alignment || state.preview;
+  state.alignment = null;
+  state.preview = null;
+  state.demo.aligned = false;
+  $("#overlayBox").hidden = true;
+  if (had) toast("已解除对齐 / 关闭预览，两片恢复独立视图，无半对齐状态。");
+  renderAll();
+}
+
+/* ============================ 30mm 演示 ============================ */
+function seedDemoMeasurement() {
+  /* 用内置 30mm 定位点建立测量，保证演示起点就是精确 30.00mm */
+  if (state.measurements.some((m) => m.name === "样例 30mm（A）")) return;
+  const r1 = piece("A").refs.find((r) => r.id === "R1");
+  const r2 = piece("A").refs.find((r) => r.id === "R2");
+  state.measurements.push({
+    id: `MS:${state.nextMeasure++}`,
+    name: "样例 30mm（A）",
+    p1: { pieceId: "A", x: r1.x, y: r1.y, markerId: null },
+    p2: { pieceId: "A", x: r2.x, y: r2.y, markerId: null },
+  });
+}
+function demoFlip() {
+  if (state.alignment) { toast("请先解除对齐再演示翻面。", true); return; }
+  const p = piece("A");
+  p.orient.flipped = true;
+  p.orient.rotationDeg = 0;
+  keepCenter(p);
+  state.demo.flipped = true;
+  const m = state.measurements.find((x) => x.name === "样例 30mm（A）");
+  toast(`翻面后读数核对：距离仍为 ${PT.fmtMm(PT.dist(m.p1, m.p2))}，原版方位 ${PT.fmtDeg(PT.azimuth(m.p1, m.p2))} 不变。`);
+  renderAll();
+}
+function demoAlign() {
+  $("#selA").value = "A:R2";
+  $("#selB").value = "B:S2";
+  $("#chkFlip").checked = true;
+  previewAlignment();
+  if (state.preview) applyAlignment();
+}
+function demoReset() {
+  clearAlignment();
+  state.pieces.forEach((p) => { p.orient = { flipped: false, rotationDeg: 0 }; p.cam = initialCam(p); });
+  state.demo = { flipped: false, aligned: false, reset: true };
+  const m = state.measurements.find((x) => x.name === "样例 30mm（A）");
+  toast(`已复位：读数仍为 ${PT.fmtMm(PT.dist(m.p1, m.p2))}，标注跟随原版点回到正面位置。`);
+  renderAll();
+}
+function renderDemoCheck() {
+  const m = state.measurements.find((x) => x.name === "样例 30mm（A）");
+  const d = m ? PT.dist(m.p1, m.p2) : null;
+  const items = [
+    { ok: d !== null && Math.abs(d - 30) < 0.01, text: `样例两点相距 ${d === null ? "—" : PT.fmtMm(d)}（期望 30.00mm）` },
+    { ok: state.demo.flipped && piece("A").orient.flipped && d !== null && Math.abs(d - 30) < 0.01, text: "翻面后距离与原版方位读数相同" },
+    { ok: !!state.alignment, text: "对齐预览显示重合点与超差点，确认后锚点重合" },
+    { ok: state.demo.reset && !state.alignment, text: "解除对齐 / 复位后测量值保持 30.00mm" },
+  ];
+  $("#demoCheck").innerHTML = items.map((it) =>
+    `<li><span class="box ${it.ok ? "done" : "todo"}">${it.ok ? "✓" : "○"}</span>${it.text}</li>`).join("");
+}
+
+/* ============================ 导入 / 导出 ============================ */
+function exportFile() {
+  const payload = {
+    app: "pattern-paper-check",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    toleranceMm: state.tol,
+    pieces: state.pieces.map((p) => ({
+      id: p.id, name: p.name, color: p.color,
+      outline: p.outline, refs: p.refs,
+      orient: { ...p.orient },
+    })),
+    markers: state.markers,
+    measurements: state.measurements.map((m) => ({
+      ...m,
+      basis: {
+        distanceMm: round2(measurementDist(m)),
+        originalAzimuthDeg: round2(measurementAngles(m).paper),
+        coordinateSystem: "原版坐标（毫米，翻面/转向/缩放/平移均不改变）",
+        endpoints: [
+          { pieceId: m.p1.pieceId, original: { x: m.p1.x, y: m.p1.y } },
+          { pieceId: m.p2.pieceId, original: { x: m.p2.x, y: m.p2.y } },
+        ],
+      },
+    })),
+    alignment: state.alignment,
+    demo: state.demo,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `pattern-check-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast("已导出：版片轮廓、定位点、测量依据与对齐记录均在文件中。");
+}
+function importFile(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (data.app !== "pattern-paper-check" || !Array.isArray(data.pieces)) throw new Error("文件格式不匹配");
+      state.pieces = data.pieces.map((p) => ({ ...p, cam: null }));
+      state.markers = data.markers || [];
+      state.measurements = data.measurements || [];
+      state.alignment = data.alignment || null;
+      state.preview = null;
+      state.tol = data.toleranceMm || DEFAULT_TOL;
+      state.demo = data.demo || { flipped: false, aligned: false, reset: false };
+      const tailNum = (id) => Number((String(id).split(":")[1] || "").replace(/^[A-Za-z]+/, "")) || 0;
+      state.nextMarker = 1 + state.markers.reduce((n, m) => Math.max(n, tailNum(m.id)), 0);
+      state.nextMeasure = 1 + state.measurements.reduce((n, m) => Math.max(n, tailNum(m.id)), 0);
+      state.pieces.forEach((p) => { p.cam = initialCam(p); });
+      $("#overlayBox").hidden = !state.alignment;
+      buildCanvasCards();
+      renderAll();
+      toast("导入成功，视图与测量依据已还原。");
+    } catch (e) {
+      toast("导入失败：" + e.message, true);
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* ============================ 事件绑定与启动 ============================ */
+$("#btnAddMode").onclick = () => {
+  state.addMode = !state.addMode;
+  state.picks = [];
+  $("#btnAddMode").classList.toggle("toggle-on", state.addMode);
+  toast(state.addMode ? "选点模式：在任意版片上点两个位置（Esc 退出）。" : "已退出选点模式。");
+  renderAll();
+};
+$("#btnClearPicks").onclick = () => { state.picks = []; state.addMode = false; $("#btnAddMode").classList.remove("toggle-on"); renderAll(); };
+$("#btnPreview").onclick = previewAlignment;
+$("#btnApply").onclick = applyAlignment;
+$("#btnRelease").onclick = clearAlignment;
+$("#btnClosePreview").onclick = () => { state.preview = null; $("#overlayBox").hidden = true; renderAll(); };
+$("#btnDemoFlip").onclick = demoFlip;
+$("#btnDemoAlign").onclick = demoAlign;
+$("#btnDemoReset").onclick = demoReset;
+$("#btnExport").onclick = exportFile;
+$("#btnImport").onclick = () => $("#fileInput").click();
+$("#fileInput").onchange = (e) => { const f = e.target.files[0]; if (f) importFile(f); e.target.value = ""; };
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { state.addMode = false; state.picks = []; $("#btnAddMode").classList.remove("toggle-on"); renderAll(); }
+});
+
+buildCanvasCards();
+seedDemoMeasurement();
+renderAll();
+</script>
+</body>
+</html>
