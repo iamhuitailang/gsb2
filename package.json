@@ -1,0 +1,11 @@
+{
+  "name": "wall-sample-grid",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "墙面样品卡多屏宽排布预览工具(零依赖静态网页)",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.js"
+  }
+}
