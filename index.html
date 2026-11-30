@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>印刷样本质检表 · 规则编辑器</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>印刷样本质检表 · 规则编辑器</h1>
+    <div class="header-row">
+      <div id="tabs"></div>
+      <div class="header-actions">
+        <button id="btn-demo" title="用透明膜样例自动演示：两层规则联动 + 类型修改产生无效旧值">▶ 演示（透明膜）</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="banner" hidden></div>
+
+  <main>
+    <section id="editor">
+      <h2>规则编辑 <span class="hint">（修改后需「保存规则」才生效；校验失败不影响已保存规则）</span></h2>
+      <div id="errors"></div>
+      <h3>字段</h3>
+      <div id="fields"></div>
+      <h3>条件</h3>
+      <div id="conditions"></div>
+      <div class="editor-actions">
+        <button id="btn-save" class="primary">保存规则</button>
+        <button id="btn-revert">放弃修改</button>
+        <button id="btn-reset" class="danger">恢复内置样例</button>
+      </div>
+    </section>
+
+    <section id="preview">
+      <h2>试填 <span class="hint">（与编辑区共用同一份草稿，实时反映编辑中的规则）</span></h2>
+      <div id="demo-log" hidden></div>
+      <div id="tryfill"></div>
+      <div id="leftover"></div>
+      <h3>导出（仅当前有效字段）</h3>
+      <div id="export"></div>
+    </section>
+  </main>
+
+  <script src="logic.js"></script>
+  <script src="samples.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
