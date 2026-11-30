@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>价格规则试算培训页</title>
+<style>
+  :root { --bd:#d0d7de; --bg:#f6f8fa; --ok:#1a7f37; --bad:#cf222e; --hint:#57606a; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; margin:0; background:var(--bg); color:#1f2328; }
+  header { background:#0a3069; color:#fff; padding:14px 24px; }
+  header h1 { margin:0; font-size:18px; }
+  header p { margin:4px 0 0; font-size:12px; opacity:.85; }
+  main { max-width:1180px; margin:0 auto; padding:16px 24px 60px; }
+  section { background:#fff; border:1px solid var(--bd); border-radius:8px; padding:16px; margin-bottom:16px; }
+  h2 { font-size:15px; margin:0 0 12px; border-left:4px solid #0a3069; padding-left:8px; }
+  h3 { font-size:13px; margin:14px 0 6px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { border:1px solid var(--bd); padding:6px 8px; text-align:left; }
+  th { background:var(--bg); }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  button { font-size:13px; padding:5px 12px; border:1px solid var(--bd); border-radius:6px; background:#fff; cursor:pointer; }
+  button:hover { background:var(--bg); }
+  button.primary { background:#0a3069; color:#fff; border-color:#0a3069; }
+  button.primary:hover { background:#123f7f; }
+  button.danger { color:var(--bad); }
+  select, input[type=number] { font-size:13px; padding:4px 6px; border:1px solid var(--bd); border-radius:6px; }
+  input[type=number] { width:90px; }
+  textarea { width:100%; font-family:ui-monospace, Menlo, monospace; font-size:12px; border:1px solid var(--bd); border-radius:6px; padding:8px; }
+  .muted { color:var(--hint); font-size:12px; }
+  .tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:10px; border:1px solid var(--bd); margin-left:6px; }
+  .tag.hit { background:#dafbe1; border-color:var(--ok); color:var(--ok); }
+  .tag.src { background:#ddf4ff; border-color:#0969da; color:#0969da; }
+  .tag.draft { background:#fff8c5; border-color:#9a6700; color:#9a6700; }
+  .err { color:var(--bad); font-size:13px; white-space:pre-wrap; }
+  .ok { color:var(--ok); }
+  .bad { color:var(--bad); }
+  .row { display:flex; gap:16px; flex-wrap:wrap; }
+  .col { flex:1; min-width:340px; }
+  .total-line { font-size:16px; font-weight:600; }
+  .diff-pos { color:var(--bad); } .diff-neg { color:var(--ok); }
+  .pinned-box { background:#fff8c5; border:1px solid #eac54f; border-radius:6px; padding:10px; }
+  .offer-adopted { background:#dafbe1; }
+  .test-pass { color:var(--ok); } .test-fail { color:var(--bad); font-weight:600; }
+  code { background:var(--bg); padding:1px 4px; border-radius:4px; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>价格规则试算培训页（虚拟耗材）</h1>
+  <p>箱/件单位换算 · 单品阶梯 · 整单互斥优惠 · 规则草稿预览与冲突定位 · 参考结果对照 · 门槛样本自检</p>
+</header>
+<main>
+
+<!-- 1. 商品目录 -->
+<section>
+  <h2>① 商品目录（虚拟耗材，价格单位：元/件）</h2>
+  <table id="productTable">
+    <thead><tr><th>编码</th><th>名称</th><th class="num">单价(元/件)</th><th class="num">每箱件数</th><th>说明</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</section>
+
+<!-- 2. 试算购物车 -->
+<section>
+  <h2>② 试算明细（选择数量与单位，实时查看折算数量）</h2>
+  <table id="cartTable">
+    <thead><tr>
+      <th>商品</th><th class="num">数量</th><th>单位</th>
+      <th class="num">折算件数</th><th class="num">折算箱数</th><th></th>
+    </tr></thead>
+    <tbody></tbody>
+  </table>
+  <p>
+    <button id="addLineBtn">+ 添加一行</button>
+    <span class="muted">折算箱数 = 折算件数 ÷ 每箱件数（可含小数，用于“按箱数”门槛的判定）</span>
+  </p>
+</section>
+
+<!-- 3. 规则 -->
+<section>
+  <h2>③ 价格规则</h2>
+  <div class="row">
+    <div class="col">
+      <h3>当前生效规则 <span class="tag src">试算默认使用</span></h3>
+      <textarea id="effectiveRulesView" rows="14" readonly></textarea>
+    </div>
+    <div class="col">
+      <h3>规则草稿（修改后先预览，再保存）<span class="tag draft">草稿</span></h3>
+      <textarea id="draftRulesEdit" rows="14"></textarea>
+      <p>
+        <button class="primary" id="previewDraftBtn">在当前样例上预览草稿</button>
+        <button id="saveDraftBtn">校验并保存为生效规则</button>
+        <button id="resetDraftBtn">放弃草稿（还原为生效规则）</button>
+      </p>
+      <div id="ruleMsg"></div>
+    </div>
+  </div>
+  <p class="muted">
+    规则说明：<code>itemTiers</code> 为单品阶梯，<code>basis</code> 可取 <code>pieces</code>（按折算件数）或 <code>boxes</code>（按折算箱数）；
+    <code>orderOffers</code> 为整单优惠，彼此<b>互斥</b>，试算时自动采用让总额最低的一条。
+    同一规则内阶梯起止边界重叠、或同一商品被多条阶梯规则覆盖，保存时会被拒绝并定位到具体规则。
+  </p>
+</section>
+
+<!-- 4. 试算结果 -->
+<section>
+  <h2>④ 试算结果 <span id="resultSource"></span></h2>
+  <table id="resultTable">
+    <thead><tr>
+      <th>商品</th><th class="num">折算件数</th><th class="num">基础金额(元)</th>
+      <th>命中阶梯</th><th class="num">阶梯优惠(元)</th><th class="num">行金额(元)</th><th class="num">分摊整单优惠后(元)</th>
+    </tr></thead>
+    <tbody></tbody>
+    <tfoot></tfoot>
+  </table>
+  <h3>整单优惠候选（互斥，绿色为最终采用）</h3>
+  <table id="offerTable">
+    <thead><tr><th>规则</th><th>门槛</th><th class="num">门槛口径数量</th><th>是否达标</th><th class="num">采用后总额(元)</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p class="total-line">应付总额：<span id="grandTotal"></span> 元
+    <span class="muted" id="sumCheck"></span></p>
+</section>
+
+<!-- 5. 参考对照 -->
+<section>
+  <h2>⑤ 参考结果固定与差异对照</h2>
+  <p>
+    <button class="primary" id="pinBtn">把当前试算结果固定为参考</button>
+    <button class="danger" id="unpinBtn">清除参考</button>
+    <span class="muted">固定后是快照：之后改件数、换单位、改规则都不会改变参考结果，只用于对照。</span>
+  </p>
+  <div id="pinnedArea"><p class="muted">尚未固定参考结果。</p></div>
+</section>
+
+<!-- 6. 验收样本与自检 -->
+<section>
+  <h2>⑥ 门槛样本与验收自检</h2>
+  <p>
+    <button id="loadBelowBtn">载入「门槛前」样本</button>
+    <button id="loadAboveBtn">载入「门槛后」样本</button>
+    <button id="runTestsBtn">运行自检</button>
+    <span class="muted">两个样本仅差 1 箱手套：一个未达整单门槛，一个刚好跨过。</span>
+  </p>
+  <table id="testTable">
+    <thead><tr><th>验收项</th><th>结果</th><th>明细</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</section>
+
+</main>
+
+<script>
+"use strict";
+/* ================= 数据 ================= */
+const PRODUCTS = [
+  { id:"swab",  code:"HC-001", name:"无菌采样拭子", priceCents:200, boxSize:50,  note:"阶梯按折算件数" },
+  { id:"glove", code:"HC-002", name:"一次性检查手套", priceCents:80,  boxSize:100, note:"阶梯按折算箱数" },
+  { id:"dish",  code:"HC-003", name:"塑料培养皿",     priceCents:500, boxSize:20,  note:"无阶梯，仅参与整单优惠" },
+];
+const productById = id => PRODUCTS.find(p => p.id === id);
+
+const DEFAULT_RULES = {
+  itemTiers: [
+    { id:"T-SWAB", productId:"swab", name:"拭子件数阶梯", basis:"pieces",
+      tiers:[ {min:1, max:99, discountPct:0}, {min:100, max:499, discountPct:5}, {min:500, max:null, discountPct:10} ] },
+    { id:"T-GLOVE", productId:"glove", name:"手套箱数阶梯", basis:"boxes",
+      tiers:[ {min:1, max:4, discountPct:0}, {min:5, max:9, discountPct:3}, {min:10, max:null, discountPct:8} ] },
+  ],
+  orderOffers: [
+    { id:"O-BOX20", name:"整单满20箱 97折", type:"percent", basis:"boxes",  threshold:20,   discountPct:3 },
+    { id:"O-AMT",   name:"整单满2000元 减100元", type:"fixed", basis:"amount", threshold:200000, amountCents:10000 },
+  ],
+};
+
+/* 门槛样本：仅差 1 箱手套 */
+const SAMPLE_BELOW = [ {productId:"swab", qty:10, unit:"box"}, {productId:"glove", qty:9,  unit:"box"} ];
+const SAMPLE_ABOVE = [ {productId:"swab", qty:10, unit:"box"}, {productId:"glove", qty:10, unit:"box"} ];
+
+/* ================= 状态 ================= */
+let effectiveRules = structuredClone(DEFAULT_RULES); // 上次保存成功的生效规则
+let cart = structuredClone(SAMPLE_BELOW);            // 当前试算明细
+let previewingDraft = false;                          // 结果区是否按草稿试算
+let pinned = null;                                    // 固定的参考快照
+
+/* ================= 工具 ================= */
+const fmt = cents => (cents / 100).toFixed(2);
+const $ = id => document.getElementById(id);
+const clone = o => structuredClone(o);
+
+function converted(line) {
+  const p = productById(line.productId);
+  const pieces = line.unit === "box" ? line.qty * p.boxSize : line.qty;
+  return { pieces, boxes: pieces / p.boxSize };
+}
+
+/* ================= 规则校验（冲突定位） ================= */
+function validateRules(rules) {
+  const errors = [];
+  if (!rules || typeof rules !== "object") return ["规则必须是 JSON 对象"];
+  const tiers = rules.itemTiers || [];
+  const offers = rules.orderOffers || [];
+  const seenIds = new Set();
+  const tierRuleByProduct = {};
+
+  for (const r of tiers) {
+    if (!r.id) { errors.push("存在缺少 id 的阶梯规则"); continue; }
+    if (seenIds.has(r.id)) errors.push(`规则 id 重复：${r.id}`);
+    seenIds.add(r.id);
+    if (!productById(r.productId)) errors.push(`规则 ${r.id}：商品 ${r.productId} 不存在`);
+    if (r.basis !== "pieces" && r.basis !== "boxes")
+      errors.push(`规则 ${r.id}：basis 只能是 pieces 或 boxes`);
+    if (tierRuleByProduct[r.productId])
+      errors.push(`商品 ${productById(r.productId)?.name || r.productId} 被多条阶梯规则覆盖：${tierRuleByProduct[r.productId]} 与 ${r.id}`);
+    else tierRuleByProduct[r.productId] = r.id;
+
+    const ts = (r.tiers || []).slice().sort((a, b) => a.min - b.min);
+    for (let i = 0; i < ts.length; i++) {
+      const t = ts[i];
+      if (typeof t.min !== "number" || t.min < 0) errors.push(`规则 ${r.id} 第${i + 1}档：min 非法`);
+      if (t.max !== null && (typeof t.max !== "number" || t.max < t.min))
+        errors.push(`规则 ${r.id} 第${i + 1}档：max(${t.max}) 小于 min(${t.min})`);
+      if (typeof t.discountPct !== "number" || t.discountPct < 0 || t.discountPct > 100)
+        errors.push(`规则 ${r.id} 第${i + 1}档：discountPct 需在 0–100`);
+      if (i > 0) {
+        const prev = ts[i - 1];
+        const prevMax = prev.max === null ? Infinity : prev.max;
+        if (t.min <= prevMax)
+          errors.push(`规则 ${r.id} 档位边界冲突：第${i}档 [${prev.min}–${prev.max === null ? "∞" : prev.max}] 与第${i + 1}档 [${t.min}–${t.max === null ? "∞" : t.max}] 重叠`);
+      }
+    }
+  }
+  for (const o of offers) {
+    if (!o.id) { errors.push("存在缺少 id 的整单优惠"); continue; }
+    if (seenIds.has(o.id)) errors.push(`规则 id 重复：${o.id}`);
+    seenIds.add(o.id);
+    if (o.type === "percent" && (typeof o.discountPct !== "number" || o.discountPct <= 0 || o.discountPct >= 100))
+      errors.push(`整单优惠 ${o.id}：percent 类型的 discountPct 需在 0–100（不含边界）`);
+    if (o.type === "fixed" && (typeof o.amountCents !== "number" || o.amountCents <= 0))
+      errors.push(`整单优惠 ${o.id}：fixed 类型需要正的 amountCents`);
+    if (o.type !== "percent" && o.type !== "fixed")
+      errors.push(`整单优惠 ${o.id}：type 只能是 percent 或 fixed`);
+    if (!["pieces", "boxes", "amount"].includes(o.basis))
+      errors.push(`整单优惠 ${o.id}：basis 只能是 pieces / boxes / amount`);
+    if (typeof o.threshold !== "number" || o.threshold <= 0)
+      errors.push(`整单优惠 ${o.id}：threshold 需为正数`);
+  }
+  return errors;
+}
+
+/* ================= 试算引擎 ================= */
+function evaluate(cartLines, rules) {
+  // 1) 逐行：基础金额 + 单品阶梯
+  const lines = cartLines.map(line => {
+    const p = productById(line.productId);
+    const { pieces, boxes } = converted(line);
+    const baseCents = pieces * p.priceCents;
+    const rule = (rules.itemTiers || []).find(r => r.productId === line.productId);
+    let tierHit = null, discountCents = 0;
+    if (rule) {
+      const basisQty = rule.basis === "boxes" ? boxes : pieces;
+      const idx = rule.tiers.findIndex(t => basisQty >= t.min && (t.max === null || basisQty <= t.max));
+      if (idx >= 0) {
+        const t = rule.tiers[idx];
+        discountCents = Math.round(baseCents * t.discountPct / 100);
+        tierHit = { ruleId: rule.id, ruleName: rule.name, tierIndex: idx + 1, tier: t, basis: rule.basis, basisQty };
+      }
+    }
+    return { ...line, name: p.name, pieces, boxes, baseCents, tierHit, discountCents,
+             amountCents: baseCents - discountCents, finalCents: 0 };
+  });
+  const subtotal = lines.reduce((s, l) => s + l.amountCents, 0);
+
+  // 2) 整单互斥优惠：全部候选都算一遍，取总额最低者
+  const totalPieces = lines.reduce((s, l) => s + l.pieces, 0);
+  const totalBoxes  = lines.reduce((s, l) => s + l.boxes, 0);
+  const offers = (rules.orderOffers || []).map(o => {
+    const basisQty = o.basis === "pieces" ? totalPieces : o.basis === "boxes" ? totalBoxes : subtotal;
+    const eligible = basisQty >= o.threshold;
+    const total = !eligible ? subtotal
+      : o.type === "percent" ? Math.round(subtotal * (100 - o.discountPct) / 100)
+      : Math.max(0, subtotal - o.amountCents);
+    return { ...o, basisQty, eligible, totalCents: total };
+  });
+  let adopted = null;
+  for (const o of offers) if (o.eligible && (!adopted || o.totalCents < adopted.totalCents)) adopted = o;
+  const total = adopted ? adopted.totalCents : subtotal;
+
+  // 3) 整单优惠按行金额比例分摊，末行兜底取齐，保证 逐行合计 === 总额
+  const orderDisc = subtotal - total;
+  let allocated = 0;
+  lines.forEach((l, i) => {
+    let share;
+    if (i === lines.length - 1) share = orderDisc - allocated;
+    else { share = subtotal > 0 ? Math.floor(orderDisc * l.amountCents / subtotal) : 0; allocated += share; }
+    l.orderShareCents = share;
+    l.finalCents = l.amountCents - share;
+  });
+  return { lines, subtotalCents: subtotal, offers, adopted, orderDiscCents: orderDisc, totalCents: total };
+}
+
+/* ================= 渲染 ================= */
+function renderProducts() {
+  $("productTable").querySelector("tbody").innerHTML = PRODUCTS.map(p =>
+    `<tr><td>${p.code}</td><td>${p.name}</td><td class="num">${fmt(p.priceCents)}</td><td class="num">${p.boxSize}</td><td class="muted">${p.note}</td></tr>`
+  ).join("");
+}
+
+function renderCart() {
+  const tb = $("cartTable").querySelector("tbody");
+  tb.innerHTML = "";
+  cart.forEach((line, i) => {
+    const p = productById(line.productId);
+    const { pieces, boxes } = converted(line);
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><select data-i="${i}" class="prodSel">${PRODUCTS.map(x =>
+        `<option value="${x.id}" ${x.id === line.productId ? "selected" : ""}>${x.name}（${x.boxSize}件/箱）</option>`).join("")}</select></td>
+      <td class="num"><input type="number" min="1" step="1" value="${line.qty}" data-i="${i}" class="qtyIn"></td>
+      <td><select data-i="${i}" class="unitSel">
+        <option value="box" ${line.unit === "box" ? "selected" : ""}>箱</option>
+        <option value="piece" ${line.unit === "piece" ? "selected" : ""}>件</option></select></td>
+      <td class="num">${pieces} 件</td>
+      <td class="num">${boxes % 1 === 0 ? boxes : boxes.toFixed(2)} 箱</td>
+      <td><button class="danger delBtn" data-i="${i}">删除</button></td>`;
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll(".prodSel").forEach(el => el.onchange = e => { cart[+e.target.dataset.i].productId = e.target.value; refresh(); });
+  tb.querySelectorAll(".qtyIn").forEach(el => el.onchange = e => { cart[+e.target.dataset.i].qty = Math.max(1, parseInt(e.target.value) || 1); refresh(); });
+  tb.querySelectorAll(".unitSel").forEach(el => el.onchange = e => { cart[+e.target.dataset.i].unit = e.target.value; refresh(); });
+  tb.querySelectorAll(".delBtn").forEach(el => el.onclick = e => { cart.splice(+e.target.dataset.i, 1); refresh(); });
+}
+
+function activeRules() {
+  if (!previewingDraft) return effectiveRules;
+  try { return JSON.parse($("draftRulesEdit").value); } catch { return effectiveRules; }
+}
+
+function renderResult() {
+  const rules = activeRules();
+  const r = evaluate(cart, rules);
+  $("resultSource").innerHTML = previewingDraft
+    ? `<span class="tag draft">按草稿预览</span>` : `<span class="tag src">按生效规则</span>`;
+
+  const tb = $("resultTable").querySelector("tbody");
+  tb.innerHTML = r.lines.map(l => `<tr>
+    <td>${l.name}（${l.qty}${l.unit === "box" ? "箱" : "件"}）</td>
+    <td class="num">${l.pieces}</td>
+    <td class="num">${fmt(l.baseCents)}</td>
+    <td>${l.tierHit
+      ? `<span class="tag hit">${l.tierHit.ruleId} 第${l.tierHit.tierIndex}档</span>
+         ${l.tierHit.tier.min}–${l.tierHit.tier.max === null ? "∞" : l.tierHit.tier.max}${l.tierHit.basis === "boxes" ? "箱" : "件"}，
+         折让${l.tierHit.tier.discountPct}%（口径数量 ${l.tierHit.basisQty % 1 === 0 ? l.tierHit.basisQty : l.tierHit.basisQty.toFixed(2)}）`
+      : '<span class="muted">无阶梯</span>'}</td>
+    <td class="num">-${fmt(l.discountCents)}</td>
+    <td class="num">${fmt(l.amountCents)}</td>
+    <td class="num">${fmt(l.finalCents)}</td>
+  </tr>`).join("");
+  $("resultTable").querySelector("tfoot").innerHTML = `<tr>
+    <th>合计</th><th class="num">${r.lines.reduce((s, l) => s + l.pieces, 0)}</th>
+    <th class="num">${fmt(r.lines.reduce((s, l) => s + l.baseCents, 0))}</th><th></th>
+    <th class="num">-${fmt(r.lines.reduce((s, l) => s + l.discountCents, 0))}</th>
+    <th class="num">${fmt(r.subtotalCents)}</th>
+    <th class="num">${fmt(r.totalCents)}</th></tr>`;
+
+  $("offerTable").querySelector("tbody").innerHTML = r.offers.map(o => {
+    const isAdopted = r.adopted && o.id === r.adopted.id;
+    const thresholdText = o.basis === "amount" ? `满 ${fmt(o.threshold)} 元` : `满 ${o.threshold} ${o.basis === "boxes" ? "箱" : "件"}`;
+    const basisText = o.basis === "amount" ? fmt(o.basisQty) + " 元"
+      : (o.basisQty % 1 === 0 ? o.basisQty : o.basisQty.toFixed(2)) + (o.basis === "boxes" ? " 箱" : " 件");
+    return `<tr class="${isAdopted ? "offer-adopted" : ""}">
+      <td>${o.id} ${o.name}${isAdopted ? ' <span class="tag hit">最终采用</span>' : ""}</td>
+      <td>${thresholdText}</td><td class="num">${basisText}</td>
+      <td>${o.eligible ? '<span class="ok">达标</span>' : '<span class="muted">未达标</span>'}</td>
+      <td class="num">${o.eligible ? fmt(o.totalCents) : "—"}</td></tr>`;
+  }).join("") || `<tr><td colspan="5" class="muted">无整单优惠规则</td></tr>`;
+
+  $("grandTotal").textContent = fmt(r.totalCents);
+  const lineSum = r.lines.reduce((s, l) => s + l.finalCents, 0);
+  $("sumCheck").innerHTML = lineSum === r.totalCents
+    ? `<span class="ok">✓ 逐行合计 ${fmt(lineSum)} = 总额</span>`
+    : `<span class="bad">✗ 逐行合计 ${fmt(lineSum)} ≠ 总额（异常）</span>`;
+  return r;
+}
+
+function renderPinned(current) {
+  const area = $("pinnedArea");
+  if (!pinned) { area.innerHTML = '<p class="muted">尚未固定参考结果。</p>'; return; }
+  const rows = [];
+  const n = Math.max(pinned.result.lines.length, current.lines.length);
+  for (let i = 0; i < n; i++) {
+    const a = pinned.result.lines[i], b = current.lines[i];
+    const aV = a ? a.finalCents : null, bV = b ? b.finalCents : null;
+    const d = (bV ?? 0) - (aV ?? 0);
+    rows.push(`<tr>
+      <td>${a ? a.name : (b ? b.name : "")} ${a ? `（参考：${a.qty}${a.unit === "box" ? "箱" : "件"}）` : ""}${b ? `（当前：${b.qty}${b.unit === "box" ? "箱" : "件"}）` : ""}</td>
+      <td class="num">${aV === null ? "—" : fmt(aV)}</td>
+      <td class="num">${bV === null ? "—" : fmt(bV)}</td>
+      <td class="num ${d > 0 ? "diff-pos" : d < 0 ? "diff-neg" : ""}">${d === 0 ? "0.00" : (d > 0 ? "+" : "") + fmt(d)}</td></tr>`);
+  }
+  const dt = current.totalCents - pinned.result.totalCents;
+  area.innerHTML = `<div class="pinned-box">
+    <b>参考快照</b>：固定于 ${pinned.time}，规则来源「${pinned.source}」，参考总额 <b>${fmt(pinned.result.totalCents)}</b> 元
+    （采用规则：${pinned.result.adopted ? pinned.result.adopted.id + " " + pinned.result.adopted.name : "无整单优惠"}）
+  </div>
+  <table style="margin-top:8px"><thead><tr><th>行</th><th class="num">参考行金额(元)</th><th class="num">当前行金额(元)</th><th class="num">差异(元)</th></tr></thead>
+  <tbody>${rows.join("")}</tbody>
+  <tfoot><tr><th>总额</th><th class="num">${fmt(pinned.result.totalCents)}</th><th class="num">${fmt(current.totalCents)}</th>
+    <th class="num ${dt > 0 ? "diff-pos" : dt < 0 ? "diff-neg" : ""}">${dt === 0 ? "0.00" : (dt > 0 ? "+" : "") + fmt(dt)}</th></tr></tfoot></table>`;
+}
+
+/* ================= 自检（验收） ================= */
+function runTests() {
+  const tests = [];
+  const below = evaluate(clone(SAMPLE_BELOW), effectiveRules);
+  const above = evaluate(clone(SAMPLE_ABOVE), effectiveRules);
+
+  // 1. 逐行合计 = 总额（门槛前后两个样本）
+  for (const [label, r] of [["门槛前", below], ["门槛后", above]]) {
+    const sum = r.lines.reduce((s, l) => s + l.finalCents, 0);
+    tests.push({ name: `「${label}」样本：逐行金额合计 = 应付总额`,
+      pass: sum === r.totalCents,
+      detail: `逐行合计 ${fmt(sum)} 元，总额 ${fmt(r.totalCents)} 元` });
+  }
+  // 2. 箱 → 等量件，同一条件同一结果
+  const inBox   = evaluate([{ productId: "swab", qty: 10, unit: "box" }, { productId: "glove", qty: 10, unit: "box" }], effectiveRules);
+  const inPiece = evaluate([{ productId: "swab", qty: 500, unit: "piece" }, { productId: "glove", qty: 1000, unit: "piece" }], effectiveRules);
+  tests.push({ name: "单位等价：10箱拭子+10箱手套 与 500件拭子+1000件手套 结果一致",
+    pass: inBox.totalCents === inPiece.totalCents &&
+          inBox.lines.every((l, i) => l.finalCents === inPiece.lines[i].finalCents),
+    detail: `按箱 ${fmt(inBox.totalCents)} 元，按件 ${fmt(inPiece.totalCents)} 元` });
+  // 3. 门槛判定：前样本不触发整单优惠，后样本触发
+  tests.push({ name: "「门槛前」样本：未触发任何整单优惠",
+    pass: below.adopted === null,
+    detail: below.adopted ? `异常采用了 ${below.adopted.id}` : `箱数 ${below.offers.find(o => o.basis === "boxes")?.basisQty}，未达 20 箱门槛` });
+  tests.push({ name: "「门槛后」样本：触发整单优惠且总额下降",
+    pass: above.adopted !== null && above.totalCents < above.subtotalCents,
+    detail: above.adopted ? `采用 ${above.adopted.id} ${above.adopted.name}，小计 ${fmt(above.subtotalCents)} → 总额 ${fmt(above.totalCents)} 元` : "未触发（异常）" });
+
+  $("testTable").querySelector("tbody").innerHTML = tests.map(t =>
+    `<tr><td>${t.name}</td><td class="${t.pass ? "test-pass" : "test-fail"}">${t.pass ? "✓ 通过" : "✗ 未通过"}</td><td class="muted">${t.detail}</td></tr>`
+  ).join("");
+}
+
+/* ================= 交互 ================= */
+function refresh() {
+  renderCart();
+  const r = renderResult();
+  renderPinned(r);
+}
+
+$("addLineBtn").onclick = () => { cart.push({ productId: PRODUCTS[0].id, qty: 1, unit: "box" }); refresh(); };
+
+$("previewDraftBtn").onclick = () => {
+  const msg = $("ruleMsg");
+  try {
+    const draft = JSON.parse($("draftRulesEdit").value);
+    const errs = validateRules(draft);
+    previewingDraft = true;
+    msg.innerHTML = errs.length
+      ? `<span class="err">草稿存在冲突（仍可预览，但保存会被拒绝）：\n${errs.join("\n")}</span>`
+      : '<span class="ok">草稿校验通过，结果区已切换为「按草稿预览」。</span>';
+    refresh();
+  } catch (e) {
+    msg.innerHTML = `<span class="err">草稿不是合法 JSON：${e.message}</span>`;
+  }
+};
+
+$("saveDraftBtn").onclick = () => {
+  const msg = $("ruleMsg");
+  let draft;
+  try { draft = JSON.parse($("draftRulesEdit").value); }
+  catch (e) { msg.innerHTML = `<span class="err">保存失败：草稿不是合法 JSON（${e.message}）。已保留上一次生效规则。</span>`; return; }
+  const errs = validateRules(draft);
+  if (errs.length) {
+    msg.innerHTML = `<span class="err">保存失败，已保留上一次生效规则：\n${errs.join("\n")}</span>`;
+    return;
+  }
+  effectiveRules = draft;
+  previewingDraft = false;
+  $("effectiveRulesView").value = JSON.stringify(effectiveRules, null, 2);
+  msg.innerHTML = '<span class="ok">✓ 校验通过，已保存为生效规则。</span>';
+  refresh();
+  runTests();
+};
+
+$("resetDraftBtn").onclick = () => {
+  $("draftRulesEdit").value = JSON.stringify(effectiveRules, null, 2);
+  previewingDraft = false;
+  $("ruleMsg").innerHTML = '<span class="muted">已还原为生效规则。</span>';
+  refresh();
+};
+
+$("pinBtn").onclick = () => {
+  pinned = { time: new Date().toLocaleString("zh-CN"),
+             source: previewingDraft ? "草稿预览" : "生效规则",
+             cart: clone(cart), result: evaluate(cart, activeRules()) };
+  refresh();
+};
+$("unpinBtn").onclick = () => { pinned = null; refresh(); };
+
+$("loadBelowBtn").onclick = () => { cart = clone(SAMPLE_BELOW); refresh(); };
+$("loadAboveBtn").onclick = () => { cart = clone(SAMPLE_ABOVE); refresh(); };
+$("runTestsBtn").onclick = runTests;
+
+/* ================= 初始化 ================= */
+renderProducts();
+$("effectiveRulesView").value = JSON.stringify(effectiveRules, null, 2);
+$("draftRulesEdit").value = JSON.stringify(effectiveRules, null, 2);
+refresh();
+runTests();
+</script>
+</body>
+</html>
