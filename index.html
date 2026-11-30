@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>晶石之战 · 牌组与起手校验</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<h1>♦ 晶石之战 · 本地牌组与起手校验</h1>
+<p class="note">纯本地运行,卡池版本 <b>2026.1</b>。规则:主牌 12 张 + 备选 ≤4 张;同一卡的不同印次共享合计数量上限;核心牌(限1)限定主牌可同队的阵营(中立牌不受限);起手 4 张,开局条件 = 至少 1 张资源牌 且 至少 1 张出场资格满足的单位牌,可整手洗回重抽一次。</p>
+
+<section>
+  <h2>预设牌组(含故意卡住限制的例子)</h2>
+  <div id="presets" class="row"></div>
+</section>
+
+<section>
+  <h2>牌库</h2>
+  <div class="row">牌组名: <input id="deck-name" type="text"></div>
+  <div class="cols">
+    <div>
+      <h3>主牌 <span id="main-count"></span></h3>
+      <ul id="main-list" class="decklist"></ul>
+    </div>
+    <div>
+      <h3>备选 <span id="side-count"></span></h3>
+      <ul id="side-list" class="decklist"></ul>
+    </div>
+  </div>
+  <div class="row">
+    加牌: <select id="add-name"></select> 印次 <select id="add-printing"></select>
+    <button id="add-main">加入主牌</button>
+    <button id="add-side">加入备选</button>
+  </div>
+  <div id="deck-validation"></div>
+</section>
+
+<section>
+  <h2>赛前备选交换(整批校验)</h2>
+  <p class="note">在上方牌库勾选「换出 / 换入」后校验;一批交换必须整体合法才生效。例:载入「双核换装」,单换 ♦焰心图腾→♦霜冠图腾 或 ♦焰晶→♦霜晶 都会报错,但整批 {换出: 焰心图腾+焰晶×2+焰拳, 换入: 霜冠图腾+霜晶+霜刺×2} 合法。</p>
+  <div class="row">
+    <span id="swap-info"></span>
+    <button id="swap-check">校验这批交换</button>
+    <button id="swap-apply" disabled>执行交换</button>
+  </div>
+  <div id="swap-result"></div>
+</section>
+
+<section>
+  <h2>起手试抽(固定种子)</h2>
+  <div class="row">
+    种子 <input id="seed-input" type="number" value="1" min="1">
+    <button id="draw-btn">抽起手</button>
+    <button id="mulligan-btn" disabled>换手(整手洗回重抽,仅一次)</button>
+  </div>
+  <div id="draw-result"></div>
+</section>
+
+<section>
+  <h2>批量对比(同一批种子)</h2>
+  <div class="row" id="sim-decks"></div>
+  <div class="row">种子数 <input id="sim-seeds" type="number" value="200" min="1" max="5000"> <button id="sim-run">开始试抽</button></div>
+  <div id="sim-result"></div>
+  <div id="sim-detail"></div>
+</section>
+
+<section>
+  <h2>导入 / 导出(含印次)</h2>
+  <div class="row">
+    <button id="export-btn">导出当前牌组</button>
+    <button id="legacy-btn">载入旧版导出样例</button>
+    <button id="import-preview-btn">预览导入</button>
+    <button id="import-apply" disabled>确认导入</button>
+  </div>
+  <textarea id="io-text" rows="10" placeholder="牌组 JSON 粘贴到这里"></textarea>
+  <div id="import-result"></div>
+</section>
+
+<script src="app.js"></script>
+</body>
+</html>

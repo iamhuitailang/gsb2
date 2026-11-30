@@ -1,0 +1,35 @@
+body { font-family: -apple-system, "PingFang SC", sans-serif; max-width: 1080px; margin: 0 auto; padding: 16px; background: #1d2027; color: #e6e6e6; }
+h1 { font-size: 22px; } h2 { font-size: 17px; border-bottom: 1px solid #3a3f4b; padding-bottom: 4px; }
+h3 { font-size: 14px; margin: 8px 0 4px; } h4 { margin: 12px 0 4px; }
+section { background: #262a33; border-radius: 8px; padding: 12px 16px; margin: 14px 0; }
+.note { color: #9aa3b2; font-size: 13px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+button { background: #3d6bca; color: #fff; border: 0; border-radius: 5px; padding: 5px 12px; cursor: pointer; }
+button:disabled { background: #4a4f5a; cursor: not-allowed; }
+button.mini { padding: 1px 8px; font-size: 12px; background: #555c6b; }
+button.seed { padding: 1px 7px; margin: 1px; font-size: 12px; background: #7a4a4a; }
+input, select, textarea { background: #1a1d23; color: #e6e6e6; border: 1px solid #3a3f4b; border-radius: 4px; padding: 4px 6px; }
+textarea { width: 100%; box-sizing: border-box; font-family: monospace; }
+table { border-collapse: collapse; margin: 8px 0; width: 100%; font-size: 13px; }
+th, td { border: 1px solid #3a3f4b; padding: 4px 8px; text-align: left; vertical-align: top; }
+
+.decklist, .hand { list-style: none; padding: 0; margin: 4px 0; }
+.decklist li, .hand li { display: flex; gap: 8px; align-items: center; padding: 3px 0; flex-wrap: wrap; }
+.hand li { align-items: baseline; }
+.kind { font-size: 11px; color: #9aa3b2; }
+.why { font-size: 12px; color: #9aa3b2; width: 100%; }
+
+.chip { display: inline-block; border-radius: 4px; padding: 2px 8px; font-size: 13px; background: #444; color: #fff; }
+.chip em { font-style: normal; font-size: 11px; opacity: .75; margin-left: 4px; }
+.chip.f焰 { background: #a03d1e; } .chip.f霜 { background: #2a6d9e; } .chip.f林 { background: #33773a; }
+.chip.f影 { background: #5d4a8a; } .chip.f辉 { background: #8a742a; } .chip.f中 { background: #5a6068; }
+.chip.unknown { background: #8a2a2a; outline: 2px dashed #ffb3b3; }
+
+.ok { color: #7fd18a; margin: 6px 0; } .ok-i { color: #7fd18a; font-size: 12px; }
+.bad { color: #f08a8a; margin: 6px 0; } .bad-i { color: #f08a8a; font-size: 12px; }
+.warn { color: #e8c56a; margin: 6px 0; } .warn-i { color: #e8c56a; font-size: 12px; }
+.viol { margin: 4px 0; padding-left: 20px; } .viol li { margin: 3px 0; font-size: 13px; }
+.grp { background: #1f232c; border-radius: 6px; padding: 6px 10px; margin: 6px 0; }
+.seeds { max-width: 380px; }
+#sim-detail { background: #1f232c; border-radius: 6px; padding: 4px 12px; margin-top: 8px; }

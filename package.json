@@ -1,0 +1,24 @@
+{
+  "name": "repo",
+  "version": "1.0.0",
+  "description": "晶石之战: 本地牌组与起手校验",
+  "main": "index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iamhuitailang/gsb2.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/iamhuitailang/gsb2/issues"
+  },
+  "homepage": "https://github.com/iamhuitailang/gsb2#readme",
+  "devDependencies": {
+    "typescript": "5.6"
+  }
+}
