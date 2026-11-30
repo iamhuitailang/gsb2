@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>地图站点说明锚定演示</title>
+<style>
+  :root {
+    --popover-w: 240px;
+    --accent: #2563eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #f1f5f9;
+    color: #1e293b;
+  }
+
+  /* ---------- 外层滚动:整个页面可滚动 ---------- */
+  header.page-head {
+    padding: 16px 24px;
+    background: #0f172a;
+    color: #e2e8f0;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+  header.page-head h1 { font-size: 16px; margin: 0 0 4px; }
+  header.page-head p { font-size: 12px; margin: 0; color: #94a3b8; }
+
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    padding: 10px 24px;
+    background: #fff;
+    border-bottom: 1px solid #e2e8f0;
+    position: sticky; top: 0; z-index: 40;
+  }
+  .toolbar .group { display: flex; gap: 6px; align-items: center; padding-right: 12px; border-right: 1px solid #e2e8f0; }
+  .toolbar .group:last-child { border-right: none; }
+  .toolbar button {
+    font-size: 12px; padding: 5px 10px; border: 1px solid #cbd5e1; border-radius: 6px;
+    background: #fff; cursor: pointer;
+  }
+  .toolbar button:hover { background: #f1f5f9; }
+  .toolbar button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .toolbar .zoom-label { font-size: 12px; min-width: 44px; text-align: center; }
+
+  .page-body { padding: 16px 24px 600px; } /* 底部留白让外层有滚动空间 */
+
+  /* ---------- 内层滚动:地图视口 ---------- */
+  .map-viewport {
+    height: 420px;
+    overflow: auto;
+    border: 2px solid #334155;
+    border-radius: 10px;
+    background: #e2e8f0;
+    position: relative;
+  }
+  .map-sizer { position: relative; } /* JS 设置宽高 = 底图尺寸 × 缩放 */
+  .map-canvas {
+    position: absolute; inset: 0;
+    transform-origin: 0 0;
+    background:
+      linear-gradient(0deg, transparent 49px, rgba(100,116,139,.25) 50px),
+      linear-gradient(90deg, transparent 49px, rgba(100,116,139,.25) 50px),
+      linear-gradient(135deg, #dbeafe 0%, #dcfce7 55%, #fef9c3 100%);
+    background-size: 50px 50px, 50px 50px, cover;
+  }
+  .map-label {
+    position: absolute; font-size: 11px; color: #64748b; pointer-events: none;
+  }
+
+  .station {
+    position: absolute;
+    width: 22px; height: 22px;
+    margin: -11px 0 0 -11px;
+    border-radius: 50%;
+    border: 3px solid #fff;
+    background: var(--accent);
+    box-shadow: 0 1px 4px rgba(0,0,0,.35);
+    cursor: pointer;
+    padding: 0;
+    transition: transform .12s;
+  }
+  .station:hover { transform: scale(1.2); }
+  .station:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+  .station.selected { background: #dc2626; transform: scale(1.25); }
+  .station .tag {
+    position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+    font-size: 11px; white-space: nowrap; color: #334155;
+    background: rgba(255,255,255,.85); padding: 1px 5px; border-radius: 4px;
+    pointer-events: none;
+  }
+
+  /* ---------- 说明弹层:fixed 定位,跟随锚点 ---------- */
+  .popover {
+    position: fixed;
+    width: var(--popover-w);
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(15,23,42,.18);
+    padding: 12px 14px;
+    z-index: 100;
+    font-size: 13px;
+  }
+  .popover[hidden] { display: none; }
+  .popover h3 { margin: 0 0 6px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .popover h3 .close {
+    border: none; background: none; font-size: 16px; cursor: pointer; color: #64748b; padding: 0 2px;
+  }
+  .popover .body { color: #475569; line-height: 1.5; min-height: 40px; }
+  .popover .loading { color: #94a3b8; font-style: italic; }
+  .popover .meta { margin-top: 8px; font-size: 11px; color: #94a3b8; }
+  /* 箭头 */
+  .popover::before {
+    content: "";
+    position: absolute;
+    width: 12px; height: 12px;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    transform: rotate(45deg);
+  }
+  .popover[data-side="right"]::before  { left: -7px;  top: var(--arrow-y, 20px); border-right: none; border-top: none; }
+  .popover[data-side="left"]::before   { right: -7px; top: var(--arrow-y, 20px); border-left: none; border-bottom: none; }
+  .popover[data-side="bottom"]::before { top: -7px;  left: var(--arrow-x, 20px); border-right: none; border-bottom: none; }
+  .popover[data-side="top"]::before    { bottom: -7px; left: var(--arrow-x, 20px); border-left: none; border-top: none; }
+
+  /* 收起提示条:目标滚出视野时显示 */
+  .collapsed-hint {
+    position: fixed;
+    right: 16px; bottom: 16px;
+    z-index: 90;
+    background: #0f172a; color: #e2e8f0;
+    font-size: 12px; padding: 8px 12px; border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,.25);
+  }
+  .collapsed-hint[hidden] { display: none; }
+
+  /* ---------- 日志面板 ---------- */
+  .log-panel {
+    margin-top: 14px;
+    background: #0f172a; color: #a5f3fc;
+    border-radius: 10px;
+    padding: 10px 14px;
+    height: 150px; overflow: auto;
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 12px; line-height: 1.7;
+  }
+  .log-panel .warn { color: #fbbf24; }
+  .log-panel .ok { color: #4ade80; }
+  .scenario-note { font-size: 12px; color: #64748b; margin: 10px 2px 0; }
+  kbd {
+    background: #e2e8f0; border: 1px solid #cbd5e1; border-bottom-width: 2px;
+    border-radius: 4px; padding: 0 5px; font-size: 11px; font-family: inherit;
+  }
+</style>
+</head>
+<body>
+
+<header class="page-head">
+  <h1>地图站点说明 · 锚定交互演示</h1>
+  <p>外层页面 + 内层地图视口双层滚动,地图可缩放。点击站点弹出锚定说明。</p>
+</header>
+
+<div class="toolbar">
+  <div class="group">
+    <span style="font-size:12px">缩放</span>
+    <button data-zoom="0.7">70%</button>
+    <button data-zoom="1">100%</button>
+    <button data-zoom="1.4">140%</button>
+    <button data-zoom="1.8">180%</button>
+    <span class="zoom-label" id="zoomLabel">100%</span>
+  </div>
+  <div class="group">
+    <span style="font-size:12px">固定场景(可重复点击重来):</span>
+    <button class="primary" data-scenario="corner">① 右下角站点</button>
+    <button class="primary" data-scenario="zoom">② 缩放后选点</button>
+    <button class="primary" data-scenario="scroll">③ 内外层连续滚动</button>
+    <button class="primary" data-scenario="slow">④ 慢请求返回</button>
+    <button data-scenario="reset">重置</button>
+  </div>
+  <div class="group">
+    <span style="font-size:12px">键盘:<kbd>←</kbd><kbd>→</kbd> 切换站点,<kbd>Esc</kbd> 关闭说明</span>
+  </div>
+</div>
+
+<div class="page-body">
+  <div class="map-viewport" id="viewport">
+    <div class="map-sizer" id="sizer">
+      <div class="map-canvas" id="canvas"></div>
+    </div>
+  </div>
+  <p class="scenario-note" id="scenarioNote">提示:站点 S9 在地图右下角边缘;S1 是"慢加载"站点(模拟 1.5s 网络延迟)。</p>
+  <div class="log-panel" id="logPanel"></div>
+</div>
+
+<div class="popover" id="popover" hidden data-side="right">
+  <h3><span id="popTitle"></span><button class="close" id="popClose" aria-label="关闭">×</button></h3>
+  <div class="body" id="popBody"></div>
+  <div class="meta" id="popMeta"></div>
+</div>
+
+<div class="collapsed-hint" id="collapsedHint" hidden>说明已收起:目标站点滚出视野(选中状态保留)</div>
+
+<script>
+"use strict";
+
+/* ================= 数据 ================= */
+const MAP_W = 2400, MAP_H = 1600;
+const STATIONS = [
+  { id: "S1", x: 180,  y: 150,  name: "S1 青山口(慢)", latency: 1500, desc: "慢加载站点:数据接口模拟 1.5 秒延迟,用于验证竞态防护。" },
+  { id: "S2", x: 700,  y: 300,  name: "S2 柳林",       latency: 120,  desc: "柳林站,日客流 1.2 万,换乘公交 3 条。" },
+  { id: "S3", x: 1250, y: 220,  name: "S3 望江",       latency: 120,  desc: "望江站,临近江滩公园,节假日客流高峰明显。" },
+  { id: "S4", x: 1950, y: 380,  name: "S4 东渚",       latency: 120,  desc: "东渚站,高架站,连接东侧产业园。" },
+  { id: "S5", x: 400,  y: 850,  name: "S5 栖霞",       latency: 120,  desc: "栖霞站,地下两层岛式站台。" },
+  { id: "S6", x: 1100, y: 780,  name: "S6 云谷",       latency: 120,  desc: "云谷站,数据中心配套站点,夜间客流低。" },
+  { id: "S7", x: 1700, y: 950,  name: "S7 白塔",       latency: 120,  desc: "白塔站,毗邻历史街区,限高区域。" },
+  { id: "S8", x: 600,  y: 1400, name: "S8 南浦",       latency: 120,  desc: "南浦站,靠近地图下边缘,验证下方空间不足时换边。" },
+  { id: "S9", x: 2310, y: 1510, name: "S9 角门(边缘)", latency: 120,  desc: "角门站,位于地图右下角边缘,说明应向左/上换边并始终指向本站。" },
+  { id: "SA", x: 1500, y: 1300, name: "SA 星洲",       latency: 900,  desc: "星洲站,中等延迟(0.9s),也可用于竞态观察。" },
+];
+
+/* ================= DOM ================= */
+const viewport = document.getElementById("viewport");
+const sizer    = document.getElementById("sizer");
+const canvas   = document.getElementById("canvas");
+const popover  = document.getElementById("popover");
+const popTitle = document.getElementById("popTitle");
+const popBody  = document.getElementById("popBody");
+const popMeta  = document.getElementById("popMeta");
+const hint     = document.getElementById("collapsedHint");
+const logPanel = document.getElementById("logPanel");
+const note     = document.getElementById("scenarioNote");
+
+let zoom = 1;
+let selectedId = null;     // 当前选中的站点(关闭说明 = null)
+let reqToken = 0;          // 请求序号:防止慢响应覆盖新说明
+let popoverOpen = false;   // 说明是否处于"打开"状态(收起只是暂时隐藏)
+let scenarioRun = 0;       // 场景运行序号,重跑时作废旧脚本
+
+/* ================= 日志 ================= */
+function log(msg, cls) {
+  const line = document.createElement("div");
+  if (cls) line.className = cls;
+  line.textContent = `[${new Date().toLocaleTimeString("zh-CN", { hour12: false })}.${String(Date.now() % 1000).padStart(3, "0")}] ${msg}`;
+  logPanel.appendChild(line);
+  logPanel.scrollTop = logPanel.scrollHeight;
+}
+
+/* ================= 地图渲染 ================= */
+function renderMap() {
+  sizer.style.width  = MAP_W * zoom + "px";
+  sizer.style.height = MAP_H * zoom + "px";
+  canvas.style.width  = MAP_W + "px";
+  canvas.style.height = MAP_H + "px";
+  canvas.style.transform = `scale(${zoom})`;
+  document.getElementById("zoomLabel").textContent = Math.round(zoom * 100) + "%";
+}
+
+function buildStations() {
+  for (const st of STATIONS) {
+    const el = document.createElement("button");
+    el.className = "station";
+    el.dataset.id = st.id;
+    el.style.left = st.x + "px";
+    el.style.top  = st.y + "px";
+    el.setAttribute("aria-label", st.name);
+    el.innerHTML = `<span class="tag">${st.id}</span>`;
+    el.addEventListener("click", () => selectStation(st.id, "点击"));
+    canvas.appendChild(el);
+  }
+  // 角落标注,方便目测滚动位置
+  const corner = document.createElement("div");
+  corner.className = "map-label";
+  corner.textContent = "地图右下角 (2400,1600)";
+  corner.style.left = (MAP_W - 150) + "px";
+  corner.style.top  = (MAP_H - 24) + "px";
+  canvas.appendChild(corner);
+}
+
+function stationEl(id) { return canvas.querySelector(`.station[data-id="${id}"]`); }
+function stationData(id) { return STATIONS.find(s => s.id === id); }
+
+/* ================= 模拟异步数据 ================= */
+function fetchStationInfo(st) {
+  return new Promise(resolve =>
+    setTimeout(() => resolve({ desc: st.desc, loadTime: st.latency }), st.latency)
+  );
+}
+
+/* ================= 选中 / 关闭 ================= */
+function selectStation(id, via) {
+  const st = stationData(id);
+  selectedId = id;
+  popoverOpen = true;
+  document.querySelectorAll(".station.selected").forEach(e => e.classList.remove("selected"));
+  stationEl(id).classList.add("selected");
+
+  const token = ++reqToken;
+  popTitle.textContent = st.name;
+  popBody.innerHTML = `<span class="loading">加载中…(模拟 ${st.latency}ms 接口)</span>`;
+  popMeta.textContent = `请求 #${token} · 来源:${via}`;
+  log(`选中 ${st.name},发起请求 #${token}${st.latency > 500 ? "(慢接口)" : ""}`, via === "场景脚本" ? "warn" : "");
+
+  fetchStationInfo(st).then(info => {
+    if (token !== reqToken) {
+      log(`请求 #${token}(${st.name})返回,但已不是当前选中 → 丢弃,不覆盖当前说明`, "warn");
+      return;
+    }
+    popBody.textContent = info.desc;
+    popMeta.textContent = `请求 #${token} · 数据已到达(耗时 ${info.loadTime}ms)`;
+    log(`请求 #${token}(${st.name})返回并渲染`, "ok");
+    positionPopover(); // 内容高度变化后重新定位
+  });
+
+  updatePopover();
+}
+
+function closePopover(via) {
+  if (!popoverOpen && !selectedId) return;
+  popoverOpen = false;
+  selectedId = null;
+  reqToken++; // 作废在途请求
+  popover.hidden = true;
+  hint.hidden = true;
+  document.querySelectorAll(".station.selected").forEach(e => e.classList.remove("selected"));
+  log(`说明已关闭(${via}),锚点与选中状态清除`);
+}
+
+/* ================= 定位与可见性 ================= */
+const GAP = 14, MARGIN = 8;
+
+function anchorRect() {
+  const el = selectedId && stationEl(selectedId);
+  return el ? el.getBoundingClientRect() : null;
+}
+
+function isAnchorVisible(r) {
+  const vp = viewport.getBoundingClientRect();
+  // 与内层视口和浏览器窗口都要相交才算在视野内
+  const inViewport = r.right > vp.left && r.left < vp.right && r.bottom > vp.top && r.top < vp.bottom;
+  const inWindow   = r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight;
+  return inViewport && inWindow;
+}
+
+function positionPopover() {
+  if (!popoverOpen || !selectedId || popover.hidden) return;
+  const r = anchorRect();
+  const pw = popover.offsetWidth, ph = popover.offsetHeight;
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+
+  // 候选方位:右 → 左 → 下 → 上,第一个完全放得下的胜出
+  const candidates = [
+    { side: "right",  x: r.right + GAP,        y: cy - ph / 2 },
+    { side: "left",   x: r.left - GAP - pw,    y: cy - ph / 2 },
+    { side: "bottom", x: cx - pw / 2,          y: r.bottom + GAP },
+    { side: "top",    x: cx - pw / 2,          y: r.top - GAP - ph },
+  ];
+  const fits = c =>
+    c.x >= MARGIN && c.x + pw <= innerWidth - MARGIN &&
+    c.y >= MARGIN && c.y + ph <= innerHeight - MARGIN;
+
+  let chosen = candidates.find(fits);
+  if (!chosen) {
+    // 哪边剩余空间最大就放哪边,再夹紧到窗口内("挪一点")
+    const space = {
+      right:  innerWidth - r.right,
+      left:   r.left,
+      bottom: innerHeight - r.bottom,
+      top:    r.top,
+    };
+    const side = Object.keys(space).sort((a, b) => space[b] - space[a])[0];
+    chosen = candidates.find(c => c.side === side);
+    chosen.x = Math.min(Math.max(chosen.x, MARGIN), innerWidth - pw - MARGIN);
+    chosen.y = Math.min(Math.max(chosen.y, MARGIN), innerHeight - ph - MARGIN);
+  }
+
+  popover.dataset.side = chosen.side;
+  popover.style.left = chosen.x + "px";
+  popover.style.top  = chosen.y + "px";
+
+  // 箭头尽量对准锚点中心
+  if (chosen.side === "right" || chosen.side === "left") {
+    const ay = Math.min(Math.max(cy - chosen.y, 14), ph - 14);
+    popover.style.setProperty("--arrow-y", ay + "px");
+  } else {
+    const ax = Math.min(Math.max(cx - chosen.x, 14), pw - 14);
+    popover.style.setProperty("--arrow-x", ax + "px");
+  }
+}
+
+function updatePopover() {
+  if (!popoverOpen || !selectedId) { popover.hidden = true; hint.hidden = true; return; }
+  const r = anchorRect();
+  if (!r) return;
+  if (isAnchorVisible(r)) {
+    if (popover.hidden) log(`目标 ${selectedId} 回到视野 → 说明恢复显示`, "ok");
+    popover.hidden = false;
+    hint.hidden = true;
+    positionPopover();
+  } else {
+    if (!popover.hidden) log(`目标 ${selectedId} 完全离开视野 → 说明收起(选中保留)`);
+    popover.hidden = true;
+    hint.hidden = false;
+  }
+}
+
+/* ================= 事件 ================= */
+// 捕获阶段监听所有滚动(内层视口 + 外层页面都覆盖)
+document.addEventListener("scroll", updatePopover, true);
+window.addEventListener("resize", updatePopover);
+
+document.querySelectorAll("[data-zoom]").forEach(btn =>
+  btn.addEventListener("click", () => setZoom(parseFloat(btn.dataset.zoom)))
+);
+
+function setZoom(z) {
+  // 保持视口中心对应的地图坐标不变,缩放体验更直观
+  const cx = (viewport.scrollLeft + viewport.clientWidth / 2) / zoom;
+  const cy = (viewport.scrollTop + viewport.clientHeight / 2) / zoom;
+  zoom = z;
+  renderMap();
+  viewport.scrollLeft = cx * zoom - viewport.clientWidth / 2;
+  viewport.scrollTop  = cy * zoom - viewport.clientHeight / 2;
+  log(`缩放调整为 ${Math.round(z * 100)}%`);
+  updatePopover();
+}
+
+document.getElementById("popClose").addEventListener("click", () => closePopover("点击 ×"));
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { closePopover("Esc"); return; }
+  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft" && e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  // 不在输入控件上时才接管方向键
+  if (/INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  e.preventDefault();
+  const idx = STATIONS.findIndex(s => s.id === selectedId);
+  const dir = (e.key === "ArrowRight" || e.key === "ArrowDown") ? 1 : -1;
+  const next = STATIONS[(idx + dir + STATIONS.length) % STATIONS.length];
+  selectStation(next.id, "键盘");
+  stationEl(next.id).scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+});
+
+/* ================= 固定场景 ================= */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function step(runId, fn, ms = 500) {
+  await sleep(ms);
+  if (runId !== scenarioRun) throw new Error("stale scenario");
+  fn();
+}
+
+function scrollInnerTo(x, y) { viewport.scrollLeft = x; viewport.scrollTop = y; }
+function scrollOuterTo(y)    { window.scrollTo(0, y); }
+
+function resetAll() {
+  scenarioRun++; // 作废旧场景脚本
+  closePopover("重置");
+  zoom = 1;
+  renderMap();
+  scrollInnerTo(0, 0);
+  scrollOuterTo(0);
+  note.textContent = "已重置。点击任意场景按钮重新演示。";
+  log("—— 重置:缩放 100%,滚动归零,说明关闭 ——");
+}
+
+const scenarios = {
+  async corner(runId) {
+    note.textContent = "场景①:站点 S9 在地图右下角边缘,说明右侧/下方空间不足,应换到左侧或上方,箭头仍指向 S9。";
+    log("场景① 开始:滚动内层视口到右下角并选中 S9", "warn");
+    await step(runId, () => { scrollInnerTo(MAP_W, MAP_H); scrollOuterTo(0); });
+    await step(runId, () => selectStation("S9", "场景脚本"), 400);
+    await step(runId, () => log("观察:说明换边到左/上,箭头指向 S9;可再点一次本场景重来", "ok"), 600);
+  },
+  async zoom(runId) {
+    note.textContent = "场景②:先放大到 180%,再选中 S4。缩放后锚点坐标重算,说明应紧跟站点。";
+    log("场景② 开始:缩放到 180% 后选中 S4", "warn");
+    await step(runId, () => { scrollInnerTo(0, 0); scrollOuterTo(0); });
+    await step(runId, () => setZoom(1.8), 400);
+    await step(runId, () => scrollInnerTo(1400 * zoom, 100 * zoom), 400);
+    await step(runId, () => selectStation("S4", "场景脚本"), 400);
+    await step(runId, () => { setZoom(0.7); log("再缩到 70%:说明应继续贴着 S4", "ok"); }, 800);
+    await step(runId, () => setZoom(1), 800);
+  },
+  async scroll(runId) {
+    note.textContent = "场景③:选中 S6 后,先滚内层视口再滚外层页面,目标完全离视野时说明收起;滚回来后说明恢复、选中仍在。";
+    log("场景③ 开始:选中 S6", "warn");
+    await step(runId, () => { scrollOuterTo(0); scrollInnerTo(800 * zoom, 500 * zoom); });
+    await step(runId, () => selectStation("S6", "场景脚本"), 400);
+    await step(runId, () => { scrollInnerTo(0, 0); log("内层视口滚回左上 → S6 离开内层视野"); }, 900);
+    await step(runId, () => { scrollOuterTo(document.body.scrollHeight); log("外层页面再滚到底 → 整个视口离开窗口"); }, 900);
+    await step(runId, () => { scrollOuterTo(0); log("外层滚回"); }, 1200);
+    await step(runId, () => { scrollInnerTo(800 * zoom, 500 * zoom); log("内层滚回 → S6 回到视野,说明应恢复", "ok"); }, 900);
+  },
+  async slow(runId) {
+    note.textContent = "场景④:先点慢站点 S1(1.5s),250ms 后改点 S2。S1 的响应后返回,绝不能覆盖 S2 的说明。请看日志中的『丢弃』。";
+    log("场景④ 开始:快速切换 S1(慢) → S2", "warn");
+    await step(runId, () => { scrollOuterTo(0); scrollInnerTo(0, 0); setZoom(1); });
+    await step(runId, () => selectStation("S1", "场景脚本"), 300);
+    await step(runId, () => selectStation("S2", "场景脚本"), 250);
+    await step(runId, () => log("等待 S1 的慢响应返回…它应被丢弃", "warn"), 1400);
+    await step(runId, () => log("场景④ 结束:当前说明仍应是 S2", "ok"), 300);
+  },
+};
+
+document.querySelectorAll("[data-scenario]").forEach(btn =>
+  btn.addEventListener("click", async () => {
+    const name = btn.dataset.scenario;
+    resetAll();
+    if (name === "reset") return;
+    const runId = scenarioRun;
+    try { await scenarios[name](runId); }
+    catch (e) { if (e.message !== "stale scenario") throw e; }
+  })
+);
+
+/* ================= 启动 ================= */
+renderMap();
+buildStations();
+log("演示就绪:点击站点弹出说明;方向键切换站点,Esc 关闭;右侧场景按钮可反复重放。");
+</script>
+</body>
+</html>
