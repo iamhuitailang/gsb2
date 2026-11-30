@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>展签版式编辑器</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">展签版式编辑器</div>
+      <div class="toolbar-group">
+        <button data-act="add-large" class="btn">＋ 大展签 100×80</button>
+        <button data-act="add-small" class="btn">＋ 小展签 70×50</button>
+      </div>
+      <div class="toolbar-group">
+        <button data-act="undo" class="btn" title="Ctrl/⌘+Z">撤销</button>
+        <button data-act="redo" class="btn" title="Ctrl/⌘+Shift+Z">重做</button>
+      </div>
+      <div class="toolbar-group">
+        <button data-act="zoom-out" class="btn">－</button>
+        <span id="zoom-label" class="zoom-label">100%</span>
+        <button data-act="zoom-in" class="btn">＋</button>
+        <button data-act="zoom-fit" class="btn">适配</button>
+        <button data-act="zoom-reset" class="btn">1:1</button>
+      </div>
+      <div class="toolbar-group">
+        <button data-act="template-mode" class="btn" id="btn-template-mode">模板编辑</button>
+      </div>
+      <div class="toolbar-group">
+        <button data-act="export" class="btn primary">导出 JSON</button>
+        <button data-act="import" class="btn">导入 JSON</button>
+        <button data-act="selftest" class="btn" title="导出→重新导入，逐项比对位置与文字">往返自检</button>
+        <button data-act="sample" class="btn">载入样例</button>
+      </div>
+      <input type="file" id="import-file" accept="application/json,.json" hidden />
+    </header>
+
+    <main class="workspace">
+      <div id="canvas-viewport" class="canvas-viewport">
+        <svg id="canvas" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse">
+              <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#e6e8ec" stroke-width="0.4" />
+            </pattern>
+          </defs>
+          <g id="world">
+            <rect id="sheet-bg" class="sheet-bg" />
+            <rect id="sheet-grid" fill="url(#grid)" />
+            <g id="label-layer"></g>
+            <g id="guide-layer"></g>
+            <g id="overlay-layer"></g>
+          </g>
+        </svg>
+        <div id="drag-hint" class="drag-hint hidden"></div>
+      </div>
+
+      <aside class="inspector" id="inspector">
+        <section class="panel" id="panel-mode">
+          <h3 id="mode-title">排版模式</h3>
+          <p class="hint" id="mode-hint">点选展签；按住 Shift/Ctrl 多选。拖动参考线可批量调整选中展签。</p>
+        </section>
+
+        <section class="panel hidden" id="panel-template">
+          <h3>模板编辑</h3>
+          <label class="field">
+            编辑模板
+            <select id="tpl-select"></select>
+          </label>
+          <div id="tpl-guide-editor"></div>
+          <h4>将受影响的展签（拖动参考线或改数值后刷新）</h4>
+          <div id="tpl-keep-list"><p class="hint">调整任意参考线后显示。</p></div>
+          <h4>共用文字样式</h4>
+          <div id="tpl-style-editor"></div>
+          <h4>模板默认文字</h4>
+          <div id="tpl-text-editor"></div>
+          <div class="row">
+            <button class="btn primary" data-act="tpl-apply">应用模板改动</button>
+            <button class="btn" data-act="tpl-cancel">取消</button>
+          </div>
+          <p class="hint">拖动预览中的参考线可查看将覆盖的位置；应用时可逐展签选择保留旧位置。</p>
+        </section>
+
+        <section class="panel" id="panel-selection">
+          <h3>选中展签 <span id="sel-count" class="badge">0</span></h3>
+          <div id="sel-list" class="sel-list"></div>
+        </section>
+
+        <section class="panel" id="panel-detail">
+          <h3>展签属性</h3>
+          <div id="detail-body"><p class="hint">未选中展签</p></div>
+        </section>
+
+        <section class="panel" id="panel-selftest">
+          <h3>往返自检结果</h3>
+          <div id="selftest-body"><p class="hint">点击工具栏「往返自检」，比对导出前与重新导入后的位置和文字。</p></div>
+        </section>
+      </aside>
+    </main>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>

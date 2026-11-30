@@ -1,0 +1,12 @@
+{
+  "name": "label-layout-editor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "展签版式编辑页：模板批量排版 + 参考线/例外/锁定/吸附/导入导出校验",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "test:browser": "node tests/browser/cdp-smoke.mjs && node tests/browser/cdp-pointer.mjs",
+    "serve": "python3 -m http.server 8129"
+  }
+}
