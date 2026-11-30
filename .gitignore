@@ -45,3 +45,6 @@ coverage/
 
 # 生成的示例素材(可用 npm run generate:samples 恢复)
 public/samples/
+
+# starstack 本地演示产物(合成场景、叠帧输出、工程文件)
+workspace/
