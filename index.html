@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>排练入场 · 工牌离线核验同步模拟</title>
+<style>
+  :root{
+    --bg:#f4f5f7; --card:#fff; --line:#e3e6ea; --ink:#1f2329; --sub:#6b7280;
+    --green:#16a34a; --amber:#d97706; --red:#dc2626; --gray:#9ca3af; --blue:#2563eb;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:#111827;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  header h1{font-size:16px;margin:0 12px 0 0}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  .dot.on{background:#22c55e}.dot.off{background:#ef4444}
+  button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 12px;font-size:13px}
+  button:hover{filter:brightness(.96)}
+  button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+  button.warn{background:var(--amber);border-color:var(--amber);color:#fff}
+  button.danger{background:#fff;border-color:var(--red);color:var(--red)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  header button{background:#1f2937;border-color:#374151;color:#e5e7eb}
+  header button.primary{background:var(--blue);border-color:var(--blue)}
+  .tabs{display:flex;gap:4px}
+  .tabs button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+  main{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;padding:12px 16px;max-width:1440px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+  .card h2{font-size:14px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+  .card h2 .cnt{font-size:12px;color:var(--sub);font-weight:normal}
+  .span2{grid-column:span 2}.span3{grid-column:span 3}
+  .badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .badge{border:1px solid var(--line);border-radius:8px;padding:8px}
+  .badge .nm{font-weight:600}
+  .badge .bid{font-size:11px;color:var(--sub)}
+  .badge .st{font-size:11px;margin:4px 0 6px;min-height:16px}
+  .badge .ops{display:flex;gap:6px}
+  .badge .ops button{flex:1;padding:3px 0;font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{color:var(--sub);font-weight:500}
+  .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;color:#fff}
+  .tag.pending{background:var(--amber)}.tag.confirmed{background:var(--green)}
+  .tag.conflict{background:var(--red)}.tag.revoked{background:var(--gray)}
+  .tag.reviewed{background:var(--blue)}
+  .muted{color:var(--sub);font-size:12px}
+  #warn{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:8px;
+       padding:8px 12px;margin:0 16px;display:none}
+  #warn.show{display:block}
+  #log{height:220px;overflow:auto;font:12px/1.7 ui-monospace,Menlo,monospace;background:#0f172a;color:#cbd5e1;
+       border-radius:8px;padding:8px 10px}
+  #log .t{color:#64748b;margin-right:8px}
+  #log .tag2{color:#7dd3fc;margin-right:6px}
+  .check td.ok{color:var(--green);font-weight:700;text-align:center}
+  .check td.none{color:var(--gray);text-align:center}
+  .check td.bad{color:var(--red);font-weight:700;text-align:center}
+  .summary{font-weight:600;margin-top:8px}
+  .summary.ok{color:var(--green)}.summary.bad{color:var(--red)}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  label.cb{font-size:12px;color:#d1d5db;display:flex;gap:4px;align-items:center}
+  .empty{color:var(--sub);font-size:12px;padding:6px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎫 排练入场 · 离线核验同步模拟（本机 = 设备A）</h1>
+  <span><span id="netdot" class="dot on"></span><span id="nettext">在线</span></span>
+  <button id="netbtn">断开网络</button>
+  <div class="tabs" id="sessTabs"></div>
+  <button class="primary" id="syncbtn">立即同步</button>
+  <label class="cb"><input type="checkbox" id="unstable"> 模拟同步不稳定（随机失败）</label>
+  <span style="flex:1"></span>
+  <button class="primary" id="demobtn">▶ 一键演示</button>
+  <button id="resetbtn">重置全部</button>
+</header>
+<div id="warn"></div>
+<main>
+  <section class="card span2">
+    <h2>虚拟工牌（点击模拟扫码）<span class="cnt">同一人可在不同排练日分别入场</span></h2>
+    <div class="badges" id="badges"></div>
+  </section>
+
+  <section class="card">
+    <h2>本机待同步 <span class="cnt" id="pendCnt"></span></h2>
+    <div id="pending"></div>
+  </section>
+
+  <section class="card">
+    <h2>已确认入场（服务端 · 当前场次）<span class="cnt" id="confCnt"></span></h2>
+    <div id="confirmed"></div>
+  </section>
+
+  <section class="card">
+    <h2>本机全部记录（设备A）</h2>
+    <div id="localAll"></div>
+  </section>
+
+  <section class="card">
+    <h2>设备B（模拟的另一台扫码器 · 始终在线）</h2>
+    <div class="muted" style="margin-bottom:6px">用 B 扫码可制造“重复核验 / 先后冲突”：B 立即同步到服务端。</div>
+    <div id="deviceB"></div>
+  </section>
+
+  <section class="card span2">
+    <h2>⚠ 冲突项（同一工牌同一场次被多方核验）<span class="cnt" id="conflictCnt"></span></h2>
+    <div id="conflicts"></div>
+  </section>
+
+  <section class="card">
+    <h2>最终核对：每人每场仅一次有效核验</h2>
+    <div id="finalCheck"></div>
+  </section>
+
+  <section class="card span3">
+    <h2>事件日志（刷新后保留）</h2>
+    <div id="log"></div>
+  </section>
+</main>
+
+<script>
+'use strict';
+/* ================= 基础数据 ================= */
+const PEOPLE = [
+  {id:'BDG-1001',name:'张三'},{id:'BDG-1002',name:'李四'},
+  {id:'BDG-1003',name:'王五'},{id:'BDG-1004',name:'赵六'},
+  {id:'BDG-1005',name:'孙七'},{id:'BDG-1006',name:'周八'},
+  {id:'BDG-1007',name:'吴九'},{id:'BDG-1008',name:'郑十'},
+];
+const SESSIONS = [
+  {id:'S1',label:'排练日一 12-01'},
+  {id:'S2',label:'排练日二 12-02'},
+  {id:'S3',label:'排练日三 12-03'},
+];
+const STORE_KEY = 'gongpai-offline-sim-v1';
+const BATCH_SIZE = 3;
+
+/* ================= 状态 ================= */
+function freshState(){
+  return {
+    online:true, session:'S1', unstable:false, syncing:false,
+    server:{ records:[] },              // 模拟服务端：已确认（含被撤销）的记录，确认后绝不回退
+    deviceA:{ records:[] },             // 本机全部记录：pending/confirmed/conflict + revoked
+    deviceB:{ records:[] },             // 设备B 的本地视图（B 始终在线，立即同步）
+    log:[],
+  };
+}
+let state = load();
+let demoRunning = false;
+let demoFailOnce = new Set();           // 演示注入：这些 id 下次同步必失败一次
+
+function load(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(raw){ const s = JSON.parse(raw); s.syncing = false; return s; }
+  }catch(e){}
+  return freshState();
+}
+function save(){ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+
+/* ================= 工具 ================= */
+const $ = id => document.getElementById(id);
+const uid = () => 'r' + Math.random().toString(36).slice(2,10);
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+const fmt = ts => new Date(ts).toTimeString().slice(0,8);
+const person = bid => PEOPLE.find(p=>p.id===bid);
+const sessLabel = sid => SESSIONS.find(s=>s.id===sid).label;
+const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function log(tag,msg){
+  state.log.unshift({t:Date.now(),tag,msg});
+  if(state.log.length>300) state.log.length=300;
+  save(); renderLog();
+}
+function warn(msg){
+  const w=$('warn'); w.textContent='⚠ '+msg; w.classList.add('show');
+  clearTimeout(w._t); w._t=setTimeout(()=>w.classList.remove('show'),6000);
+  log('警告',msg);
+}
+
+/* ================= 核心业务 ================= */
+// 服务端某工牌某场次的有效（已确认且未撤销）记录
+function serverActive(badgeId,sid){
+  return state.server.records.find(r=>r.badgeId===badgeId&&r.sessionId===sid&&!r.revoked);
+}
+
+// 设备A 扫码
+function scanA(badgeId){
+  const sid=state.session, nm=person(badgeId).name;
+  const active=state.deviceA.records.find(r=>
+    r.badgeId===badgeId&&r.sessionId===sid&&!r.revoked&&r.status!=='conflict');
+  if(active){
+    warn(`重复扫描：${nm} 在「${sessLabel(sid)}」已有${active.status==='pending'?'待同步':'已确认'}记录（第${active.attempt}次登记），未重复入库`);
+    render(); return;
+  }
+  if(state.online){
+    const srv=serverActive(badgeId,sid);
+    if(srv){ warn(`${nm} 已由设备${srv.device}核验入场（服务端已确认），本机不再登记`); render(); return; }
+  }
+  const attempt=state.deviceA.records.filter(r=>r.badgeId===badgeId&&r.sessionId===sid).length+1;
+  state.deviceA.records.push({
+    id:uid(),badgeId,sessionId:sid,device:'A',attempt,status:'pending',
+    revoked:false,revokePending:false,retries:0,reviewed:false,
+    createdAt:Date.now(),confirmedAt:null,
+    note:attempt>1?`第${attempt}次登记（前次核验已撤销，此为可区分的新记录）`:'',
+  });
+  log('扫码A',`${nm} 在「${sessLabel(sid)}」登记成功（第${attempt}次）→ 待同步${state.online?'':'（当前离线）'}`);
+  save(); render();
+}
+
+// 撤销本机一条核验
+function revokeA(recId){
+  const r=state.deviceA.records.find(x=>x.id===recId);
+  if(!r||r.revoked) return;
+  r.revoked=true;
+  if(r.status==='confirmed') r.revokePending=true;  // 已确认的撤销需同步到服务端
+  log('撤销',`${person(r.badgeId).name} 在「${sessLabel(r.sessionId)}」的第${r.attempt}次核验已撤销`+
+    (r.revokePending?'（待同步撤销）':'（本地待同步记录，直接作废）'));
+  save(); render();
+}
+
+// 设备B 扫码（始终在线，立即同步）
+function scanB(badgeId){
+  const sid=state.session, nm=person(badgeId).name;
+  const existing=serverActive(badgeId,sid);
+  const attempt=state.deviceB.records.filter(r=>r.badgeId===badgeId&&r.sessionId===sid).length+1;
+  const rec={id:uid(),badgeId,sessionId:sid,device:'B',attempt,
+    status:existing?'conflict':'confirmed',revoked:false,reviewed:false,
+    createdAt:Date.now(),
+    note:existing?`重复核验：服务端已有设备${existing.device}的确认记录，以先同步者为准`:''};
+  state.deviceB.records.push(rec);
+  if(existing){
+    log('设备B',`${nm} 重复核验 → 冲突（服务端已有设备${existing.device}的记录）`);
+  }else{
+    state.server.records.push({id:rec.id,badgeId,sessionId:sid,device:'B',attempt,
+      revoked:false,confirmedAt:Date.now()});
+    log('设备B',`${nm} 核验成功，已同步到服务端（已确认）`);
+  }
+  save(); render();
+}
+
+// 同步：分批把本机待同步项发往模拟服务端
+async function syncA(){
+  if(!state.online){ warn('当前离线，无法同步'); return; }
+  if(state.syncing) return;
+  const ops=[];
+  for(const r of state.deviceA.records){
+    if(r.revoked&&r.revokePending) ops.push({type:'revoke',rec:r});
+    else if(!r.revoked&&r.status==='pending') ops.push({type:'verify',rec:r});
+  }
+  if(!ops.length){ log('同步','没有待同步的记录'); return; }
+  state.syncing=true; render();
+  const batches=[];
+  for(let i=0;i<ops.length;i+=BATCH_SIZE) batches.push(ops.slice(i,i+BATCH_SIZE));
+  for(let i=0;i<batches.length;i++){
+    log('同步',`发送第 ${i+1}/${batches.length} 批（${batches[i].length} 条）…`);
+    await sleep(500);
+    for(const op of batches[i]) processOp(op);
+    save(); render();
+    await sleep(200);
+  }
+  state.syncing=false;
+  const left=state.deviceA.records.filter(r=>(!r.revoked&&r.status==='pending')||(r.revoked&&r.revokePending)).length;
+  log('同步',left?`同步结束，仍有 ${left} 条待重试`:'同步结束，本机队列已清空');
+  save(); render();
+}
+
+function processOp(op){
+  const r=op.rec, nm=person(r.badgeId).name;
+  if(op.type==='revoke'){
+    const s=state.server.records.find(x=>x.id===r.id);
+    if(s) s.revoked=true;
+    r.revokePending=false;
+    log('同步',`撤销已确认：${nm}「${sessLabel(r.sessionId)}」第${r.attempt}次核验（服务端已标记撤销）`);
+    return;
+  }
+  // 1) 冲突检查优先：服务端已有他人确认记录 → 本机记录判冲突，服务端记录不变
+  const existing=serverActive(r.badgeId,r.sessionId);
+  if(existing){
+    r.status='conflict';
+    r.note=`与设备${existing.device}的已确认记录冲突（对方先同步），以服务端为准`;
+    log('冲突',`${nm}「${sessLabel(r.sessionId)}」：本机第${r.attempt}次登记与设备${existing.device}的已确认记录冲突，标记为冲突项`);
+    return;
+  }
+  // 2) 模拟失败：演示注入 或 不稳定模式随机失败 → 保留待重试
+  const failOnce=demoFailOnce.has(r.id);
+  if(failOnce||(state.unstable&&Math.random()<0.5)){
+    demoFailOnce.delete(r.id);
+    r.retries++;
+    log('同步失败',`${nm}「${sessLabel(r.sessionId)}」第${r.attempt}次登记同步失败（模拟网络抖动，第${r.retries}次重试），保留在待同步队列`);
+    return;
+  }
+  // 3) 确认：写入服务端，本机状态置为已确认（不可逆）
+  r.status='confirmed'; r.confirmedAt=Date.now();
+  state.server.records.push({id:r.id,badgeId:r.badgeId,sessionId:r.sessionId,device:'A',
+    attempt:r.attempt,revoked:false,confirmedAt:r.confirmedAt});
+  log('同步',`${nm}「${sessLabel(r.sessionId)}」第${r.attempt}次登记 → 服务端已确认`);
+}
+
+function markReviewed(recId){
+  const r=[...state.deviceA.records,...state.deviceB.records].find(x=>x.id===recId);
+  if(r){ r.reviewed=true; log('冲突',`${person(r.badgeId).name}「${sessLabel(r.sessionId)}」的冲突项已人工核对`); save(); render(); }
+}
+
+function setOnline(on){
+  if(state.online===on) return;
+  state.online=on;
+  log('网络',on?'网络已恢复，开始自动同步':'网络已断开，进入离线模式（仍可登记）');
+  save(); render();
+  if(on) syncA();
+}
+function setSession(sid){ state.session=sid; log('场次',`切换到「${sessLabel(sid)}」`); save(); render(); }
+
+function doReset(withLog=true){
+  localStorage.removeItem(STORE_KEY);
+  state=freshState(); demoFailOnce=new Set();
+  if(withLog) log('系统','已重置全部数据');
+  render(); save();
+}
+
+/* ================= 一键演示 ================= */
+async function step(msg,fn){ log('演示','—— '+msg); if(fn) await fn(); await sleep(700); }
+function waitSync(){return new Promise(res=>{const t=setInterval(()=>{if(!state.syncing){clearInterval(t);res();}},120);});}
+
+async function runDemo(){
+  if(demoRunning) return;
+  demoRunning=true; $('demobtn').disabled=true;
+  try{
+    doReset(false);
+    log('演示','开始：断网两次 + 重复扫描一次 + 部分同步失败 + 跨设备冲突');
+    await sleep(400);
+    await step('第1步 · 在线扫描 张三、李四 并同步',async()=>{
+      scanA('BDG-1001'); scanA('BDG-1002'); await syncA();
+    });
+    await step('第2步 · 第一次断网，离线登记 王五、赵六',()=>{
+      setOnline(false); scanA('BDG-1003'); scanA('BDG-1004');
+    });
+    await step('第3步 · 再次扫描 王五（应提示重复，不入库）',()=>{ scanA('BDG-1003'); });
+    await step('第4步 · 撤销 赵六 的核验后重新扫描（产生可区分的第2次登记）',()=>{
+      const r=state.deviceA.records.find(x=>x.badgeId==='BDG-1004'&&!x.revoked);
+      revokeA(r.id); scanA('BDG-1004');
+    });
+    await step('第5步 · 设备B 抢先核验 王五 并同步成功',()=>{ scanB('BDG-1003'); });
+    await step('第6步 · 恢复连接，自动分批同步（赵六 首次同步将被注入失败）',async()=>{
+      const z6=state.deviceA.records.find(x=>x.badgeId==='BDG-1004'&&!x.revoked&&x.status==='pending');
+      demoFailOnce.add(z6.id);
+      setOnline(true); await waitSync();
+    });
+    await step('第7步 · 重试同步：赵六 补传成功；王五 冲突项人工核对',async()=>{
+      await syncA(); await waitSync();
+      const c=state.deviceA.records.find(x=>x.badgeId==='BDG-1003'&&x.status==='conflict');
+      if(c) markReviewed(c.id);
+    });
+    await step('第8步 · 第二次断网，离线登记 孙七',()=>{ setOnline(false); scanA('BDG-1005'); });
+    await step('第9步 · 恢复连接并同步',async()=>{ setOnline(true); await waitSync(); });
+    await step('演示结束 ✅ 请在「最终核对」确认：入场的每人每场仅有一次有效核验',()=>{
+      document.querySelector('#finalCheck').scrollIntoView({behavior:'smooth'});
+    });
+  }finally{
+    demoRunning=false; $('demobtn').disabled=false; render(); save();
+  }
+}
+
+/* ================= 渲染 ================= */
+const STATUS_TAG={pending:'<span class="tag pending">待同步</span>',
+  confirmed:'<span class="tag confirmed">已确认</span>',
+  conflict:'<span class="tag conflict">冲突</span>'};
+
+function render(){
+  // 顶栏
+  $('netdot').className='dot '+(state.online?'on':'off');
+  $('nettext').textContent=state.online?'在线':'离线';
+  $('netbtn').textContent=state.online?'断开网络':'恢复连接';
+  $('syncbtn').disabled=!state.online||state.syncing;
+  $('syncbtn').textContent=state.syncing?'同步中…':'立即同步';
+  $('unstable').checked=state.unstable;
+  $('sessTabs').innerHTML=SESSIONS.map(s=>
+    `<button class="${s.id===state.session?'on':''}" onclick="setSession('${s.id}')">${s.label}</button>`).join('');
+
+  renderBadges(); renderPending(); renderConfirmed(); renderLocalAll();
+  renderDeviceB(); renderConflicts(); renderFinalCheck(); renderLog();
+}
+
+function renderBadges(){
+  const sid=state.session;
+  $('badges').innerHTML=PEOPLE.map(p=>{
+    const local=state.deviceA.records.find(r=>r.badgeId===p.id&&r.sessionId===sid&&!r.revoked&&r.status!=='conflict');
+    const srv=serverActive(p.id,sid);
+    let st;
+    if(local) st=local.status==='pending'?'<span class="tag pending">本机待同步</span>':'<span class="tag confirmed">已确认</span>';
+    else if(srv) st=`<span class="tag confirmed">已入场（设备${srv.device}）</span>`;
+    else st='<span class="muted">未登记</span>';
+    return `<div class="badge">
+      <div class="nm">${p.name}</div><div class="bid">${p.id}</div>
+      <div class="st">${st}</div>
+      <div class="ops">
+        <button onclick="scanA('${p.id}')">A 扫码</button>
+        <button onclick="scanB('${p.id}')">B 扫码</button>
+      </div></div>`;
+  }).join('');
+}
+
+function renderPending(){
+  const list=state.deviceA.records.filter(r=>(!r.revoked&&r.status==='pending')||(r.revoked&&r.revokePending));
+  $('pendCnt').textContent=list.length?list.length+' 条':'';
+  $('pending').innerHTML=list.length?`<table><tr><th>姓名</th><th>场次</th><th>登记</th><th>重试</th><th>操作</th></tr>`+
+    list.map(r=>`<tr>
+      <td>${person(r.badgeId).name}</td><td>${sessLabel(r.sessionId)}</td>
+      <td>第${r.attempt}次${r.revokePending?'（撤销待同步）':''}</td><td>${r.retries}</td>
+      <td>${r.revokePending?'':`<button class="danger" onclick="revokeA('${r.id}')">撤销</button>`}</td>
+    </tr>`).join('')+`</table>`:'<div class="empty">无待同步记录</div>';
+}
+
+function renderConfirmed(){
+  const sid=state.session;
+  const list=state.server.records.filter(r=>r.sessionId===sid&&!r.revoked);
+  $('confCnt').textContent=list.length?list.length+' 人':'';
+  $('confirmed').innerHTML=list.length?`<table><tr><th>姓名</th><th>来源</th><th>确认时间</th></tr>`+
+    list.map(r=>`<tr><td>${person(r.badgeId).name}</td><td>设备${r.device}</td><td>${fmt(r.confirmedAt)}</td></tr>`).join('')+
+    `</table>`:'<div class="empty">当前场次暂无已确认入场</div>';
+}
+
+function renderLocalAll(){
+  const rs=[...state.deviceA.records].sort((a,b)=>b.createdAt-a.createdAt);
+  $('localAll').innerHTML=rs.length?`<table><tr><th>姓名</th><th>场次</th><th>登记</th><th>状态</th><th>说明</th><th></th></tr>`+
+    rs.map(r=>`<tr>
+      <td>${person(r.badgeId).name}</td><td>${sessLabel(r.sessionId)}</td><td>第${r.attempt}次</td>
+      <td>${r.revoked?'<span class="tag revoked">已撤销</span>':STATUS_TAG[r.status]}${r.reviewed?' <span class="tag reviewed">已核对</span>':''}</td>
+      <td class="muted">${esc(r.note||'')}${r.retries?` 重试${r.retries}次`:''}</td>
+      <td>${!r.revoked&&r.status!=='conflict'?`<button class="danger" onclick="revokeA('${r.id}')">撤销</button>`:''}</td>
+    </tr>`).join('')+`</table>`:'<div class="empty">暂无记录</div>';
+}
+
+function renderDeviceB(){
+  const rs=[...state.deviceB.records].sort((a,b)=>b.createdAt-a.createdAt);
+  $('deviceB').innerHTML=rs.length?`<table><tr><th>姓名</th><th>场次</th><th>状态</th><th>说明</th></tr>`+
+    rs.map(r=>`<tr><td>${person(r.badgeId).name}</td><td>${sessLabel(r.sessionId)}</td>
+      <td>${r.revoked?'<span class="tag revoked">已撤销</span>':STATUS_TAG[r.status]}${r.reviewed?' <span class="tag reviewed">已核对</span>':''}</td>
+      <td class="muted">${esc(r.note||'')}</td></tr>`).join('')+`</table>`
+    :'<div class="empty">设备B 尚未扫码（用工牌列表里的「B 扫码」触发）</div>';
+}
+
+function renderConflicts(){
+  const list=[...state.deviceA.records,...state.deviceB.records].filter(r=>r.status==='conflict');
+  const open=list.filter(r=>!r.reviewed).length;
+  $('conflictCnt').textContent=open?open+' 条待核对':'';
+  $('conflicts').innerHTML=list.length?`<table><tr><th>姓名</th><th>场次</th><th>来源</th><th>说明</th><th>操作</th></tr>`+
+    list.map(r=>`<tr><td>${person(r.badgeId).name}</td><td>${sessLabel(r.sessionId)}</td>
+      <td>设备${r.device}</td><td class="muted">${esc(r.note||'')}</td>
+      <td>${r.reviewed?'<span class="tag reviewed">已核对</span>':`<button class="warn" onclick="markReviewed('${r.id}')">标记已核对</button>`}</td>
+    </tr>`).join('')+`</table>`:'<div class="empty">暂无冲突</div>';
+}
+
+function renderFinalCheck(){
+  let bad=0, ok=0;
+  const rows=PEOPLE.map(p=>{
+    const cells=SESSIONS.map(s=>{
+      const n=state.server.records.filter(r=>r.badgeId===p.id&&r.sessionId===s.id&&!r.revoked).length;
+      if(n===1){ok++;return `<td class="ok">✓ 1次</td>`;}
+      if(n===0)return `<td class="none">—</td>`;
+      bad++;return `<td class="bad">✗ ${n}次</td>`;
+    }).join('');
+    return `<tr><td>${p.name}</td>${cells}</tr>`;
+  }).join('');
+  $('finalCheck').innerHTML=
+    `<table class="check"><tr><th>姓名</th>${SESSIONS.map(s=>`<th>${s.label}</th>`).join('')}</tr>${rows}</table>
+     <div class="summary ${bad?'bad':'ok'}">${bad?`✗ 存在 ${bad} 个场次一人多次有效核验，请处理冲突/撤销`:`✓ 已入场的每人每场恰好一次有效核验（共 ${ok} 人次）`}</div>`;
+}
+
+function renderLog(){
+  $('log').innerHTML=state.log.map(e=>
+    `<div><span class="t">${fmt(e.t)}</span><span class="tag2">[${esc(e.tag)}]</span>${esc(e.msg)}</div>`).join('');
+}
+
+/* ================= 事件绑定 ================= */
+$('netbtn').onclick=()=>setOnline(!state.online);
+$('syncbtn').onclick=()=>syncA();
+$('unstable').onchange=e=>{state.unstable=e.target.checked;save();};
+$('demobtn').onclick=runDemo;
+$('resetbtn').onclick=()=>{ if(confirm('清空全部模拟数据（本机/服务端/设备B/日志）？')) doReset(); };
+
+render();
+if(!state.log.length) log('系统','模拟器已就绪：默认在线。可点「▶ 一键演示」走完整流程，或手动操作。');
+</script>
+</body>
+</html>
