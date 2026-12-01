@@ -1,0 +1,27 @@
+{
+  "sample_black.mp4": {
+    "black": [[3.0, 6.0]],
+    "freeze": [[3.0, 6.0]],
+    "silence": []
+  },
+  "sample_freeze.mp4": {
+    "freeze": [[4.0, 7.0]],
+    "black": [],
+    "silence": []
+  },
+  "sample_silence.mp4": {
+    "silence": [[4.0, 8.0]],
+    "black": [],
+    "freeze": []
+  },
+  "sample_tail_holdout.mp4": {
+    "black": [[8.0, 10.0]],
+    "freeze": [[8.0, 10.0]],
+    "silence": [[8.0, 10.0]]
+  },
+  "sample_clean.mp4": {
+    "black": [],
+    "freeze": [],
+    "silence": []
+  }
+}

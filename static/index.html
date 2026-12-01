@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>短片质检台</title>
+<style>
+  :root { --bd:#d0d0d0; --bg:#f6f7f9; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:13px/1.5 -apple-system,"PingFang SC",sans-serif; background:var(--bg); color:#222; }
+  header { background:#1f2733; color:#fff; padding:8px 16px; display:flex; align-items:center; gap:16px; }
+  header h1 { font-size:15px; margin:0; }
+  header select { font-size:12px; }
+  .wrap { display:flex; gap:12px; padding:12px 16px; align-items:flex-start; }
+  .side { width:300px; flex:none; background:#fff; border:1px solid var(--bd); border-radius:6px; padding:10px; }
+  .side h3 { margin:8px 0 6px; font-size:13px; border-bottom:1px solid #eee; padding-bottom:4px; }
+  .main { flex:1; min-width:0; }
+  fieldset { border:1px solid #e2e2e2; border-radius:4px; margin:0 0 8px; padding:6px 8px; }
+  legend { font-size:12px; color:#555; padding:0 4px; }
+  label { display:inline-flex; align-items:center; gap:4px; margin:2px 6px 2px 0; font-size:12px; }
+  input[type=text], input[type=number] { padding:3px 6px; border:1px solid var(--bd); border-radius:4px; font-size:12px; }
+  input[type=number] { width:64px; }
+  button { padding:4px 10px; border:1px solid #2f6fed; background:#2f6fed; color:#fff; border-radius:4px; cursor:pointer; font-size:12px; }
+  button.ghost { background:#fff; color:#2f6fed; }
+  button.small { padding:1px 6px; font-size:11px; }
+  table { width:100%; border-collapse:collapse; background:#fff; }
+  th, td { border:1px solid #e4e4e4; padding:4px 8px; text-align:left; font-size:12px; }
+  th { background:#f0f2f5; }
+  tr.file-row { cursor:pointer; }
+  tr.file-row:hover { background:#eef4ff; }
+  tr.file-row.sel { background:#dce9ff; }
+  .panel { background:#fff; border:1px solid var(--bd); border-radius:6px; padding:10px; margin-bottom:12px; }
+  .badge { display:inline-block; padding:0 6px; border-radius:8px; font-size:11px; color:#fff; }
+  .b-black { background:#333; } .b-freeze { background:#e08a00; } .b-silence { background:#2f6fed; }
+  .b-ok { background:#2e9e5b; } .b-err { background:#c0392b; } .b-warn { background:#b8860b; }
+  .lane-wrap { position:relative; margin:6px 0 2px; }
+  .lane { position:relative; height:16px; background:#f0f0f0; border:1px solid #ddd; border-radius:3px; margin-bottom:3px; }
+  .lane .seg { position:absolute; top:1px; bottom:1px; border-radius:2px; cursor:pointer; opacity:.85; }
+  .lane .seg:hover { opacity:1; outline:1px solid #000; }
+  .seg.black { background:#333; } .seg.freeze { background:#e08a00; } .seg.silence { background:#2f6fed; }
+  .seg.mark { background:repeating-linear-gradient(45deg,#2e9e5b,#2e9e5b 4px,#7fcfa0 4px,#7fcfa0 8px); }
+  .lane-label { font-size:11px; color:#666; margin-right:6px; }
+  .iv-list { margin:6px 0; }
+  .iv-item { display:flex; align-items:center; gap:8px; padding:3px 6px; border:1px solid #e6e6e6; border-radius:4px; margin-bottom:3px; cursor:pointer; }
+  .iv-item:hover { background:#f2f7ff; }
+  .iv-item img { width:96px; border-radius:2px; }
+  .muted { color:#888; font-size:11px; }
+  video { width:100%; max-height:320px; background:#000; border-radius:4px; }
+  .cols { display:flex; gap:12px; }
+  .cols > div { flex:1; min-width:0; }
+  .runs li, .files li { list-style:none; padding:3px 4px; border-bottom:1px solid #f0f0f0; font-size:12px; }
+  ul.runs, ul.files { margin:4px 0; padding:0; max-height:220px; overflow:auto; }
+  .err-text { color:#c0392b; font-size:11px; white-space:pre-wrap; }
+  h4 { margin:10px 0 4px; font-size:12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎬 短片质检台</h1>
+  <span class="muted" style="color:#9fb0c3">黑屏 / 静止帧 / 静音 本地检测</span>
+  <span style="flex:1"></span>
+  <label style="color:#ccc">对比:
+    <select id="cmpA"></select> ↔ <select id="cmpB"></select>
+  </label>
+  <button class="ghost" id="btnCompare">对比两轮</button>
+</header>
+
+<div class="wrap">
+  <div class="side">
+    <h3>1. 导入短片</h3>
+    <input type="text" id="dirInput" placeholder="视频所在目录路径" style="width:100%">
+    <div style="margin:6px 0">
+      <button class="ghost" id="btnScan">扫描目录</button>
+    </div>
+    <ul class="files" id="scanList"></ul>
+
+    <h3>2. 检测阈值</h3>
+    <fieldset><legend>连续黑画面</legend>
+      <label>最短 <input type="number" id="p_black_dur" step="0.1"> s</label>
+      <label>像素阈值 <input type="number" id="p_black_pix" step="0.01"></label>
+    </fieldset>
+    <fieldset><legend>静止帧</legend>
+      <label>最短 <input type="number" id="p_freeze_dur" step="0.1"> s</label>
+      <label>噪声容限 <input type="number" id="p_freeze_noise" step="0.001"></label>
+    </fieldset>
+    <fieldset><legend>静音</legend>
+      <label>最短 <input type="number" id="p_sil_dur" step="0.1"> s</label>
+      <label>门限 <input type="number" id="p_sil_db" step="1"> dB</label>
+    </fieldset>
+    <fieldset><legend>区间合并</legend>
+      <label>间隔小于 <input type="number" id="p_merge_gap" step="0.1"> s 合并</label>
+    </fieldset>
+    <button id="btnRun" style="width:100%">开始检查</button>
+    <div id="runHint" class="muted" style="margin-top:4px"></div>
+
+    <h3>3. 历史轮次</h3>
+    <ul class="runs" id="runList"></ul>
+  </div>
+
+  <div class="main">
+    <div class="panel" id="filePanel">
+      <b>文件清单</b> <span class="muted" id="fileSummary"></span>
+      <table id="fileTable" style="margin-top:6px">
+        <thead><tr><th>文件</th><th>时长</th><th>声道</th><th>状态</th>
+          <th><span class="badge b-black">黑屏</span></th>
+          <th><span class="badge b-freeze">静止</span></th>
+          <th><span class="badge b-silence">静音</span></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div id="badPanel"></div>
+    </div>
+
+    <div class="panel" id="detailPanel" style="display:none">
+      <div class="cols">
+        <div>
+          <b id="dName"></b> <span class="muted" id="dMeta"></span>
+          <video id="player" controls style="margin-top:6px"></video>
+          <div class="lane-wrap" id="lanes"></div>
+          <div class="muted">点击色块或下方条目跳转到对应时间轴位置；▶ 仅播放该段</div>
+        </div>
+        <div>
+          <h4>问题区间</h4>
+          <div class="iv-list" id="ivList"></div>
+          <h4>标记片尾留白等为允许</h4>
+          <div>
+            <input type="number" id="markStart" step="0.1" placeholder="起(s)">
+            <input type="number" id="markEnd" step="0.1" placeholder="止(s)">
+            <button class="small ghost" id="btnFromPlayer">取播放点</button>
+          </div>
+          <div style="margin:4px 0">
+            <input type="text" id="markNote" placeholder="备注，如：片尾留白" style="width:60%">
+            <button class="small" id="btnMark">标记允许</button>
+          </div>
+          <h4>已允许（人工确认，跨轮次保留）</h4>
+          <div id="allowedList"></div>
+          <h4>本轮移出的条目（附原因）</h4>
+          <div id="removedList"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="cmpPanel" style="display:none">
+      <b>轮次对比</b> <span class="muted" id="cmpTitle"></span>
+      <div id="cmpBody" style="margin-top:6px"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const KINDS = {black:"黑屏", freeze:"静止", silence:"静音"};
+let scanFiles = [], currentRun = null, currentFile = null, pollTimer = null, segStop = null;
+
+async function api(path, opts) {
+  const r = await fetch(path, opts ? {method: opts.method || "POST",
+    headers: {"Content-Type": "application/json"}, body: JSON.stringify(opts)} : undefined);
+  return r.json();
+}
+const fmt = t => t == null ? "-" : t.toFixed(2) + "s";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// ---- 参数 ----
+async function loadParams() {
+  const p = await api("/api/params");
+  p_black_dur.value = p.black.min_duration; p_black_pix.value = p.black.pixel_thresh;
+  p_freeze_dur.value = p.freeze.min_duration; p_freeze_noise.value = p.freeze.noise;
+  p_sil_dur.value = p.silence.min_duration; p_sil_db.value = p.silence.noise_db;
+  p_merge_gap.value = p.merge_gap;
+}
+function readParams() {
+  return {
+    black: {min_duration: +p_black_dur.value, pixel_thresh: +p_black_pix.value},
+    freeze: {min_duration: +p_freeze_dur.value, noise: +p_freeze_noise.value},
+    silence: {min_duration: +p_sil_dur.value, noise_db: +p_sil_db.value},
+    merge_gap: +p_merge_gap.value,
+  };
+}
+
+// ---- 扫描 / 启动 ----
+btnScan.onclick = async () => {
+  const r = await api("/api/scan", {dir: dirInput.value.trim()});
+  if (r.error) return alert(r.error);
+  scanFiles = r.files;
+  scanList.innerHTML = r.files.map((f, i) =>
+    `<li><label><input type="checkbox" class="sc" data-i="${i}" checked> ${esc(f.name)}
+     <span class="muted">${(f.size/1048576).toFixed(1)}MB</span></label></li>`).join("")
+    || "<li class='muted'>未发现视频文件</li>";
+};
+btnRun.onclick = async () => {
+  const files = [...document.querySelectorAll(".sc:checked")].map(c => scanFiles[+c.dataset.i].path);
+  if (!files.length) return alert("请先扫描并勾选文件");
+  const r = await api("/api/runs", {files, params: readParams()});
+  if (r.error) return alert(r.error);
+  loadRuns();
+  watchRun(r.run_id);
+};
+
+// ---- 轮次 ----
+async function loadRuns(selectId) {
+  const {runs} = await api("/api/runs");
+  runList.innerHTML = runs.map(r =>
+    `<li><a href="#" data-rid="${r.id}" class="run-link">${r.created_str}</a>
+     <span class="badge ${r.status === "done" ? "b-ok" : "b-warn"}">${r.status}</span>
+     <span class="muted">${r.n_files}片/${r.n_issues}问题</span>
+     <a href="/api/runs/${r.id}/export" title="导出参数+区间+缩略图">⬇</a></li>`).join("");
+  document.querySelectorAll(".run-link").forEach(a =>
+    a.onclick = e => { e.preventDefault(); watchRun(a.dataset.rid); });
+  cmpA.innerHTML = cmpB.innerHTML = runs.map(r =>
+    `<option value="${r.id}">${r.created_str}</option>`).join("");
+  if (runs[1]) cmpB.value = runs[1].id;
+  if (selectId) watchRun(selectId);
+}
+function watchRun(rid) {
+  clearInterval(pollTimer);
+  const tick = async () => {
+    const run = await api("/api/runs/" + rid);
+    if (run.error) return;
+    currentRun = run;
+    renderRun(run);
+    if (run.status === "running" || run.status === "pending")
+      pollTimer = setTimeout(tick, 1000);
+  };
+  tick();
+}
+
+// ---- 文件表 ----
+function renderRun(run) {
+  const done = run.files.filter(f => ["done", "partial", "corrupt"].includes(f.status)).length;
+  runHint.textContent = `轮次 ${run.id} ｜ 状态 ${run.status} ｜ 进度 ${done}/${run.files.length}`;
+  fileSummary.textContent = `（${run.created_str}，共 ${run.files.length} 条）`;
+  const tb = document.querySelector("#fileTable tbody");
+  const bad = [];
+  tb.innerHTML = run.files.map((f, i) => {
+    if (f.status === "corrupt" || f.status === "partial") bad.push(f);
+    const iv = f.intervals || {};
+    const st = {pending: "排队中", analyzing: "分析中…", done: "完成",
+                partial: "部分失败", corrupt: "文件损坏"}[f.status];
+    const cls = {done: "b-ok", partial: "b-warn", corrupt: "b-err"}[f.status] || "b-warn";
+    return `<tr class="file-row ${currentFile && currentFile.file_id === f.file_id ? "sel" : ""}" data-i="${i}">
+      <td>${esc(f.name)}</td><td>${fmt(f.duration)}</td>
+      <td>${f.has_audio ? (f.channels + "ch " + (f.channel_layout || "")) : "无音轨"}</td>
+      <td><span class="badge ${cls}">${st}</span></td>
+      <td>${(iv.black || []).length}</td><td>${(iv.freeze || []).length}</td><td>${(iv.silence || []).length}</td></tr>`;
+  }).join("");
+  tb.querySelectorAll(".file-row").forEach(tr =>
+    tr.onclick = () => showDetail(run.files[+tr.dataset.i]));
+  badPanel.innerHTML = bad.length ? `<h4 style="color:#c0392b">需单独处理（文件损坏 / 单项分析失败）</h4>` +
+    bad.map(f => `<div>⚠ <b>${esc(f.name)}</b> — ${f.status === "corrupt" ? esc(f.error || "文件损坏") :
+      "失败项: " + Object.entries(f.errors || {}).filter(([k, v]) => v !== "no_audio_stream")
+        .map(([k, v]) => k).join("、")}
+      <div class="err-text">${esc(Object.values(f.errors || {}).join("\n").slice(0, 300))}</div>`).join("") +
+    "</div>" : "";
+}
+
+// ---- 详情 ----
+function showDetail(f) {
+  currentFile = f;
+  detailPanel.style.display = "block";
+  dName.textContent = f.name;
+  dMeta.textContent = ` ${fmt(f.duration)} ｜ ${f.width}×${f.height} ｜ ` +
+    (f.has_audio ? `${f.channels}声道 ${f.channel_layout || ""}` : "无音轨");
+  player.src = "/api/video?path=" + encodeURIComponent(f.path);
+  renderLanes(f);
+  renderIntervals(f);
+  renderAllowed(f);
+  renderRemoved(f);
+  renderRun(currentRun);
+}
+function laneHtml(title, segs, cls, dur) {
+  return `<div style="display:flex;align-items:center"><span class="lane-label">${title}</span>
+    <div class="lane" style="flex:1">${segs.map(s =>
+      `<div class="seg ${cls}" style="left:${s[0]/dur*100}%;width:${Math.max((s[1]-s[0])/dur*100, .5)}%"
+        data-t="${s[0]}" title="${fmt(s[0])} ~ ${fmt(s[1])}"></div>`).join("")}</div></div>`;
+}
+async function renderLanes(f) {
+  if (!f.duration) { lanes.innerHTML = ""; return; }
+  const a = f.active || {};
+  const {marks} = await api("/api/marks?file_id=" + f.file_id);
+  lanes.innerHTML =
+    laneHtml("黑屏", a.black || [], "black", f.duration) +
+    laneHtml("静止", a.freeze || [], "freeze", f.duration) +
+    laneHtml("静音", a.silence || [], "silence", f.duration) +
+    laneHtml("允许", marks.map(m => [m.start, m.end]), "mark", f.duration);
+  lanes.querySelectorAll(".seg").forEach(s => s.onclick = () => seek(+s.dataset.t));
+}
+function renderIntervals(f) {
+  const a = f.active || {}, th = f.thumbs || {};
+  const items = [];
+  for (const kind of ["black", "freeze", "silence"])
+    (a[kind] || []).forEach((s, i) => items.push({kind, s, i}));
+  items.sort((x, y) => x.s[0] - y.s[0]);
+  ivList.innerHTML = items.map(({kind, s, i}) => {
+    const img = th[kind + "_" + i] ? `/runs/${currentRun.id}/${th[kind + "_" + i]}` : "";
+    return `<div class="iv-item" data-t="${s[0]}" data-end="${s[1]}">
+      ${img ? `<img src="${img}">` : ""}
+      <span class="badge b-${kind}">${KINDS[kind]}</span>
+      <span>${fmt(s[0])} ~ ${fmt(s[1])}（${(s[1]-s[0]).toFixed(1)}s）</span>
+      <button class="small ghost play-seg">▶ 试听/看</button></div>`;
+  }).join("") || "<span class='muted'>本轮无待处理问题 🎉</span>";
+  ivList.querySelectorAll(".iv-item").forEach(el => {
+    el.onclick = () => seek(+el.dataset.t);
+    el.querySelector(".play-seg").onclick = e => {
+      e.stopPropagation(); playSeg(+el.dataset.t, +el.dataset.end);
+    };
+  });
+}
+function renderAllowed(f) {
+  const al = f.allowed || {};
+  const rows = [];
+  for (const kind of ["black", "freeze", "silence"])
+    (al[kind] || []).forEach(x => rows.push(
+      `<div class="iv-item" data-t="${x.start}"><span class="badge b-ok">已允许·${KINDS[kind]}</span>
+       ${fmt(x.start)} ~ ${fmt(x.end)} <span class="muted">${esc(x.note || "")}</span></div>`));
+  allowedList.innerHTML = rows.join("") || "<span class='muted'>无</span>";
+  allowedList.querySelectorAll(".iv-item").forEach(el => el.onclick = () => seek(+el.dataset.t));
+}
+function renderRemoved(f) {
+  removedList.innerHTML = (f.removed || []).map(r =>
+    `<div class="iv-item" data-t="${r.start}"><span class="badge b-warn">移出·${KINDS[r.kind]}</span>
+     ${fmt(r.start)} ~ ${fmt(r.end)} <span class="muted">原因：${esc(r.reason)}</span></div>`).join("")
+    || "<span class='muted'>无</span>";
+  removedList.querySelectorAll(".iv-item").forEach(el => el.onclick = () => seek(+el.dataset.t));
+}
+function seek(t) { player.currentTime = t; }
+function playSeg(s, e) { segStop = e; player.currentTime = s; player.play(); }
+player.ontimeupdate = () => { if (segStop && player.currentTime >= segStop) { player.pause(); segStop = null; } };
+
+// ---- 标记允许 ----
+btnFromPlayer.onclick = () => { markStart.value = markEnd.value = player.currentTime.toFixed(2); };
+btnMark.onclick = async () => {
+  if (!currentFile) return;
+  const s = +markStart.value, e = +markEnd.value;
+  if (!(e > s)) return alert("结束时间需大于开始时间");
+  await api("/api/marks", {file_id: currentFile.file_id, path: currentFile.path,
+    start: s, end: e, note: markNote.value});
+  markNote.value = "";
+  watchRun(currentRun.id);  // 重新取报告，标记立即生效且跨轮次保留
+};
+
+// ---- 对比 ----
+btnCompare.onclick = async () => {
+  const r = await api(`/api/compare?a=${cmpA.value}&b=${cmpB.value}`);
+  if (r.error) return alert(r.error);
+  cmpPanel.style.display = "block";
+  cmpTitle.textContent = ` ${r.a} ↔ ${r.b}`;
+  cmpBody.innerHTML = r.files.map(f => {
+    const parts = [];
+    for (const kind of ["black", "freeze", "silence"]) {
+      const k = f.kinds[kind];
+      const li = (arr, tag, cls) => arr.map(x =>
+        `<div><span class="badge ${cls}">${tag}·${KINDS[kind]}</span> ${fmt(x[0])} ~ ${fmt(x[1])}</div>`).join("");
+      parts.push(li(k.only_a, "仅A", "b-warn") + li(k.only_b, "仅B", "b-silence") + li(k.both, "共有", "b-ok"));
+    }
+    return `<h4>${esc(f.name)}</h4>${parts.join("") || "<span class='muted'>两轮均无异常</span>"}`;
+  }).join("") || "<span class='muted'>两轮没有共同文件</span>";
+};
+
+loadParams();
+loadRuns();
+</script>
+</body>
+</html>
