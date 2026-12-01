@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>工程手册 · 分组选择组件</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="app-header">
+  <div class="app-title">
+    <h1>工程手册分组选择</h1>
+    <p class="subtitle">三态树 · 搜索筛选 · 查看模式 · 双设备方案对比 · 旧版本兼容</p>
+  </div>
+  <div class="header-actions">
+    <label class="mode-switch">
+      <span>查看模式</span>
+      <select id="viewMode">
+        <option value="full" selected>完整版（全部可改）</option>
+        <option value="lite">精简版（仅基础节点可改）</option>
+      </select>
+    </label>
+    <button id="btnDemo" class="btn">载入固定演示数据</button>
+    <button id="btnReset" class="btn btn-ghost">清空选择</button>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- 左：树 -->
+  <section class="tree-panel">
+    <div class="search-bar">
+      <input id="searchInput" type="search" placeholder="搜索分组 / 叶节点，仅缩小可见范围…" autocomplete="off" />
+      <span id="searchStat" class="search-stat"></span>
+    </div>
+    <div id="tree" class="tree" role="tree" aria-label="工程手册内容组" tabindex="0"></div>
+    <div class="tree-hint">
+      ↑↓ 移动焦点 · → 展开/进入 · ← 收起/回到父组 · 空格切换勾选 · 回车展开 · 输入字母跳到同层节点
+    </div>
+  </section>
+
+  <!-- 右：摘要 / 方案 -->
+  <aside class="side-panel">
+    <div class="tabs">
+      <button class="tab active" data-tab="summary">当前选择</button>
+      <button class="tab" data-tab="schemes">设备方案</button>
+    </div>
+
+    <div class="tab-pane active" data-pane="summary">
+      <h2>选择汇总</h2>
+      <div id="summary"></div>
+    </div>
+
+    <div class="tab-pane" data-pane="schemes">
+      <h2>设备方案</h2>
+      <div class="scheme-card" id="schemePhoneCard">
+        <div class="scheme-head">
+          <span class="scheme-name">📱 手机方案</span>
+          <span class="scheme-meta" id="phoneMeta">未保存</span>
+        </div>
+        <div class="scheme-actions">
+          <button class="btn btn-sm" data-save="phone">保存当前选择</button>
+          <button class="btn btn-sm btn-ghost" data-load="phone">载入</button>
+        </div>
+      </div>
+      <div class="scheme-card" id="schemeDesktopCard">
+        <div class="scheme-head">
+          <span class="scheme-name">🖥️ 桌面方案</span>
+          <span class="scheme-meta" id="desktopMeta">未保存</span>
+        </div>
+        <div class="scheme-actions">
+          <button class="btn btn-sm" data-save="desktop">保存当前选择</button>
+          <button class="btn btn-sm btn-ghost" data-load="desktop">载入</button>
+        </div>
+      </div>
+      <button id="btnDiff" class="btn btn-block" disabled>同屏对比两方案差异</button>
+
+      <h3>旧版本 / 导入导出</h3>
+      <div class="io-row">
+        <button id="btnLegacy" class="btn btn-sm">载入 v1 旧方案示例</button>
+      </div>
+      <div class="io-row">
+        <button id="btnExport" class="btn btn-sm">导出 JSON</button>
+        <button id="btnImport" class="btn btn-sm btn-ghost">导入 JSON</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden />
+      </div>
+      <textarea id="ioText" class="io-text" spellcheck="false"
+        placeholder="导出的方案 JSON 显示在这里，可编辑后点“导入 JSON”重新载入…"></textarea>
+    </div>
+  </aside>
+</main>
+
+<!-- 搜索中勾选分组时的确认浮层 -->
+<div id="scopePopover" class="popover" hidden>
+  <div class="popover-title">筛选状态下勾选分组</div>
+  <p class="popover-desc" id="scopeDesc"></p>
+  <div class="popover-actions">
+    <button class="btn btn-sm" id="scopeMatched">仅勾选匹配节点（<b id="scopeMatchCount">0</b>）</button>
+    <button class="btn btn-sm" id="scopeAll">勾选全部后代（<b id="scopeAllCount">0</b>）</button>
+    <button class="btn btn-sm btn-ghost" id="scopeCancel">取消</button>
+  </div>
+</div>
+
+<!-- 差异对比弹层 -->
+<div id="modalMask" class="modal-mask" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-label="方案差异对比">
+    <div class="modal-head">
+      <h2>手机 vs 桌面 · 选择差异</h2>
+      <div class="modal-tools">
+        <label class="check-inline"><input type="checkbox" id="onlyDiff" checked /> 仅显示差异</label>
+        <button class="btn btn-sm btn-ghost" id="btnCloseModal">关闭</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="diff-cols">
+        <div>
+          <h3>📱 手机 <span id="diffCountPhone" class="diff-count"></span></h3>
+          <ul id="diffPhone" class="diff-list"></ul>
+        </div>
+        <div>
+          <h3>🖥️ 桌面 <span id="diffCountDesktop" class="diff-count"></span></h3>
+          <ul id="diffDesktop" class="diff-list"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 载入报告（旧方案缺失节点等） -->
+<div id="reportMask" class="modal-mask" hidden>
+  <div class="modal modal-narrow" role="dialog" aria-modal="true" aria-label="载入报告">
+    <div class="modal-head">
+      <h2 id="reportTitle">载入报告</h2>
+      <button class="btn btn-sm btn-ghost" id="btnCloseReport">关闭</button>
+    </div>
+    <div class="modal-body" id="reportBody"></div>
+  </div>
+</div>
+
+<!-- 轻提示 -->
+<div id="toast" class="toast" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>

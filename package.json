@@ -1,0 +1,14 @@
+{
+  "name": "manual-group-tree-selector",
+  "version": "1.0.0",
+  "private": true,
+  "description": "工程手册分组选择组件：三态树、搜索作用域、查看模式、双设备方案对比、旧版本兼容",
+  "scripts": {
+    "test": "node test/app-test.js",
+    "test:browser": "node test/run-browser-smoke.js",
+    "serve": "python3 -I -m http.server 8765"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
