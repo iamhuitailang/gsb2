@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>会展指示牌编排台</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background:#f4f6f8; color:#222; }
+  header { background:#1f2937; color:#fff; padding:10px 16px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; flex:1; }
+  header button { background:#374151; color:#fff; border:1px solid #4b5563; border-radius:6px; padding:6px 12px; cursor:pointer; }
+  header button:hover { background:#4b5563; }
+  main { display:flex; gap:12px; padding:12px; align-items:flex-start; }
+  #graphWrap { background:#fff; border:1px solid #ddd; border-radius:8px; padding:8px; flex:0 0 auto; }
+  #panel { flex:1; min-width:420px; display:flex; flex-direction:column; gap:10px; }
+  section.card { background:#fff; border:1px solid #ddd; border-radius:8px; }
+  section.card > h2 { font-size:14px; margin:0; padding:8px 12px; background:#eef2f5; border-bottom:1px solid #e2e6ea; cursor:pointer; border-radius:8px 8px 0 0; }
+  section.card > .body { padding:10px 12px; }
+  section.card.collapsed > .body { display:none; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { border:1px solid #e2e6ea; padding:4px 7px; text-align:left; }
+  th { background:#f6f8fa; }
+  select, input[type=text] { padding:4px 6px; border:1px solid #c8cfd6; border-radius:5px; font-size:13px; }
+  button.act { background:#2563eb; color:#fff; border:none; border-radius:6px; padding:5px 12px; cursor:pointer; font-size:13px; }
+  button.act:hover { background:#1d4ed8; }
+  button.warn { background:#b45309; }
+  button.warn:hover { background:#92400e; }
+  button.ghost { background:#fff; color:#2563eb; border:1px solid #2563eb; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:6px 0; }
+  .tag { display:inline-block; padding:1px 7px; border-radius:10px; font-size:12px; color:#fff; }
+  .tag.ok { background:#16a34a; } .tag.dead { background:#dc2626; } .tag.cycle { background:#d97706; } .tag.blocked { background:#7c3aed; }
+  .muted { color:#6b7280; font-size:12px; }
+  .strike { text-decoration: line-through; color:#9ca3af; }
+  .hl-row { background:#fef3c7; }
+  #msg { font-size:13px; padding:6px 10px; border-radius:6px; display:none; }
+  #msg.err { display:block; background:#fee2e2; color:#991b1b; }
+  #msg.info { display:block; background:#dbeafe; color:#1e40af; }
+  textarea { width:100%; height:120px; font-family:ui-monospace,monospace; font-size:12px; border:1px solid #c8cfd6; border-radius:6px; }
+  .reflist { font-size:12px; color:#991b1b; margin:4px 0 0 16px; }
+  .okline { color:#166534; font-size:13px; }
+  .badline { color:#991b1b; font-size:13px; }
+  .legend { font-size:12px; color:#4b5563; display:flex; gap:14px; flex-wrap:wrap; padding:4px 2px 0; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>会展指示牌编排台</h1>
+  <button id="btnUndo">↩ 撤销</button>
+  <button id="btnExport">导出配置</button>
+  <button id="btnReset">恢复内置样例</button>
+</header>
+<main>
+  <div id="graphWrap">
+    <svg id="svg" width="780" height="470" viewBox="0 0 780 470"></svg>
+    <div class="legend">
+      <span><i style="background:#16a34a"></i>入口</span>
+      <span><i style="background:#2563eb"></i>分岔路口</span>
+      <span><i style="background:#9333ea"></i>终点/出口</span>
+      <span><i style="background:#6b7280"></i>施工封闭</span>
+      <span><i style="background:#f59e0b"></i>成环</span>
+      <span><i style="background:#dc2626"></i>断点</span>
+      <span>— 实线:牌指向　┄ 虚线:避让生效指向　绿粗线:预览路径</span>
+    </div>
+  </div>
+  <div id="panel">
+    <div id="msg"></div>
+
+    <section class="card" id="secRoutes">
+      <h2>① 路线与到达终点（图 / 列表联动）</h2>
+      <div class="body">
+        <div id="routeList"></div>
+      </div>
+    </section>
+
+    <section class="card" id="secSigns">
+      <h2>② 指示牌列表（指向与终点）</h2>
+      <div class="body"><div id="signTable"></div></div>
+    </section>
+
+    <section class="card" id="secEdit">
+      <h2>③ 修改指向（先预览整条可走路径）</h2>
+      <div class="body">
+        <div class="row">
+          <label>指示牌 <select id="edSign"></select></label>
+          <label>指向类型 <select id="edType"><option value="junction">路口</option><option value="sign">下一块牌</option></select></label>
+          <label>目标 <select id="edTarget"></select></label>
+        </div>
+        <div class="row">
+          <button class="act ghost" id="btnPreview">预览路径</button>
+          <button class="act" id="btnApplyEdit" disabled>应用修改</button>
+          <span class="muted">预览会在图上画出从该牌出发的整条可走路径；成环或无出口时定位断点。</span>
+        </div>
+        <div id="editPreviewResult"></div>
+      </div>
+    </section>
+
+    <section class="card" id="secDetour">
+      <h2>④ 临时避让线路</h2>
+      <div class="body">
+        <div id="detourList"></div>
+        <div class="muted">避让生效后，列表中“生效指向”更新，原文字与原指向仍保留可核对。</div>
+      </div>
+    </section>
+
+    <section class="card" id="secMerge">
+      <h2>⑤ 合并指示牌 / 删除或重命名路口</h2>
+      <div class="body">
+        <div class="row">
+          <label>保留 <select id="mgKeep"></select></label>
+          <label>合并掉 <select id="mgDrop"></select></label>
+          <button class="act ghost" id="btnMergePreview">预览影响</button>
+          <button class="act" id="btnMerge" disabled>应用合并</button>
+        </div>
+        <div id="mergePreview"></div>
+        <hr>
+        <div class="row">
+          <label>路口 <select id="jnSel"></select></label>
+          <input type="text" id="jnNewName" placeholder="新名称">
+          <button class="act ghost" id="btnRename">重命名并查看影响</button>
+          <button class="act warn" id="btnDelJunction">删除路口</button>
+        </div>
+        <div id="junctionInfo"></div>
+      </div>
+    </section>
+
+    <section class="card" id="secClosure">
+      <h2>⑥ 施工封闭样例：封闭前后对比</h2>
+      <div class="body">
+        <div class="row">
+          <button class="act warn" id="btnClosure">应用施工封闭样例（封闭 北廊转角）</button>
+          <button class="act ghost" id="btnUnclosure">解除封闭</button>
+        </div>
+        <div id="closureCompare"></div>
+      </div>
+    </section>
+
+    <section class="card" id="secIO">
+      <h2>⑦ 导出 / 重新加载核对</h2>
+      <div class="body">
+        <textarea id="ioText" placeholder="点击“导出配置”生成 JSON；粘贴后点击“重新加载并核对”"></textarea>
+        <div class="row">
+          <button class="act" id="btnImport">重新加载并核对</button>
+          <span class="muted">导出内附带路线结果摘要，重新加载后逐条核对。</span>
+        </div>
+        <div id="verifyResult"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+/* ================= 数据模型 =================
+ * junction: {id, name, kind: entrance|fork|exit, x, y}
+ * sign:     {id, text, at(路口id), toType: junction|sign, to}
+ * route:    {id, name, startSign}
+ * detour:   {id, name, at, active, overrides: {signId:{toType,to}}}
+ * closed:   [路口id]  施工封闭
+ */
+function initialState(){
+  return {
+    junctions: [
+      {id:'J1', name:'东门入口', kind:'entrance', x:90,  y:110},
+      {id:'J2', name:'西门入口', kind:'entrance', x:90,  y:360},
+      {id:'J3', name:'中央岔口', kind:'fork',     x:300, y:110},
+      {id:'J4', name:'北廊转角', kind:'fork',     x:500, y:70},
+      {id:'J5', name:'南廊转角', kind:'fork',     x:330, y:360},
+      {id:'J6', name:'主展馆',   kind:'exit',     x:690, y:70},
+      {id:'J7', name:'会议中心', kind:'exit',     x:580, y:360},
+    ],
+    signs: [
+      {id:'A1', text:'主展馆方向 →',   at:'J1', toType:'junction', to:'J3'},
+      {id:'B1', text:'沿主通道直行',   at:'J3', toType:'sign',     to:'B2'},
+      {id:'B2', text:'主展馆 由此进',  at:'J4', toType:'junction', to:'J6'},
+      {id:'C1', text:'会议中心方向 →', at:'J2', toType:'junction', to:'J5'},
+      {id:'C2', text:'会议中心 南门',  at:'J5', toType:'junction', to:'J7'},
+    ],
+    routes: [
+      {id:'R1', name:'路线一（东门进）', startSign:'A1'},
+      {id:'R2', name:'路线二（西门进）', startSign:'C1'},
+    ],
+    detours: [
+      {id:'D1', name:'北廊施工临时避让（中央岔口改道南廊）', at:'J3', active:false,
+       overrides:{ B1:{toType:'junction', to:'J5'} }},
+    ],
+    closed: [],
+  };
+}
+
+let state = initialState();
+let history = [];          // JSON 快照栈，支撑应用/撤销一致
+let highlight = null;      // {steps, status, breakAt, cycleJunctions}
+let affectedSignIds = null;// 重命名路口时受影响的牌
+let pendingEdit = null;    // 预览通过待应用的修改
+let pendingMerge = null;
+
+const $ = id => document.getElementById(id);
+const jn = id => state.junctions.find(j=>j.id===id);
+const jnName = id => { const j=jn(id); return j? j.name : ('?'+id); };
+const signById = id => state.signs.find(s=>s.id===id);
+
+function commit(fn){ history.push(JSON.stringify(state)); fn(); pendingEdit=null; pendingMerge=null; render(); }
+function undo(){
+  if(!history.length){ showMsg('没有可撤销的操作','err'); return; }
+  state = JSON.parse(history.pop());
+  pendingEdit=null; pendingMerge=null; highlight=null; affectedSignIds=null;
+  render(); showMsg('已撤销，路径与引用恢复到上一步','info');
+}
+function showMsg(t, kind){ const m=$('msg'); m.textContent=t; m.className=kind; }
+
+/* ================= 路径求解 ================= */
+function effectivePointer(st, sign, hypo){
+  if(hypo && hypo.signId===sign.id) return {toType:hypo.toType, to:hypo.to};
+  for(const d of st.detours)
+    if(d.active && d.at===sign.at && d.overrides[sign.id]) return d.overrides[sign.id];
+  return {toType:sign.toType, to:sign.to};
+}
+function resolveTargetJunction(st, sign, hypo){
+  const p = effectivePointer(st, sign, hypo);
+  if(p.toType==='junction') return p.to;
+  const ns = st.signs.find(s=>s.id===p.to);
+  return ns ? ns.at : null;
+}
+/* 从某块牌出发走完全程 */
+function walkFromSign(st, startSignId, hypo){
+  const steps=[], visited=[];
+  let sign = st.signs.find(s=>s.id===startSignId);
+  if(!sign) return {status:'dead-end', steps, note:'起点牌不存在'};
+  if(st.closed.includes(sign.at)) return {status:'blocked', steps, breakAt:sign.at};
+  while(true){
+    const vi = visited.indexOf(sign.id);
+    if(vi>=0){
+      const cyc = visited.slice(vi).concat(sign.id);
+      return {status:'cycle', steps, cycleJunctions: cyc.map(sid=>signByIdIn(st,sid).at)};
+    }
+    visited.push(sign.id);
+    const ptr = effectivePointer(st, sign, hypo);
+    let next;
+    if(ptr.toType==='junction'){ next = ptr.to; }
+    else {
+      const ns = st.signs.find(s=>s.id===ptr.to);
+      if(!ns) return {status:'dead-end', steps, breakAt:sign.at, note:'指向的下一块牌不存在'};
+      next = ns.at;
+    }
+    steps.push({signId:sign.id, from:sign.at, to:next});
+    if(st.closed.includes(next)) return {status:'blocked', steps, breakAt:next};
+    const j = st.junctions.find(x=>x.id===next);
+    if(!j) return {status:'dead-end', steps, breakAt:next, note:'目标路口不存在'};
+    if(j.kind==='exit') return {status:'ok', steps, dest:next};
+    const ns2 = st.signs.find(s=>s.at===next);
+    if(!ns2) return {status:'dead-end', steps, breakAt:next, note:'该路口没有指示牌，访客无路可走'};
+    sign = ns2;
+  }
+}
+function signByIdIn(st,id){ return st.signs.find(s=>s.id===id); }
+function statusLabel(r){
+  switch(r.status){
+    case 'ok': return '<span class="tag ok">到达 '+jnName(r.dest)+'</span>';
+    case 'dead-end': return '<span class="tag dead">无出口 @ '+jnName(r.breakAt)+'</span>';
+    case 'cycle': return '<span class="tag cycle">成环 @ '+r.cycleJunctions.map(jnName).join('→')+'</span>';
+    case 'blocked': return '<span class="tag blocked">施工封闭 @ '+jnName(r.breakAt)+'</span>';
+  }
+  return '';
+}
+function pathText(r){
+  if(!r.steps.length) return '（无路可走）';
+  const pts=[r.steps[0].from].concat(r.steps.map(s=>s.to));
+  return pts.map(jnName).join(' → ');
+}
+function routesSummary(st){
+  return st.routes.map(r=>{
+    const w = walkFromSign(st, r.startSign);
+    return { route:r.name, status:w.status,
+      dest: w.status==='ok'? jnName(w.dest) : null,
+      breakAt: (w.breakAt? jnName(w.breakAt): (w.cycleJunctions? w.cycleJunctions.map(jnName).join('→'):null)) };
+  });
+}
+
+/* ================= 渲染：图 ================= */
+const NS='http://www.w3.org/2000/svg';
+function el(tag, attrs){ const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); return e; }
+function renderGraph(){
+  const svg=$('svg'); svg.innerHTML='';
+  const defs=el('defs',{});
+  defs.innerHTML='<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>'
+    +'<marker id="arwH" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>'
+    +'<marker id="arwD" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker>';
+  svg.appendChild(defs);
+
+  const hlEdges = new Set(), hlNodes = new Set();
+  if(highlight){
+    highlight.steps.forEach(s=>{ hlEdges.add(s.from+'>'+s.to); hlNodes.add(s.from); hlNodes.add(s.to); });
+  }
+  // 边：每块牌一条
+  state.signs.forEach((s,i)=>{
+    const a=jn(s.at), tj=resolveTargetJunction(state,s), b=tj&&jn(tj);
+    if(!a||!b) return;
+    const detoured = state.detours.some(d=>d.active && d.at===s.at && d.overrides[s.id]);
+    const isHl = hlEdges.has(s.at+'>'+tj);
+    const dx=b.x-a.x, dy=b.y-a.y, len=Math.hypot(dx,dy)||1;
+    const sx=a.x+dx/len*26, sy=a.y+dy/len*26, tx=b.x-dx/len*26, ty=b.y-dy/len*26;
+    const off = (i%2? 10:-10);
+    const mx=(sx+tx)/2 - dy/len*off, my=(sy+ty)/2 + dx/len*off;
+    const path=el('path',{d:`M${sx},${sy} Q${mx},${my} ${tx},${ty}`, fill:'none',
+      stroke: isHl? '#16a34a' : (detoured? '#d97706':'#94a3b8'),
+      'stroke-width': isHl? 4:1.6,
+      'stroke-dasharray': detoured? '6 4':'none',
+      'marker-end': isHl? 'url(#arwH)' : (detoured? 'url(#arwD)' : 'url(#arw)')});
+    svg.appendChild(path);
+    const lbl=el('text',{x:mx, y:my-4, 'font-size':11, 'text-anchor':'middle',
+      fill:(affectedSignIds&&affectedSignIds.has(s.id))?'#b45309':'#475569',
+      'font-weight':(affectedSignIds&&affectedSignIds.has(s.id))?'bold':'normal'});
+    lbl.textContent=s.id+(detoured?'⇢避让':'');
+    svg.appendChild(lbl);
+  });
+  // 节点
+  const cycSet = new Set(highlight&&highlight.cycleJunctions||[]);
+  state.junctions.forEach(j=>{
+    const closed = state.closed.includes(j.id);
+    const color = closed? '#6b7280' : j.kind==='entrance'? '#16a34a' : j.kind==='exit'? '#9333ea' : '#2563eb';
+    const g=el('g',{});
+    if(highlight && highlight.breakAt===j.id){
+      g.appendChild(el('circle',{cx:j.x,cy:j.y,r:24,fill:'none',stroke:'#dc2626','stroke-width':3,'stroke-dasharray':'4 3'}));
+    }
+    if(cycSet.has(j.id)){
+      g.appendChild(el('circle',{cx:j.x,cy:j.y,r:24,fill:'none',stroke:'#f59e0b','stroke-width':3}));
+    }
+    if(hlNodes.has(j.id)){
+      g.appendChild(el('circle',{cx:j.x,cy:j.y,r:21,fill:'none',stroke:'#16a34a','stroke-width':2.5}));
+    }
+    g.appendChild(el('circle',{cx:j.x,cy:j.y,r:16,fill:color,stroke:'#fff','stroke-width':2}));
+    const t=el('text',{x:j.x, y:j.y+32, 'font-size':12,'text-anchor':'middle',fill:'#111827','font-weight':'600'});
+    t.textContent=j.name+(closed?'（封闭）':'');
+    g.appendChild(t);
+    const idt=el('text',{x:j.x, y:j.y+4, 'font-size':10,'text-anchor':'middle',fill:'#fff'});
+    idt.textContent=j.id;
+    g.appendChild(idt);
+    svg.appendChild(g);
+  });
+}
+
+/* ================= 渲染：各面板 ================= */
+function fillSelect(sel, items, valFn, txtFn, keep){
+  const old = keep? sel.value : null;
+  sel.innerHTML='';
+  items.forEach(it=>{ const o=document.createElement('option'); o.value=valFn(it); o.textContent=txtFn(it); sel.appendChild(o); });
+  if(old && [...sel.options].some(o=>o.value===old)) sel.value=old;
+}
+function ptrText(s){
+  const eff = effectivePointer(state, s);
+  const orig = s.toType==='junction'? ('路口 '+jnName(s.to)) : ('牌 '+s.to);
+  const effT = eff.toType==='junction'? ('路口 '+jnName(eff.to)) : ('牌 '+eff.to);
+  const detoured = (eff.toType!==s.toType || eff.to!==s.to);
+  return detoured? `<span class="strike">${orig}</span> → <b>${effT}</b>` : orig;
+}
+function renderRoutes(){
+  let html='<table><tr><th>路线</th><th>可走路径</th><th>结果</th><th></th></tr>';
+  state.routes.forEach(r=>{
+    const w=walkFromSign(state, r.startSign);
+    html+=`<tr><td>${r.name}</td><td>${pathText(w)}</td><td>${statusLabel(w)}</td>
+      <td><button class="act ghost" onclick="hlRoute('${r.id}')">图上查看</button></td></tr>`;
+  });
+  $('routeList').innerHTML=html+'</table>';
+}
+window.hlRoute = function(rid){
+  const r=state.routes.find(x=>x.id===rid);
+  highlight = walkFromSign(state, r.startSign);
+  renderGraph();
+};
+function renderSigns(){
+  let html='<table><tr><th>牌</th><th>牌面文字</th><th>所在路口</th><th>指向（生效）</th><th>到达终点 / 状态</th></tr>';
+  state.signs.forEach(s=>{
+    const w=walkFromSign(state, s.id);
+    const hl = affectedSignIds && affectedSignIds.has(s.id);
+    html+=`<tr class="${hl?'hl-row':''}"><td>${s.id}</td><td>${s.text}</td><td>${jnName(s.at)}</td>
+      <td>${ptrText(s)}</td><td>${statusLabel(w)}</td></tr>`;
+  });
+  $('signTable').innerHTML=html+'</table>';
+}
+function renderDetours(){
+  let html='';
+  state.detours.forEach(d=>{
+    const rows=Object.keys(d.overrides).map(sid=>{
+      const s=signById(sid); if(!s) return '';
+      const o=d.overrides[sid];
+      const origT = s.toType==='junction'? jnName(s.to) : '牌 '+s.to;
+      const newT  = o.toType==='junction'? jnName(o.to) : '牌 '+o.to;
+      return `<div>牌 ${sid}（${s.text}）：原指向 <b>${origT}</b> → 避让指向 <b>${newT}</b></div>`;
+    }).join('');
+    html+=`<div class="row" style="border:1px solid #e2e6ea;border-radius:6px;padding:6px 8px;">
+      <div style="flex:1"><b>${d.name}</b> @ ${jnName(d.at)} ${d.active?'<span class="tag ok">生效中</span>':'<span class="tag" style="background:#6b7280">未生效</span>'}${rows}</div>
+      <button class="act ${d.active?'warn':''}" onclick="toggleDetour('${d.id}')">${d.active?'取消避让':'启用避让'}</button></div>`;
+  });
+  $('detourList').innerHTML=html||'<span class="muted">无避让配置</span>';
+}
+window.toggleDetour = function(id){
+  commit(()=>{ const d=state.detours.find(x=>x.id===id); d.active=!d.active; });
+  showMsg('避让状态已切换，受影响的牌已更新（原指向仍可核对）','info');
+};
+function renderClosure(){
+  // 始终对比“路线一”封闭前/后
+  const r=state.routes[0];
+  const before = walkFromSign({...state, closed: state.closed.filter(x=>x!=='J4')}, r.startSign);
+  const after  = walkFromSign({...state, closed: [...new Set([...state.closed,'J4'])]}, r.startSign);
+  $('closureCompare').innerHTML=`<table><tr><th></th><th>可走路径</th><th>结果</th></tr>
+    <tr><td>封闭前</td><td>${pathText(before)}</td><td>${statusLabel(before)}</td></tr>
+    <tr><td>封闭后</td><td>${pathText(after)}</td><td>${statusLabel(after)}</td></tr></table>
+    <div class="muted">当前状态：北廊转角 ${state.closed.includes('J4')?'已封闭':'开放'}。封闭后可在 ④ 启用临时避让恢复通行。</div>`;
+}
+function renderAll(){
+  renderGraph(); renderRoutes(); renderSigns(); renderDetours(); renderClosure();
+  fillSelect($('edSign'), state.signs, s=>s.id, s=>`${s.id}（${s.text} @${jnName(s.at)}）`, true);
+  refreshEditTargets();
+  fillSelect($('mgKeep'), state.signs, s=>s.id, s=>`${s.id}（${s.text}）`, true);
+  fillSelect($('mgDrop'), state.signs, s=>s.id, s=>`${s.id}（${s.text}）`, true);
+  fillSelect($('jnSel'), state.junctions, j=>j.id, j=>`${j.id} ${j.name}`, true);
+  $('btnUndo').disabled = !history.length;
+}
+function render(){ renderAll(); }
+
+/* ================= ③ 修改指向 ================= */
+function refreshEditTargets(){
+  const t=$('edType').value;
+  if(t==='junction') fillSelect($('edTarget'), state.junctions, j=>j.id, j=>`${j.id} ${j.name}`, false);
+  else fillSelect($('edTarget'), state.signs.filter(s=>s.id!==$('edSign').value), s=>s.id, s=>`${s.id}（${s.text}）`, false);
+}
+$('edType').onchange=refreshEditTargets;
+$('edSign').onchange=()=>{ refreshEditTargets(); pendingEdit=null; $('btnApplyEdit').disabled=true; $('editPreviewResult').innerHTML=''; };
+$('btnPreview').onclick=()=>{
+  const sid=$('edSign').value;
+  pendingEdit={signId:sid, toType:$('edType').value, to:$('edTarget').value};
+  const w=walkFromSign(state, sid, pendingEdit);
+  highlight=w; renderGraph();
+  $('editPreviewResult').innerHTML=`<div class="row">预览路径：<b>${pathText(w)}</b> ${statusLabel(w)}</div>`;
+  $('btnApplyEdit').disabled=false;
+  if(w.status==='cycle') showMsg('该修改会形成环，已在图上用橙色标出成环路口','err');
+  else if(w.status!=='ok') showMsg('该修改后路线不通，断点已在图上用红色标出','err');
+  else showMsg('预览通过，可应用修改','info');
+};
+$('btnApplyEdit').onclick=()=>{
+  if(!pendingEdit) return;
+  const p=pendingEdit;
+  commit(()=>{ const s=signById(p.signId); s.toType=p.toType; s.to=p.to; });
+  showMsg(`已修改 ${p.signId} 的指向`,'info');
+};
+
+/* ================= ⑤ 合并 / 删除 / 重命名 ================= */
+function mergeRefs(st, keepId, dropId){
+  const changed=[];
+  st.signs.forEach(s=>{ if(s.toType==='sign' && s.to===dropId){ s.to=keepId; changed.push(s.id); } });
+  st.detours.forEach(d=>{ Object.values(d.overrides).forEach(o=>{ if(o.toType==='sign'&&o.to===dropId){o.to=keepId; changed.push('避让:'+d.id);} }); });
+  st.routes.forEach(r=>{ if(r.startSign===dropId){ r.startSign=keepId; changed.push('路线:'+r.name);} });
+  return changed;
+}
+$('btnMergePreview').onclick=()=>{
+  const keep=$('mgKeep').value, drop=$('mgDrop').value;
+  if(keep===drop){ showMsg('不能与自己合并','err'); return; }
+  const sim=JSON.parse(JSON.stringify(state));
+  const changed=mergeRefs(sim, keep, drop);
+  const w=walkFromSign(sim, keep);
+  pendingMerge={keep,drop};
+  $('mergePreview').innerHTML=`<div>合并后引用重连：<b>${changed.length? changed.join('、'):'（无引用需要重连）'}</b></div>
+    <div>合并后从 ${keep} 出发：${pathText(w)} ${statusLabel(w)}</div>`;
+  $('btnMerge').disabled=false;
+};
+$('btnMerge').onclick=()=>{
+  if(!pendingMerge) return;
+  const {keep,drop}=pendingMerge;
+  commit(()=>{
+    mergeRefs(state, keep, drop);
+    state.signs=state.signs.filter(s=>s.id!==drop);
+  });
+  $('mergePreview').innerHTML=''; $('btnMerge').disabled=true;
+  showMsg(`已将 ${drop} 合并进 ${keep}，引用已重连；可用“撤销”恢复，路径保持一致`,'info');
+};
+function junctionRefs(jid){
+  const refs=[];
+  state.signs.forEach(s=>{
+    if(s.at===jid) refs.push(`牌 ${s.id} 立于该路口`);
+    if(s.toType==='junction' && s.to===jid) refs.push(`牌 ${s.id} 指向该路口`);
+    if(s.toType==='sign'){ const t=signById(s.to); if(t&&t.at===jid) refs.push(`牌 ${s.id} 指向立于该路口的牌 ${t.id}`); }
+  });
+  state.detours.forEach(d=>{
+    if(d.at===jid) refs.push(`避让「${d.name}」设置在该路口`);
+    Object.entries(d.overrides).forEach(([sid,o])=>{ if(o.toType==='junction'&&o.to===jid) refs.push(`避让「${d.name}」将牌 ${sid} 改指该路口`); });
+  });
+  return refs;
+}
+$('jnSel').onchange=()=>{ $('junctionInfo').innerHTML=''; affectedSignIds=null; renderAll(); };
+$('btnRename').onclick=()=>{
+  const jid=$('jnSel').value, nn=$('jnNewName').value.trim();
+  if(!nn){ showMsg('请输入新名称','err'); return; }
+  // 受影响：立于该路口的牌 + 指向该路口的牌 + 途经该路口的路线
+  const aff=new Set();
+  state.signs.forEach(s=>{
+    if(s.at===jid) aff.add(s.id);
+    if(resolveTargetJunction(state,s)===jid) aff.add(s.id);
+  });
+  const routesHit=state.routes.filter(r=>walkFromSign(state,r.startSign).steps.some(st=>st.from===jid||st.to===jid)).map(r=>r.name);
+  commit(()=>{ jn(jid).name=nn; });
+  affectedSignIds=aff; renderAll();
+  $('junctionInfo').innerHTML=`<div class="okline">已重命名为「${nn}」。对访客有影响的指向：${[...aff].join('、')||'无'}${routesHit.length?('；途经路线：'+routesHit.join('、')):''}（图中橙色标签 / 列表高亮）</div>`;
+};
+$('btnDelJunction').onclick=()=>{
+  const jid=$('jnSel').value;
+  const refs=junctionRefs(jid);
+  if(refs.length){
+    $('junctionInfo').innerHTML=`<div class="badline">该路口仍被引用，删除前需先处理以下来源：</div>
+      <ul class="reflist">${refs.map(r=>'<li>'+r+'</li>').join('')}</ul>`;
+    showMsg('路口被引用，已列出引用来源，删除被阻止','err');
+    return;
+  }
+  commit(()=>{ state.junctions=state.junctions.filter(j=>j.id!==jid); });
+  showMsg('路口已删除','info');
+};
+
+/* ================= ⑥ 施工封闭 ================= */
+$('btnClosure').onclick=()=>{
+  commit(()=>{ if(!state.closed.includes('J4')) state.closed.push('J4'); });
+  showMsg('施工封闭样例已应用：北廊转角封闭。可在 ⑥ 对比封闭前后路径','info');
+};
+$('btnUnclosure').onclick=()=>{
+  commit(()=>{ state.closed=state.closed.filter(x=>x!=='J4'); });
+  showMsg('已解除封闭','info');
+};
+
+/* ================= ⑦ 导出 / 导入核对 ================= */
+$('btnExport').onclick=()=>{
+  const out=Object.assign({}, state, { verify:{ routes: routesSummary(state) } });
+  $('ioText').value=JSON.stringify(out,null,2);
+  $('verifyResult').innerHTML='';
+  showMsg('已导出（含路线结果摘要，供重新加载后核对）','info');
+};
+$('btnImport').onclick=()=>{
+  let obj;
+  try{ obj=JSON.parse($('ioText').value); }catch(e){ showMsg('JSON 解析失败：'+e.message,'err'); return; }
+  const expected=obj.verify&&obj.verify.routes; delete obj.verify;
+  commit(()=>{ state=obj; });
+  if(!expected){ showMsg('配置已加载（无核对摘要）','info'); return; }
+  const now=routesSummary(state);
+  const lines=expected.map((exp,i)=>{
+    const act=now[i]||{};
+    const ok=exp.status===act.status && exp.dest===act.dest && exp.breakAt===act.breakAt;
+    return `<div class="${ok?'okline':'badline'}">${ok?'✓':'✗'} ${exp.route}：期望 ${exp.status}${exp.dest?'→'+exp.dest:''}${exp.breakAt?' @'+exp.breakAt:''} ／ 实际 ${act.status}${act.dest?'→'+act.dest:''}${act.breakAt?' @'+act.breakAt:''}</div>`;
+  });
+  $('verifyResult').innerHTML='<b>重新加载核对结果：</b>'+lines.join('');
+  showMsg('配置已重新加载并完成核对','info');
+};
+
+/* ================= 其它 ================= */
+$('btnUndo').onclick=undo;
+$('btnReset').onclick=()=>{ commit(()=>{ state=initialState(); }); showMsg('已恢复内置样例','info'); };
+document.querySelectorAll('section.card > h2').forEach(h=>h.onclick=()=>h.parentElement.classList.toggle('collapsed'));
+
+render();
+</script>
+</body>
+</html>
