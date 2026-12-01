@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>电子价签模板发布服务 · 状态看板</title>
+<style>
+  :root { --red:#d43030; --ink:#1f2329; --muted:#7a8290; --line:#e5e8ee; --bg:#f5f6f8; --ok:#1a7f37; --warn:#b35900; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:16px 24px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  header .sub { color:var(--muted); font-size:13px; }
+  .spacer { flex:1; }
+  button { border:1px solid var(--line); background:#fff; border-radius:6px; padding:6px 14px; font-size:13px; cursor:pointer; }
+  button:hover { border-color:#b8c0cc; }
+  label { font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  main { max-width:1180px; margin:20px auto; padding:0 24px 48px; display:grid; gap:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 20px; }
+  .card h2 { font-size:15px; margin:0 0 12px; display:flex; align-items:center; gap:8px; }
+  .badge { font-size:11px; font-weight:600; border-radius:999px; padding:2px 8px; background:#eef2ff; color:#3b5bdb; }
+  .badge.ok { background:#e6f4ea; color:var(--ok); }
+  .badge.conflict { background:#fdecea; color:var(--red); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:12px; }
+  tr:last-child td { border-bottom:none; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; }
+  .muted { color:var(--muted); }
+  .marker { color:var(--red); font-weight:600; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:860px){ .grid2 { grid-template-columns:1fr; } }
+  .flow { font-size:12px; }
+  .flow .arrow { color:var(--muted); padding:0 6px; }
+  .pill { display:inline-block; border-radius:6px; padding:1px 8px; font-size:12px; background:#f0f2f5; }
+  .pill.v { background:#fff1f0; color:var(--red); font-weight:600; }
+  .store-row { cursor:pointer; }
+  .store-row:hover { background:#fafbfc; }
+  .store-row.active { background:#f0f5ff; }
+  #err { color:var(--red); font-size:13px; white-space:pre-wrap; }
+  .sample { margin-top:8px; padding:10px 12px; background:#fafbfc; border:1px dashed var(--line); border-radius:8px; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏷️ 门店电子价签模板发布服务</h1>
+  <span class="sub" id="health">连接中…</span>
+  <div class="spacer"></div>
+  <label><input type="checkbox" id="auto" checked> 5 秒自动刷新</label>
+  <button id="refresh">立即刷新</button>
+</header>
+<main>
+  <div id="err"></div>
+
+  <section class="card">
+    <h2>当前草稿 <span class="badge" id="draft-ver">–</span></h2>
+    <div id="draft"></div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>不可变发布版本 <span class="badge" id="ver-count">–</span></h2>
+      <table>
+        <thead><tr><th>版本</th><th>源自草稿</th><th>说明 / 操作人</th><th>时间</th></tr></thead>
+        <tbody id="versions"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>门店当前指向 <span class="badge ok" id="store-count">–</span></h2>
+      <table>
+        <thead><tr><th>门店</th><th>当前版本</th><th>切换轨迹</th></tr></thead>
+        <tbody id="stores"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>切换 / 回退审计轨迹 <span class="sub">点击上方门店查看；成功与冲突尝试均留痕</span></h2>
+    <div id="events" class="muted">请选择一个门店</div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let selectedStore = null;
+let timer = null;
+
+async function getJSON(url) {
+  const r = await fetch(url, { headers: { Accept: 'application/json' } });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.message || ('HTTP ' + r.status));
+  return data;
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function renderDraft(d) {
+  $('draft-ver').textContent = 'v' + d.version;
+  const c = d.content || {};
+  const marker = /MARKER-/.test(c.name || '') ? `<span class="marker">${esc(c.name)}</span>` : esc(c.name);
+  $('draft').innerHTML = `
+    <div style="font-size:14px;margin-bottom:6px">模板：${marker}
+      <span class="muted mono" style="margin-left:8px">${esc(c.template_id || '')}</span></div>
+    <div class="muted" style="font-size:12px;margin-bottom:8px">更新时间 ${esc(d.updated_at)} · 元素 ${(c.elements||[]).length} 个</div>
+    <table><thead><tr><th>元素</th><th>绑定字段</th><th>字号</th><th>颜色</th></tr></thead>
+    <tbody>${(c.elements||[]).map(e => `<tr>
+      <td class="mono">${esc(e.id)}</td><td>${esc(e.field)}</td>
+      <td>${esc(e.font_size)}</td><td class="mono">${esc(e.color || '')}</td></tr>`).join('')}</tbody></table>
+    <div class="sample">示例数据：${esc(JSON.stringify(c.sample_data || {}, null, 0))}</div>`;
+}
+
+function renderVersions(data) {
+  $('ver-count').textContent = data.versions.length + ' 个';
+  $('versions').innerHTML = data.versions.map(v => `<tr>
+    <td><span class="pill v">${esc(v.id)}</span> <span class="muted mono">${esc((v.content_sha256||'').slice(0,8))}</span></td>
+    <td class="mono">草稿 v${v.draft_version}</td>
+    <td>${esc(v.note || '—')}<div class="muted">${esc(v.actor || 'system')}</div></td>
+    <td class="mono muted">${esc(v.created_at)}</td></tr>`).join('');
+}
+
+function renderStores(data) {
+  $('store-count').textContent = data.stores.length + ' 家';
+  $('stores').innerHTML = data.stores.map(s => `<tr class="store-row ${s.store_id===selectedStore?'active':''}" data-id="${esc(s.store_id)}">
+    <td><strong>${esc(s.name)}</strong><div class="muted mono">${esc(s.store_id)}</div></td>
+    <td><span class="pill v">${esc(s.current_version_id)}</span>
+        <div class="muted" style="font-size:11px">${esc((s.current_version&&s.current_version.content&&s.current_version.content.name)||'')}</div></td>
+    <td><a href="#" data-events="${esc(s.store_id)}" style="font-size:12px">查看轨迹 →</a></td></tr>`).join('');
+  document.querySelectorAll('.store-row').forEach(tr => tr.addEventListener('click', (e) => {
+    if (e.target.tagName === 'A') e.preventDefault();
+    selectedStore = tr.dataset.id;
+    refreshEvents();
+    renderStores(lastStores);
+  }));
+}
+
+let lastStores = { stores: [] };
+
+function renderEvents(data) {
+  if (!data.events.length) { $('events').innerHTML = '<span class="muted">该门店还没有切换记录（初始指向来自种子数据）。</span>'; return; }
+  $('events').innerHTML = `<table><thead><tr><th>#</th><th>结果</th><th>原版本 → 去向</th><th>操作人 / 原因</th><th>时间</th></tr></thead>
+  <tbody>${data.events.map(ev => {
+    const ok = ev.status === 'committed';
+    const actual = ev.detail && ev.detail.actual_current_version
+      ? `<div class="muted">冲突时实际当前：<span class="marker">${esc(ev.detail.actual_current_version)}</span></div>` : '';
+    const reason = ev.detail && ev.detail.reason ? esc(ev.detail.reason) : '';
+    return `<tr>
+      <td class="mono">${ev.id}</td>
+      <td><span class="badge ${ok?'ok':'conflict'}">${ok?'已生效':'冲突拒绝'}</span></td>
+      <td class="flow"><span class="pill">${esc(ev.from_version_id||'—')}</span><span class="arrow">→</span><span class="pill v">${esc(ev.to_version_id)}</span>${actual}</td>
+      <td>${esc(ev.actor||'—')}<div class="muted">${reason}</div></td>
+      <td class="mono muted">${esc(ev.created_at)}</td></tr>`;
+  }).join('')}</tbody></table>`;
+}
+
+async function refreshEvents() {
+  if (!selectedStore) return;
+  try { renderEvents(await getJSON(`/api/stores/${encodeURIComponent(selectedStore)}/switches?limit=100`)); }
+  catch (e) { $('events').innerHTML = `<span style="color:var(--red)">${esc(e.message)}</span>`; }
+}
+
+async function refresh() {
+  try {
+    $('err').textContent = '';
+    const [h, d, vs, ss] = await Promise.all([
+      getJSON('/api/health'), getJSON('/api/draft'),
+      getJSON('/api/versions'), getJSON('/api/stores')
+    ]);
+    $('health').innerHTML = `<span class="badge ok">● 服务正常</span> <span class="mono">${esc(h.time||'')}</span>`;
+    renderDraft(d); renderVersions(vs); lastStores = ss; renderStores(ss);
+    refreshEvents();
+  } catch (e) {
+    $('health').innerHTML = `<span class="badge conflict">● 无法连接</span>`;
+    $('err').textContent = '刷新失败：' + e.message + '\n请确认服务已启动：python3 -m esl_publish.server';
+  }
+}
+
+function setupTimer() {
+  if (timer) clearInterval(timer);
+  if ($('auto').checked) timer = setInterval(refresh, 5000);
+}
+$('refresh').addEventListener('click', refresh);
+$('auto').addEventListener('change', setupTimer);
+refresh(); setupTimer();
+</script>
+</body>
+</html>

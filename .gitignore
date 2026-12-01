@@ -19,6 +19,10 @@ data.json
 *.sqlite
 *.sqlite3
 tmp/
+.verify/
+data/*.db
+data/*.db-*
+data/*.log
 
 # ---- 依赖与构建产物 ----
 node_modules/
