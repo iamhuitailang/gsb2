@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>设备分项检查 · 滚动与选中状态演示</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="toolbar">
+  <div class="toolbar-row">
+    <label class="ctl">
+      设备数
+      <select id="deviceCount">
+        <option value="300">300（约 2400 行）</option>
+        <option value="1000" selected>1000（约 8000 行）</option>
+        <option value="3000">3000（约 2.4 万行）</option>
+        <option value="5000">5000（约 4 万行）</option>
+      </select>
+    </label>
+    <label class="ctl">
+      种子
+      <select id="seed">
+        <option value="20261202" selected>20261202（固定）</option>
+        <option value="20261202">A 组</option>
+        <option value="778899">B 组（刷新丢失演示）</option>
+      </select>
+    </label>
+    <label class="ctl grow">
+      查找（在列表上直接按键也可，Esc 清除）
+      <input id="search" type="search" placeholder="输入设备名 / 编号 / 检查项，如 油位、D-0042" autocomplete="off">
+    </label>
+    <label class="ctl">
+      状态
+      <select id="statusFilter">
+        <option value="">全部</option>
+        <option value="normal">正常</option>
+        <option value="warning">关注</option>
+        <option value="fault">异常</option>
+        <option value="pending">待检</option>
+      </select>
+    </label>
+    <label class="ctl">
+      排序
+      <select id="sortBy">
+        <option value="id">按编号（原始顺序）</option>
+        <option value="status">按状态</option>
+        <option value="name">按名称</option>
+      </select>
+    </label>
+  </div>
+  <div class="toolbar-row">
+    <button id="expandAll" type="button">全部展开</button>
+    <button id="collapseAll" type="button">全部折叠</button>
+    <span class="sep"></span>
+    <button id="save1" type="button">保存视角 ①</button>
+    <button id="load1" type="button">切换到 ①</button>
+    <button id="save2" type="button">保存视角 ②</button>
+    <button id="load2" type="button">切换到 ②</button>
+    <span class="slot-meta" id="slotMeta"></span>
+    <span class="spacer"></span>
+    <button id="replayBtn" class="accent" type="button">▶ 重放：行高异步变化后筛掉当前行</button>
+  </div>
+</header>
+
+<div class="notice" id="notice" hidden></div>
+
+<main class="layout">
+  <section class="list-pane">
+    <div class="stats" id="stats"></div>
+    <div class="list-viewport" id="viewport" tabindex="0" aria-label="设备检查列表，支持上下键、Home/End、PageUp/PageDown 和直接输入查找">
+      <div class="list-layer" id="layer"></div>
+    </div>
+  </section>
+  <aside class="log-pane">
+    <div class="log-head">
+      <strong>重放日志</strong>
+      <span>
+        <button id="logClear" type="button">清空</button>
+      </span>
+    </div>
+    <div class="log-body" id="logBody"></div>
+  </aside>
+</main>
+
+<script src="js/data.js"></script>
+<script src="js/virtual-list.js"></script>
+<script src="js/replay.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
