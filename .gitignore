@@ -14,11 +14,15 @@ secret*
 
 # ---- 运行期产物 / 本地数据 ----
 data.json
+data/
 *.log
 *.db
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
 tmp/
+sns-accept-*/
 
 # ---- 依赖与构建产物 ----
 node_modules/
