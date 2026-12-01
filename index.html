@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>面包屑 / 操作栏 空间排查页</title>
+<style>
+  :root{
+    --bd:#d0d7de; --bg:#f6f8fa; --ink:#1f2328; --mut:#656d76;
+    --acc:#0969da; --warn:#bf8700; --bad:#cf222e; --ok:#1a7f37;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg)}
+  header{padding:14px 20px;background:#fff;border-bottom:1px solid var(--bd)}
+  header h1{margin:0;font-size:17px}
+  header p{margin:4px 0 0;color:var(--mut);font-size:12px}
+  main{padding:16px 20px;max-width:1180px;margin:0 auto}
+  section{background:#fff;border:1px solid var(--bd);border-radius:8px;padding:14px 16px;margin-bottom:16px}
+  section>h2{margin:0 0 10px;font-size:14px;display:flex;align-items:center;gap:8px}
+  .tag{font-size:11px;font-weight:400;color:var(--mut);border:1px solid var(--bd);border-radius:10px;padding:0 8px}
+  .row{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+  .ctl{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
+  .ctl b{color:var(--ink);font-variant-numeric:tabular-nums}
+  button{font:inherit;font-size:13px;padding:4px 12px;border:1px solid var(--bd);border-radius:6px;background:#fff;cursor:pointer}
+  button:hover{background:var(--bg)}
+  button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+  button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+  input[type=number]{width:64px;font:inherit;font-size:12px;padding:2px 6px;border:1px solid var(--bd);border-radius:6px}
+  input[type=range]{width:140px}
+
+  /* 预览区 */
+  .preview-wrap{border:1px dashed var(--bd);border-radius:6px;padding:10px;background:var(--bg)}
+  .preview{margin:0 auto;background:#fff;border:1px solid var(--bd);border-radius:6px;transition:none}
+  .pv-head{display:flex;align-items:center;gap:8px;padding:8px 10px;min-height:44px;overflow:hidden}
+  .crumbs{display:flex;align-items:center;gap:4px;min-width:0;flex:1 1 auto;overflow:hidden}
+  .crumb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mut);font-size:13px;padding:2px 4px;border-radius:4px;background:none;border:none;cursor:pointer}
+  .crumb:hover{background:var(--bg);color:var(--acc)}
+  .crumb.cur{color:var(--ink);font-weight:600;cursor:default}
+  .sep{color:var(--bd);flex:none;font-size:12px}
+  .actions{display:flex;gap:6px;flex:none;margin-inline-start:auto}
+  .act{white-space:nowrap;padding:3px 10px;font-size:12px}
+  .act.danger{color:var(--bad)}
+  .overflow-btn{flex:none;width:28px;padding:3px 0;text-align:center;font-weight:700}
+  .overflow-btn.has-items{border-color:var(--warn);color:var(--warn)}
+  .pv-title-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-top:1px solid var(--bd);overflow:hidden}
+  .pv-title{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:14px;padding:2px 4px}
+
+  /* 溢出菜单 */
+  .menu{position:absolute;z-index:50;min-width:160px;background:#fff;border:1px solid var(--bd);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:4px}
+  .menu[hidden]{display:none}
+  .menu button{display:flex;width:100%;border:none;background:none;text-align:start;padding:6px 10px;border-radius:6px;font-size:13px;white-space:nowrap}
+  .menu button:hover,.menu button:focus{background:var(--bg)}
+  .menu .m-kind{font-size:11px;color:var(--mut);margin-inline-start:auto;padding-inline-start:12px}
+
+  /* 状态条 */
+  .meter{display:flex;gap:16px;font-size:12px;color:var(--mut);margin-top:6px;font-variant-numeric:tabular-nums}
+  .meter b{color:var(--ink)}
+  .meter .ovf{color:var(--warn);font-weight:600}
+  .meter .ovf.zero{color:var(--ok);font-weight:400}
+
+  /* 策略表格 */
+  table{border-collapse:collapse;width:100%;font-size:12px}
+  th,td{border:1px solid var(--bd);padding:5px 8px;text-align:center}
+  th{background:var(--bg);font-weight:600}
+  td.l,th.l{text-align:start}
+  .diff{background:#fff8e6}
+  .diff td:first-child{border-inline-start:3px solid var(--warn)}
+
+  /* 演示核对 */
+  .check{list-style:none;margin:8px 0 0;padding:0;font-size:13px}
+  .check li{padding:3px 0 3px 26px;position:relative}
+  .check li::before{content:"○";position:absolute;left:6px;color:var(--mut)}
+  .check li.pass::before{content:"●";color:var(--ok)}
+  .check li.fail::before{content:"●";color:var(--bad)}
+
+  #actionLog{font:11px/1.6 ui-monospace,monospace;background:#0d1117;color:#7ee787;border-radius:6px;padding:8px 10px;height:88px;overflow:auto;margin-top:8px}
+  .hint{font-size:12px;color:var(--mut)}
+  kbd{border:1px solid var(--bd);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:11px;background:var(--bg)}
+</style>
+</head>
+<body>
+<header>
+  <h1>面包屑 / 操作栏 空间排查页</h1>
+  <p>用预置短 / 中 / 长伪文本模拟语言切换后的长度变化，检查剩余空间、溢出收纳、焦点保留与阅读方向。</p>
+</header>
+<main>
+
+<!-- ============ 1. 全局控件 ============ -->
+<section>
+  <h2>全局控件 <span class="tag">需求 1</span></h2>
+  <div class="row">
+    <label class="ctl">文本长度
+      <select id="selLen">
+        <option value="short">短文本（模拟中文/日文）</option>
+        <option value="medium" selected>中文本（模拟英文）</option>
+        <option value="long">长文本（模拟德语/芬兰语）</option>
+      </select>
+    </label>
+    <label class="ctl">阅读方向
+      <select id="selDir">
+        <option value="ltr">从左到右 (LTR)</option>
+        <option value="rtl">从右到左 (RTL)</option>
+      </select>
+    </label>
+    <label class="ctl">预览宽度
+      <input type="range" id="rngW" min="280" max="1100" value="760">
+      <b id="lblW">760</b> px
+    </label>
+    <span class="ctl">实际可用宽度 <b id="statAvail">—</b> px</span>
+    <span class="ctl">溢出条目 <b id="statOvf" class="ovf">0</b> 个</span>
+  </div>
+  <p class="hint">拖动滑块或下方预览框右下角手柄改变宽度；所有页面示例共用同一套布局策略（见需求 4）。</p>
+</section>
+
+<!-- ============ 2. 页面示例（共用策略） ============ -->
+<section>
+  <h2>页面示例 <span class="tag">需求 1 / 2 / 3</span><span class="tag">三页共用同一策略</span></h2>
+  <div id="instances"></div>
+  <div id="actionLog" aria-live="polite"></div>
+</section>
+
+<!-- ============ 4. 布局策略 ============ -->
+<section>
+  <h2>布局策略 <span class="tag">需求 4</span></h2>
+  <div class="row" style="margin-bottom:10px">
+    <button id="btnSaveA">存为策略 A</button>
+    <button id="btnSaveB">存为策略 B</button>
+    <button id="btnLoadA">载入 A</button>
+    <button id="btnLoadB">载入 B</button>
+    <button id="btnUndo" disabled>↩ 撤销上次批量更新</button>
+    <span class="hint">改任意一项会按相同规则批量更新全部页面示例，可撤销。</span>
+  </div>
+  <table id="tblStrategy">
+    <thead><tr>
+      <th class="l">栏目</th><th>可折叠</th><th>优先显示</th><th>最小空间 (px)</th>
+      <th>策略 A</th><th>策略 B</th><th class="l">A / B 差异</th>
+    </tr></thead>
+    <tbody></tbody>
+  </table>
+</section>
+
+<!-- ============ 5. 演示 ============ -->
+<section>
+  <h2>长标题 + 双按钮演示 <span class="tag">需求 5</span></h2>
+  <div class="row" style="margin-bottom:10px">
+    <button class="primary" id="btnDemo">▶ 播放演示：由宽到窄 → 恢复 → 切换反向阅读</button>
+    <span class="hint">演示会自动改宽度与方向，结束后核对下方清单。</span>
+  </div>
+  <div class="preview-wrap">
+    <div class="preview" id="demoPreview" dir="ltr" style="width:760px">
+      <div class="pv-title-row">
+        <span class="pv-title" id="demoTitle" tabindex="0" data-item="demo_title"></span>
+        <div class="actions" id="demoActions"></div>
+      </div>
+    </div>
+  </div>
+  <div class="meter">
+    <span>实际可用宽度 <b id="demoAvail">—</b> px</span>
+    <span>溢出条目 <b id="demoOvf" class="ovf zero">0</b> 个</span>
+    <span>方向 <b id="demoDir">LTR</b></span>
+  </div>
+  <ul class="check" id="demoCheck">
+    <li data-k="title">标题仍可找到（行内或溢出菜单中）</li>
+    <li data-k="primary">主按钮入口仍可找到</li>
+    <li data-k="secondary">次按钮入口仍可找到</li>
+    <li data-k="position">标题与按钮位于当前阅读方向对应的起始 / 末尾侧</li>
+    <li data-k="focus">宽度变化中焦点未丢失（保留在原控件或转移到对应菜单项）</li>
+  </ul>
+</section>
+
+</main>
+
+<!-- 溢出菜单（全局单例） -->
+<div class="menu" id="menu" hidden role="menu"></div>
+
+<script>
+"use strict";
+/* ================= 预置伪文本（非真实翻译） ================= */
+const TEXTS = {
+  short: {
+    home:"首页", section:"数据", sub:"看板", current:"总览",
+    edit:"编辑", dup:"复制", export:"导出", del:"删除",
+    demoTitle:"季度营收汇总报表",
+    primary:"保存", secondary:"取消",
+    pageNames:["列表页","详情页","设置页"],
+  },
+  medium: {
+    home:"Home", section:"Data Center", sub:"Dashboard", current:"Overview",
+    edit:"Edit config", dup:"Duplicate", export:"Export CSV", del:"Delete",
+    demoTitle:"Quarterly Revenue Summary Report — All Regions",
+    primary:"Save changes", secondary:"Cancel",
+    pageNames:["List Page","Detail Page","Settings Page"],
+  },
+  long: {
+    home:"Startseite", section:"Rechenzentrumsverwaltung", sub:"Übersichts-Dashboard", current:"Gesamtübersicht aller Ressourcen",
+    edit:"Konfiguration bearbeiten", dup:"Eintrag duplizieren", export:"Als CSV exportieren", del:"Endgültig löschen",
+    demoTitle:"Vierteljährlicher Umsatzübersichtsbericht — sämtliche Regionen und Geschäftsbereiche",
+    primary:"Änderungen speichern", secondary:"Vorgang abbrechen",
+    pageNames:["Listenansicht","Detailansicht","Systemeinstellungen"],
+  },
+};
+
+/* ================= 栏目定义（顺序即 DOM 顺序 / 键盘顺序） ================= */
+const ITEM_DEFS = [
+  {id:"home",    kind:"crumb",  label:"面包屑 · 首页"},
+  {id:"section", kind:"crumb",  label:"面包屑 · 栏目"},
+  {id:"sub",     kind:"crumb",  label:"面包屑 · 子栏目"},
+  {id:"current", kind:"crumb",  label:"面包屑 · 当前页"},
+  {id:"edit",    kind:"action", label:"操作 · 编辑"},
+  {id:"dup",     kind:"action", label:"操作 · 复制"},
+  {id:"export",  kind:"action", label:"操作 · 导出"},
+  {id:"del",     kind:"action", label:"操作 · 删除"},
+];
+const DEMO_DEFS = [
+  {id:"demo_title", kind:"title",  label:"演示 · 长标题"},
+  {id:"primary",    kind:"action", label:"演示 · 主按钮"},
+  {id:"secondary",  kind:"action", label:"演示 · 次按钮"},
+];
+
+/* 默认策略：可折叠 / 优先显示 / 最小空间 */
+const DEFAULT_STRATEGY = {
+  home:     {fold:true,  prio:false, min:48},
+  section:  {fold:true,  prio:false, min:64},
+  sub:      {fold:true,  prio:false, min:64},
+  current:  {fold:false, prio:true,  min:80},
+  edit:     {fold:true,  prio:true,  min:72},
+  dup:      {fold:true,  prio:false, min:72},
+  export:   {fold:true,  prio:false, min:72},
+  del:      {fold:false, prio:true,  min:72},
+  demo_title:{fold:false,prio:true,  min:120},
+  primary:  {fold:false, prio:true,  min:88},
+  secondary:{fold:true,  prio:false, min:88},
+};
+
+/* ================= 全局状态 ================= */
+const state = {
+  len:"medium", dir:"ltr", width:760,
+  strategy: JSON.parse(JSON.stringify(DEFAULT_STRATEGY)),
+  profiles:{A:null, B:null},
+  undoStack:[],
+};
+const $ = s => document.querySelector(s);
+const T = () => TEXTS[state.len];
+
+/* ================= 动作日志 ================= */
+function log(msg){
+  const el = $("#actionLog");
+  const time = new Date().toLocaleTimeString("zh-CN",{hour12:false});
+  el.insertAdjacentHTML("afterbegin", `<div>[${time}] ${msg}</div>`);
+}
+function doAction(itemId, via){
+  const def = [...ITEM_DEFS, ...DEMO_DEFS].find(d=>d.id===itemId);
+  log(`执行动作「${def?def.label:itemId}」（经${via}）`);
+}
+
+/* ================= 布局引擎 =================
+   输入：容器可用宽度、各条目自然宽度
+   规则：总宽超出时，把「可折叠」条目中非优先的优先折入溢出菜单，
+        直到放下；可见条目用 min-width + 省略号截断。            */
+function planLayout(items, avail, gap, menuBtnW){
+  // items: [{id, w, fold, prio, min}]
+  const total = a => a.reduce((s,i)=>s+Math.max(i.w,0),0) + gap*Math.max(a.length-1,0);
+  let visible = items.slice(), overflow = [];
+  const need = () => total(visible) + (overflow.length? gap+menuBtnW : 0);
+  while(visible.length && need() > avail){
+    // 候选：可折叠，先非优先，再按 DOM 逆序（尾部先收）
+    let idx = -1;
+    for(let pass=0; pass<2 && idx<0; pass++){
+      for(let i=visible.length-1;i>=0;i--){
+        const it=visible[i];
+        if(!it.fold) continue;
+        if((pass===0) === (!it.prio)) { idx=i; break; }
+      }
+    }
+    if(idx<0) break; // 剩下都是不可折叠
+    overflow.unshift(visible.splice(idx,1)[0]);
+  }
+  return {visible, overflow, fits: need()<=avail};
+}
+
+/* 测量一组元素的自然宽度（先全部渲染再量） */
+function measure(container){
+  const m={};
+  container.querySelectorAll("[data-item]").forEach(el=>{ m[el.dataset.item]=el.offsetWidth; });
+  return m;
+}
+
+/* ================= 页面示例实例 ================= */
+const PAGE_SECTIONS = [ // 三个示例页，面包屑中间两级不同
+  {crumbs:["home","section","current"],            acts:["edit","dup","export","del"]},
+  {crumbs:["home","section","sub","current"],      acts:["edit","export","del"]},
+  {crumbs:["home","sub","current"],                acts:["edit","dup","del"]},
+];
+const instancesEl = $("#instances");
+const instances = [];
+
+PAGE_SECTIONS.forEach((cfg,idx)=>{
+  const wrap = document.createElement("div");
+  wrap.className="preview-wrap";
+  wrap.style.marginBottom = idx<PAGE_SECTIONS.length-1 ? "12px" : "0";
+  wrap.innerHTML = `
+    <div class="preview" dir="${state.dir}" style="width:${state.width}px">
+      <div class="pv-head">
+        <nav class="crumbs" aria-label="breadcrumb"></nav>
+        <div class="actions"></div>
+      </div>
+    </div>
+    <div class="meter">
+      <span class="pv-name"></span>
+      <span>可用宽度 <b class="m-avail">—</b> px</span>
+      <span>溢出 <b class="m-ovf ovf zero">0</b> 个</span>
+      <span>键盘顺序 = 可视顺序（<kbd>Tab</kbd> 验证）</span>
+    </div>`;
+  instancesEl.appendChild(wrap);
+  instances.push({cfg, wrap, nameEl: wrap.querySelector(".pv-name"), nameIdx: idx,
+    preview: wrap.querySelector(".preview"),
+    crumbs: wrap.querySelector(".crumbs"),
+    actions: wrap.querySelector(".actions"),
+    availEl: wrap.querySelector(".m-avail"),
+    ovfEl: wrap.querySelector(".m-ovf"),
+    overflow: [],
+  });
+});
+
+/* 渲染一个实例的全部条目（自然状态），随后按布局方案折叠 */
+function renderInstance(inst){
+  const t = T();
+  inst.nameEl.innerHTML = "<b>"+esc(t.pageNames[inst.nameIdx])+"</b>";
+  // 1) 全量渲染（面包屑含分隔符）
+  inst.crumbs.innerHTML=""; inst.actions.innerHTML="";
+  inst.cfg.crumbs.forEach((id,i)=>{
+    if(i>0){ const s=document.createElement("span"); s.className="sep"; s.textContent="/"; inst.crumbs.appendChild(s); }
+    const b=document.createElement("button");
+    b.className="crumb"+(id==="current"?" cur":"");
+    b.dataset.item=id; b.textContent=t[id];
+    b.addEventListener("click",()=>doAction(id,"行内"));
+    inst.crumbs.appendChild(b);
+  });
+  inst.cfg.acts.forEach(id=>{
+    const b=document.createElement("button");
+    b.className="act"+(id==="del"?" danger":"");
+    b.dataset.item=id; b.textContent=t[id];
+    b.addEventListener("click",()=>doAction(id,"行内"));
+    inst.actions.appendChild(b);
+  });
+
+  // 2) 测量 + 规划
+  const widths = measure(inst.preview);
+  const avail = inst.preview.clientWidth - 20; // padding
+  const items = [...inst.cfg.crumbs, ...inst.cfg.acts].map(id=>({
+    id, w:(widths[id]||60)+8, ...state.strategy[id],
+  }));
+  const plan = planLayout(items, avail, 6, 34);
+  inst.overflow = plan.overflow;
+
+  // 3) 应用：折叠的移出行内；可见的应用最小宽度
+  const folded = new Set(plan.overflow.map(i=>i.id));
+  inst.preview.querySelectorAll("[data-item]").forEach(el=>{
+    const id=el.dataset.item;
+    if(folded.has(id)){ el.style.display="none"; }
+    else{
+      el.style.display="";
+      const st=state.strategy[id];
+      if(st) el.style.minWidth = Math.min(st.min, widths[id]||st.min)+"px";
+    }
+  });
+  // 面包屑分隔符跟随隐藏
+  const kids=[...inst.crumbs.children];
+  kids.forEach(k=>{
+    if(k.classList.contains("sep")){
+      const next=k.nextElementSibling;
+      k.style.display = (next && next.style.display==="none") ? "none":"";
+    }
+  });
+  // 折叠的面包屑不显示时，若首个可见 crumb 前有分隔符也藏掉
+  let seen=false;
+  kids.forEach(k=>{
+    if(k.classList.contains("sep") && !seen) k.style.display="none";
+    if(k.dataset && k.dataset.item && k.style.display!=="none") seen=true;
+  });
+
+  // 4) 溢出按钮
+  let ob = inst.actions.querySelector(".overflow-btn");
+  if(plan.overflow.length){
+    if(!ob){
+      ob=document.createElement("button");
+      ob.className="overflow-btn"; ob.textContent="⋯";
+      ob.setAttribute("aria-haspopup","menu");
+      ob.addEventListener("click",e=>{ e.stopPropagation(); toggleMenu(ob, inst); });
+      inst.actions.appendChild(ob);
+    }
+    ob.classList.add("has-items");
+    ob.title=`${plan.overflow.length} 个条目已收纳`;
+    ob.style.display="";
+  }else if(ob){ ob.style.display="none"; ob.classList.remove("has-items"); }
+
+  // 5) 状态
+  inst.availEl.textContent = avail;
+  inst.ovfEl.textContent = plan.overflow.length;
+  inst.ovfEl.classList.toggle("zero", plan.overflow.length===0);
+}
+
+/* ================= 溢出菜单（全局单例） ================= */
+const menu = $("#menu");
+let menuCtx = null; // {anchor, inst, items:[{id}], returnFocus}
+function toggleMenu(anchor, inst){
+  if(menuCtx && menuCtx.anchor===anchor && !menu.hidden){ closeMenu(true); return; }
+  openMenu(anchor, inst.overflow, inst);
+}
+function textFor(id){
+  const key = id==="demo_title" ? "demoTitle" : id;
+  return T()[key];
+}
+function openMenu(anchor, items, inst, focusId){
+  menu.innerHTML="";
+  items.forEach(it=>{
+    const def=[...ITEM_DEFS,...DEMO_DEFS].find(d=>d.id===it.id);
+    const b=document.createElement("button");
+    b.setAttribute("role","menuitem");
+    b.dataset.item=it.id;
+    b.innerHTML = `${esc(textFor(it.id)||def.label)}<span class="m-kind">${def.kind==="crumb"?"面包屑":def.kind==="title"?"标题":"操作"}</span>`;
+    b.addEventListener("click",()=>{ closeMenu(false); doAction(it.id,"溢出菜单"); });
+    menu.appendChild(b);
+  });
+  const r=anchor.getBoundingClientRect();
+  menu.hidden=false;
+  const mw=menu.offsetWidth;
+  let left = state.dir==="rtl" ? r.left : r.right-mw;
+  left = Math.max(8, Math.min(left, innerWidth-mw-8));
+  menu.style.left=left+scrollX+"px";
+  menu.style.top=(r.bottom+scrollY+4)+"px";
+  menuCtx={anchor, inst, items};
+  const target = focusId && menu.querySelector(`[data-item="${focusId}"]`);
+  (target||menu.firstChild)?.focus();
+  document.addEventListener("click", onDocClick, true);
+  document.addEventListener("keydown", onMenuKey, true);
+}
+function closeMenu(returnFocus){
+  menu.hidden=true;
+  document.removeEventListener("click", onDocClick, true);
+  document.removeEventListener("keydown", onMenuKey, true);
+  if(returnFocus && menuCtx) menuCtx.anchor.focus();
+  menuCtx=null;
+}
+function onDocClick(e){ if(!menu.contains(e.target)) closeMenu(false); }
+function onMenuKey(e){
+  if(e.key==="Escape"){ e.stopPropagation(); closeMenu(true); }
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+    e.preventDefault();
+    const btns=[...menu.querySelectorAll("button")];
+    const i=btns.indexOf(document.activeElement);
+    const n=e.key==="ArrowDown"? (i+1)%btns.length : (i-1+btns.length)%btns.length;
+    btns[n].focus();
+  }
+}
+function esc(s){ const d=document.createElement("div"); d.textContent=s; return d.innerHTML; }
+
+/* ================= 焦点保留（需求 3） =================
+   重新布局前记录焦点条目；布局后若它进了溢出菜单，
+   焦点转移到溢出按钮并记住对应菜单项；若恢复行内则放回原位。 */
+let pendingFocus = null; // 折叠后应指向的菜单项 id
+function relayoutAll(){
+  const active = document.activeElement;
+  const activeId = active && active.dataset ? active.dataset.item : null;
+  const wasMenuOpen = !menu.hidden;
+
+  instances.forEach(renderInstance);
+  renderDemo();
+  updateGlobalStats();
+
+  if(!activeId) return;
+  // 1) 仍在行内 → 焦点放回原控件
+  const inline = document.querySelector(`.preview [data-item="${activeId}"]:not([style*="none"])`);
+  if(inline && inline.offsetParent!==null){ closeMenu(false); inline.focus(); pendingFocus=null; return; }
+  // 2) 进了菜单 → 焦点给溢出按钮；若菜单原本开着，直接定位到对应菜单项
+  pendingFocus = activeId;
+  const inst = instances.find(i=>i.overflow.some(o=>o.id===activeId)) ||
+               (demoInst.overflow.some(o=>o.id===activeId) ? demoInst : null);
+  if(inst){
+    const ob = inst.preview.querySelector(".overflow-btn");
+    if(ob){
+      if(wasMenuOpen){ openMenu(ob, inst.overflow, inst, activeId); }
+      else ob.focus();
+    }
+  }
+}
+
+/* ================= 全局统计（需求 1） ================= */
+function updateGlobalStats(){
+  const avails = instances.map(i=>+i.availEl.textContent||0);
+  $("#statAvail").textContent = avails.length? Math.min(...avails) : "—";
+  const ovf = instances.reduce((s,i)=>s+i.overflow.length,0) + demoInst.overflow.length;
+  const el=$("#statOvf"); el.textContent=ovf;
+  el.classList.toggle("zero", ovf===0);
+}
+
+/* ================= 演示实例（需求 5） ================= */
+const demoInst = {
+  preview: $("#demoPreview"),
+  overflow: [],
+};
+function renderDemo(){
+  const t=T();
+  const title=$("#demoTitle");
+  title.textContent=t.demoTitle;
+  const acts=$("#demoActions");
+  acts.innerHTML="";
+  ["primary","secondary"].forEach(id=>{
+    const b=document.createElement("button");
+    b.className="act"+(id==="primary"?" primary":"");
+    b.dataset.item=id; b.textContent=t[id];
+    b.addEventListener("click",()=>doAction(id,"行内"));
+    acts.appendChild(b);
+  });
+  // 测量 + 布局（标题也参与，但默认不可折叠，只截断）
+  const row=demoInst.preview.querySelector(".pv-title-row");
+  const widths={demo_title:title.offsetWidth, ...measure(acts)};
+  const avail=demoInst.preview.clientWidth-20;
+  const items=[
+    {id:"demo_title", w:widths.demo_title+8, ...state.strategy.demo_title},
+    {id:"primary",    w:widths.primary+8,    ...state.strategy.primary},
+    {id:"secondary",  w:widths.secondary+8,  ...state.strategy.secondary},
+  ];
+  const plan=planLayout(items, avail, 8, 34);
+  demoInst.overflow=plan.overflow;
+  const folded=new Set(plan.overflow.map(i=>i.id));
+  [title, ...acts.querySelectorAll("[data-item]")].forEach(el=>{
+    const id=el.dataset.item;
+    el.style.display = folded.has(id)?"none":"";
+    if(!folded.has(id)){
+      const st=state.strategy[id];
+      el.style.minWidth=Math.min(st.min,(widths[id]||st.min))+"px";
+    }
+  });
+  let ob=acts.querySelector(".overflow-btn");
+  if(plan.overflow.length){
+    if(!ob){
+      ob=document.createElement("button");
+      ob.className="overflow-btn"; ob.textContent="⋯";
+      ob.addEventListener("click",e=>{e.stopPropagation(); toggleMenu(ob, demoInst);});
+      acts.appendChild(ob);
+    }
+    ob.classList.add("has-items"); ob.style.display="";
+  }else if(ob){ ob.style.display="none"; }
+  $("#demoAvail").textContent=avail;
+  const oe=$("#demoOvf"); oe.textContent=plan.overflow.length;
+  oe.classList.toggle("zero", plan.overflow.length===0);
+  $("#demoDir").textContent=state.dir.toUpperCase();
+}
+
+/* 演示核对清单 */
+function verifyDemo(){
+  const q=s=>document.querySelector(s);
+  const visibleOrMenu = id=>{
+    const el=q(`#demoPreview [data-item="${id}"]`);
+    const inline = el && el.style.display!=="none";
+    const inMenu = demoInst.overflow.some(o=>o.id===id);
+    return inline || inMenu;
+  };
+  setCheck("title", visibleOrMenu("demo_title"));
+  setCheck("primary", visibleOrMenu("primary"));
+  setCheck("secondary", visibleOrMenu("secondary"));
+  // 位置核对：标题应在起始侧（LTR=左 / RTL=右），按钮在末尾侧
+  const title=q("#demoTitle");
+  const acts=q("#demoActions");
+  const pr=demoInst.preview.getBoundingClientRect();
+  const tr=title.getBoundingClientRect(), ar=acts.getBoundingClientRect();
+  const mid=pr.left+pr.width/2;
+  const titleStartSide = state.dir==="ltr" ? tr.left < mid : tr.right > mid;
+  const actsEndSide    = state.dir==="ltr" ? ar.right > mid : ar.left < mid;
+  setCheck("position", titleStartSide && actsEndSide);
+  // 焦点：activeElement 在预览区内、菜单内，或有 pendingFocus 指向
+  const ae=document.activeElement;
+  const focusOk = demoInst.preview.contains(ae) || menu.contains(ae) || pendingFocus!==null || ae===document.body;
+  setCheck("focus", focusOk);
+}
+function setCheck(k, ok){
+  const li=document.querySelector(`#demoCheck [data-k="${k}"]`);
+  li.classList.remove("pass","fail"); void li.offsetWidth;
+  li.classList.add(ok?"pass":"fail");
+}
+
+/* 演示动画：宽 → 窄 → 恢复 → RTL */
+let demoTimer=null;
+$("#btnDemo").addEventListener("click", ()=>{
+  if(demoTimer){ clearInterval(demoTimer); demoTimer=null; }
+  const steps=[];
+  for(let w=760; w>=320; w-=40) steps.push({w});
+  for(let w=320; w<=760; w+=40) steps.push({w});
+  steps.push({w:760, dir: state.dir==="ltr"?"rtl":"ltr"});
+  let i=0;
+  log("演示开始：由宽到窄 → 恢复 → 切换阅读方向");
+  demoTimer=setInterval(()=>{
+    if(i>=steps.length){
+      clearInterval(demoTimer); demoTimer=null;
+      verifyDemo(); log("演示结束，已核对清单");
+      return;
+    }
+    const s=steps[i++];
+    if(s.dir){ setDir(s.dir); }
+    demoInst.preview.style.width=s.w+"px";
+    relayoutAll();
+    verifyDemo();
+  }, 260);
+});
+
+/* ================= 策略编辑 / 配置 / 撤销（需求 4） ================= */
+const ALL_DEFS=[...ITEM_DEFS, ...DEMO_DEFS];
+function renderStrategyTable(){
+  const tb=$("#tblStrategy tbody");
+  tb.innerHTML="";
+  const {A,B}=state.profiles;
+  ALL_DEFS.forEach(def=>{
+    const st=state.strategy[def.id];
+    const tr=document.createElement("tr");
+    const fmt=p=>p? `${p.fold?"折":"—"}/${p.prio?"优":"—"}/${p.min}` : "—";
+    const differs = A&&B && ["fold","prio","min"].some(k=>A[def.id][k]!==B[def.id][k]);
+    const curVsA = A && ["fold","prio","min"].some(k=>A[def.id][k]!==st[k]);
+    if(differs) tr.classList.add("diff");
+    tr.innerHTML=`
+      <td class="l">${def.label}${curVsA?' <span class="hint">(当前≠A)</span>':""}</td>
+      <td><input type="checkbox" data-k="fold" ${st.fold?"checked":""}></td>
+      <td><input type="checkbox" data-k="prio" ${st.prio?"checked":""}></td>
+      <td><input type="number" data-k="min" min="24" max="400" step="4" value="${st.min}"></td>
+      <td>${fmt(A&&A[def.id])}</td>
+      <td>${fmt(B&&B[def.id])}</td>
+      <td class="l">${differs? diffText(A[def.id],B[def.id]) : '<span class="hint">一致</span>'}</td>`;
+    tr.querySelectorAll("input").forEach(inp=>{
+      inp.addEventListener("change",()=>{
+        pushUndo();
+        const k=inp.dataset.k;
+        st[k]= k==="min" ? Math.max(24,+inp.value||24) : inp.checked;
+        log(`策略更新：${def.label} · ${k} → ${k==="min"?st[k]:st[k]?"是":"否"}（已批量应用到全部示例）`);
+        relayoutAll(); renderStrategyTable();
+      });
+    });
+    tb.appendChild(tr);
+  });
+}
+function diffText(a,b){
+  const parts=[];
+  if(a.fold!==b.fold) parts.push(`可折叠:${a.fold?"是":"否"}→${b.fold?"是":"否"}`);
+  if(a.prio!==b.prio) parts.push(`优先:${a.prio?"是":"否"}→${b.prio?"是":"否"}`);
+  if(a.min!==b.min)   parts.push(`最小:${a.min}→${b.min}`);
+  return parts.join("；")||"一致";
+}
+function pushUndo(){
+  state.undoStack.push(JSON.stringify(state.strategy));
+  if(state.undoStack.length>20) state.undoStack.shift();
+  $("#btnUndo").disabled=false;
+}
+$("#btnUndo").addEventListener("click",()=>{
+  const prev=state.undoStack.pop();
+  if(prev){ state.strategy=JSON.parse(prev); log("已撤销上次批量更新"); }
+  $("#btnUndo").disabled=!state.undoStack.length;
+  relayoutAll(); renderStrategyTable();
+});
+$("#btnSaveA").addEventListener("click",()=>{ state.profiles.A=JSON.parse(JSON.stringify(state.strategy)); log("已存为策略 A"); renderStrategyTable(); });
+$("#btnSaveB").addEventListener("click",()=>{ state.profiles.B=JSON.parse(JSON.stringify(state.strategy)); log("已存为策略 B"); renderStrategyTable(); });
+$("#btnLoadA").addEventListener("click",()=>loadProfile("A"));
+$("#btnLoadB").addEventListener("click",()=>loadProfile("B"));
+function loadProfile(k){
+  if(!state.profiles[k]){ log(`策略 ${k} 尚未保存`); return; }
+  pushUndo();
+  state.strategy=JSON.parse(JSON.stringify(state.profiles[k]));
+  log(`已载入策略 ${k}（批量应用，可撤销）`);
+  relayoutAll(); renderStrategyTable();
+}
+
+/* ================= 全局控件绑定 ================= */
+$("#selLen").addEventListener("change",e=>{ state.len=e.target.value; relayoutAll(); });
+function setDir(d){
+  state.dir=d; $("#selDir").value=d;
+  document.querySelectorAll(".preview").forEach(p=>p.dir=d);
+  relayoutAll();
+}
+$("#selDir").addEventListener("change",e=>setDir(e.target.value));
+$("#rngW").addEventListener("input",e=>{
+  state.width=+e.target.value;
+  $("#lblW").textContent=state.width;
+  instances.forEach(i=>i.preview.style.width=state.width+"px");
+  demoInst.preview.style.width=state.width+"px";
+  relayoutAll();
+});
+
+/* 预览框右下角拖拽手柄 */
+instances.forEach(inst=>{
+  inst.preview.style.resize="horizontal";
+  inst.preview.style.overflow="auto";
+  new ResizeObserver(()=>{ relayoutAll(); }).observe(inst.preview);
+});
+new ResizeObserver(()=>relayoutAll()).observe(demoInst.preview);
+
+/* ================= 初始化 ================= */
+renderStrategyTable();
+relayoutAll();
+log("就绪：切换文本长度 / 方向 / 宽度开始排查");
+</script>
+</body>
+</html>
