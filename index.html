@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>发布讲解 · 导览组件原型</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <h1>发布讲解小卡片 · 导览原型</h1>
+  <p class="sub" id="stats">收藏 0 · 已读 0 · 渠道未选</p>
+  <div class="route-buttons">
+    <button id="start-quick" class="btn primary">开始线路 A · 快速浏览</button>
+    <button id="start-full" class="btn primary">开始线路 B · 完整发布流程</button>
+    <button id="resume-tour" class="btn" hidden>继续上次导览</button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="cards" aria-label="发布卡片列表">
+
+    <article class="card" id="card-a">
+      <h2 class="card-title">Alpha · 新功能发布</h2>
+      <p>编辑器支持多人实时协作,本周全量。</p>
+      <div class="card-actions">
+        <button id="btn-fav-a" class="btn toggle" aria-pressed="false">☆ 收藏</button>
+      </div>
+    </article>
+
+    <article class="card" id="card-b">
+      <h2 class="card-title">Beta · 版本说明</h2>
+      <p>修复 12 个问题,性能提升约 30%。</p>
+      <div class="card-actions">
+        <button id="btn-read-b" class="btn toggle" aria-pressed="false">标记已读</button>
+      </div>
+    </article>
+
+    <article class="card" id="card-c">
+      <h2 class="card-title">Gamma · 灰度发布</h2>
+      <p>新首页灰度 5%,需确认评审与推送渠道。</p>
+      <div class="card-actions column">
+        <label class="field">评审流程
+          <select id="review-mode">
+            <option value="">未选择</option>
+            <option value="yes">需要设计评审</option>
+            <option value="no">不需要评审</option>
+          </select>
+        </label>
+        <button id="btn-review-c" class="btn toggle" aria-pressed="false">完成设计评审</button>
+        <div id="channel-picker" class="channel-picker" role="group" aria-label="推送渠道">
+          <button class="btn toggle" data-channel="wechat" aria-pressed="false">微信推送</button>
+          <button class="btn toggle" data-channel="email" aria-pressed="false">邮件推送</button>
+        </div>
+      </div>
+    </article>
+
+    <section class="card summary" id="summary">
+      <h2 class="card-title">发布小结</h2>
+      <p id="summary-text">完成导览后,这里会汇总当前发布状态。</p>
+    </section>
+  </section>
+
+  <aside class="side">
+    <section class="panel">
+      <h2>导览控制</h2>
+      <div id="route-info" class="route-info">未在导览中</div>
+      <ol id="step-list" class="step-list" aria-label="步骤列表"></ol>
+      <div class="panel-actions">
+        <button id="btn-upgrade" class="btn warn">模拟线路版本升级</button>
+        <button id="btn-selfcheck" class="btn">运行自检(跳过/回退/刷新重放)</button>
+        <button id="btn-reset" class="btn danger">清空全部状态</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>实时状态</h2>
+      <dl class="status" id="status-panel">
+        <dt>当前焦点</dt><dd id="st-focus">—</dd>
+        <dt>当前步骤</dt><dd id="st-step">—</dd>
+        <dt>已完成步骤</dt><dd id="st-done">—</dd>
+        <dt>导览完成状态</dt><dd id="st-finished">—</dd>
+        <dt>卡片实际状态</dt><dd id="st-app">—</dd>
+      </dl>
+    </section>
+
+    <section class="panel">
+      <h2>事件日志</h2>
+      <ul id="log" class="log" aria-live="polite"></ul>
+    </section>
+  </aside>
+</main>
+
+<div id="notice-bar" class="notice" hidden></div>
+
+<!-- 导览层:局部遮罩 + 气泡 -->
+<div id="tour-layer" hidden>
+  <svg id="tour-mask" aria-hidden="true"></svg>
+  <div id="tour-popover" role="dialog" aria-modal="false" aria-labelledby="tp-title" tabindex="-1">
+    <div id="tp-kicker" class="kicker"></div>
+    <h3 id="tp-title"></h3>
+    <p id="tp-body"></p>
+    <p id="tp-hint" class="hint" hidden></p>
+    <div id="tp-choices" class="choices" hidden></div>
+    <div class="tp-actions">
+      <button id="tp-prev" class="btn">← 上一步</button>
+      <button id="tp-skip" class="btn">跳过</button>
+      <button id="tp-next" class="btn primary" data-primary>下一步 →</button>
+      <button id="tp-exit" class="btn danger">退出导览</button>
+    </div>
+    <p class="kbd-tip">快捷键:← 上一步 · → 下一步 · Esc 退出</p>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
