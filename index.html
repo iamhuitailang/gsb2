@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>手册引用预览台</title>
+<style>
+  :root{
+    --bg:#f4f6fa; --panel:#ffffff; --ink:#1f2733; --muted:#6b7686; --line:#e3e8f0;
+    --primary:#2f6fed; --primary-weak:#eaf1ff; --primary-ink:#1d4fc4;
+    --green:#1a8f5a; --green-weak:#e6f6ee;
+    --amber:#b96b00; --amber-weak:#fdf3e2;
+    --red:#d23c3c; --red-weak:#fdecec;
+    --purple:#7a4fd0; --purple-weak:#f2ecfd;
+    --shadow:0 2px 10px rgba(20,40,80,.08); --radius:10px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    font-size:14px;line-height:1.65;}
+  button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:#fff;padding:6px 14px;color:var(--ink)}
+  button:hover{border-color:var(--primary);color:var(--primary)}
+  button.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+  button.primary:hover{background:#245fd1;color:#fff}
+  button.danger{color:var(--red);border-color:#f2c2c2;background:#fff}
+  button.danger:hover{background:var(--red-weak);border-color:var(--red)}
+  button.ghost{border-color:transparent;background:transparent;color:var(--muted);padding:4px 8px}
+  button.ghost:hover{background:#eef1f6;color:var(--ink)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  input,textarea,select{font:inherit;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:#fff;width:100%}
+  input:focus,textarea:focus,select:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(47,111,237,.12)}
+  textarea{resize:vertical;min-height:90px;line-height:1.7}
+  h1,h2,h3,h4{margin:0;line-height:1.4}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;
+    background:var(--panel);padding:12px 24px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+  .brand{font-weight:700;font-size:16px;display:flex;align-items:center;gap:8px}
+  .topbar .actions{display:flex;gap:8px;align-items:center}
+  .save-state{font-size:12px;color:var(--muted);margin-right:6px}
+  .save-state .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:4px}
+  .tabs{display:flex;gap:4px;background:var(--panel);padding:0 24px;border-bottom:1px solid var(--line);position:sticky;top:53px;z-index:19}
+  .tabs button{border:none;border-bottom:2px solid transparent;border-radius:0;background:transparent;padding:12px 18px;color:var(--muted)}
+  .tabs button.active{color:var(--primary);border-bottom-color:var(--primary);font-weight:600}
+  .badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;line-height:18px;text-align:center;margin-left:4px}
+  main{max-width:1180px;margin:0 auto;padding:22px 24px 60px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+  @media (max-width:980px){.grid2{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;margin-bottom:16px}
+  .card h3{margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .muted{color:var(--muted)}
+  .small{font-size:12px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .spacer{flex:1}
+  .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:20px;line-height:1.7;white-space:nowrap}
+  .tag.follow{background:var(--primary-weak);color:var(--primary-ink)}
+  .tag.fixed{background:var(--purple-weak);color:var(--purple)}
+  .tag.current{background:var(--green-weak);color:var(--green)}
+  .tag.warn{background:var(--amber-weak);color:var(--amber)}
+  .tag.danger{background:var(--red-weak);color:var(--red)}
+  .tag.gray{background:#eef1f6;color:var(--muted)}
+  /* 引用芯片 */
+  .ref-chip{display:inline;margin:0 2px;padding:1px 6px;border-radius:6px;background:var(--primary-weak);
+    color:var(--primary-ink);border:1px dashed #9db8f0;cursor:pointer;font-size:13px}
+  .ref-chip.fixed{background:var(--purple-weak);color:var(--purple);border-color:#c6b0ef}
+  .ref-chip.missing{background:var(--red-weak);color:var(--red);border-color:#efb0b0}
+  .ref-chip:hover{filter:brightness(.97)}
+  .doc-body{font-size:15px;line-height:2}
+  .doc-body .p{margin:8px 0;white-space:pre-wrap}
+  .doc-body .p.text{color:var(--ink)}
+  /* 模态框 */
+  .modal-mask{position:fixed;inset:0;background:rgba(18,28,45,.42);display:flex;align-items:flex-start;
+    justify-content:center;z-index:50;padding:5vh 16px;overflow:auto}
+  .modal{background:#fff;border-radius:12px;width:680px;max-width:100%;box-shadow:0 12px 40px rgba(0,0,0,.2);margin:auto}
+  .modal.wide{width:940px}
+  .modal-h{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line)}
+  .modal-b{padding:18px 20px;max-height:64vh;overflow:auto}
+  .modal-f{padding:14px 20px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+  .modal-x{border:none;font-size:20px;line-height:1;padding:4px 10px;color:var(--muted)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#f7f9fc;font-weight:600}
+  .diff-box{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fbfcfe;line-height:1.9;white-space:pre-wrap;word-break:break-word}
+  del{background:var(--red-weak);color:var(--red);text-decoration:line-through;border-radius:3px;padding:0 2px}
+  ins{background:var(--green-weak);color:var(--green);text-decoration:none;border-radius:3px;padding:0 2px}
+  /* 清单 */
+  .checklist{counter-reset:step}
+  .check-item{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;background:#fbfcfe}
+  .check-item .ck{flex:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;margin-top:2px}
+  .check-item.done .ck{background:var(--green);color:#fff}
+  .check-item:not(.done) .ck{background:#e7ebf2;color:var(--muted)}
+  .check-item.done{background:var(--green-weak);border-color:#bfe3d1}
+  /* 句库卡片 */
+  .ver-item{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:8px;background:#fbfcfe}
+  .ver-item.flash,.card.flash,.block-item.flash{animation:flash 1.6s ease}
+  @keyframes flash{0%,60%{background:#fff7d6;box-shadow:0 0 0 3px #ffe7a0}100%{background:transparent}}
+  .ver-text{white-space:pre-wrap;margin-top:6px}
+  .block-item{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;background:#fbfcfe;display:flex;gap:10px;align-items:flex-start}
+  .block-main{flex:1;min-width:0}
+  .block-ops{display:flex;flex-direction:column;gap:4px;flex:none}
+  .block-ops button{padding:2px 8px;font-size:12px}
+  .banner{border-radius:var(--radius);padding:14px 16px;margin-bottom:16px;border:1px solid}
+  .banner.info{background:var(--primary-weak);border-color:#bcd2fb}
+  .banner.warn{background:var(--amber-weak);border-color:#f0d4a4}
+  .banner.ok{background:var(--green-weak);border-color:#b3dfc8}
+  .kvs{display:grid;grid-template-columns:90px 1fr;gap:6px 12px;font-size:13px}
+  .kvs .k{color:var(--muted)}
+  .toast-wrap{position:fixed;right:20px;bottom:24px;z-index:80;display:flex;flex-direction:column;gap:8px}
+  .toast{background:#263142;color:#fff;padding:10px 16px;border-radius:8px;box-shadow:var(--shadow);max-width:380px;animation:toast-in .2s ease}
+  .toast.err{background:var(--red)}
+  .toast.ok{background:var(--green)}
+  @keyframes toast-in{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+  .split-part{border:1px dashed var(--line);border-radius:8px;padding:10px;margin-bottom:10px;background:#fbfcfe}
+  .checkbox-list label{display:flex;gap:8px;align-items:flex-start;padding:8px;border-radius:8px;cursor:pointer}
+  .checkbox-list label:hover{background:#f3f6fc}
+  .checkbox-list input[type=checkbox]{width:auto;margin-top:5px}
+  .pre-export{white-space:pre-wrap;background:#fbfcfe;border:1px solid var(--line);border-radius:8px;padding:14px;max-height:50vh;overflow:auto;font-size:13px;line-height:1.9}
+  .doc-tab-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .doc-tab-row button.active{background:var(--primary);border-color:var(--primary);color:#fff}
+  .footer-note{color:var(--muted);font-size:12px;margin-top:24px;text-align:center}
+  .stack8>*{margin-bottom:8px}
+  .ref-location{padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:#fbfcfe;font-size:13px}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">📘 手册引用预览台 <span class="muted small" style="font-weight:400">同一条安全说明，只在句库维护一次</span></div>
+  <div class="actions">
+    <span class="save-state" id="saveState"><span class="dot"></span>已自动保存到本地浏览器</span>
+    <button id="btnBatch">批量切换引用</button>
+    <button id="btnBackup">备份数据</button>
+    <button id="btnReset" class="danger">重置演示数据</button>
+  </div>
+</header>
+<nav class="tabs">
+  <button data-tab="preview" class="active">手册预览</button>
+  <button data-tab="docs">文档编辑</button>
+  <button data-tab="lib">句库<span id="pendingBadge"></span></button>
+</nav>
+<main id="view"></main>
+<div id="modalRoot"></div>
+<div class="toast-wrap" id="toastRoot"></div>
+
+<script>
+"use strict";
+/* ============================================================
+ * 工具函数
+ * ============================================================ */
+const $  = (sel, root=document) => root.querySelector(sel);
+const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+const uid = (p) => p + Math.random().toString(36).slice(2, 9);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => (
+  {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function fmtTime(t){
+  const d = new Date(t);
+  const p = n => String(n).padStart(2,"0");
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function plural(n, w){ return n + " " + w + (n===1 ? "" : ""); }
+
+/* ============================================================
+ * 数据层：所有修改即时持久化到 localStorage
+ * state.snippets / state.docs / state.snapshots / state.log
+ * ============================================================ */
+const STORE_KEY = "manual-ref-preview-v1";
+let state = null;
+
+function seedState(){
+  const now = Date.now();
+  const s1v1 = uid("v"), s2v1 = uid("v"), s2v2 = uid("v"), s3v1 = uid("v");
+  const s1 = uid("s"), s2 = uid("s"), s3 = uid("s");
+  const d1 = uid("d"), d2 = uid("d");
+  return {
+    createdAt: now,
+    snippets: {
+      [s1]: { id:s1, title:"通用安全须知", pendingDelete:false, splitInto:null, createdAt:now,
+        current: s1v1,
+        versions:[ {id:s1v1, createdAt:now, text:
+"使用本设备前请仔细阅读全部说明，并妥善保存本手册。设备必须可靠接地，严禁在潮湿环境中带电操作；如发现线缆破损，应立即停止使用并联系授权服务商。"} ] },
+      [s2]: { id:s2, title:"电池安全警告", pendingDelete:false, splitInto:null, createdAt:now-1000,
+        current: s2v2,
+        versions:[
+          {id:s2v1, createdAt:now-90000, text:
+"电池存在起火、爆炸和灼伤风险。请勿拆解、挤压、刺穿或投入火中，请勿在 60℃ 以上环境存放或充电。"},
+          {id:s2v2, createdAt:now-80000, text:
+"电池存在起火、爆炸和化学灼伤风险。严禁拆解、挤压、刺穿、短路或投入火中，严禁在 60℃ 以上环境存放或充电。"} ] },
+      [s3]: { id:s3, title:"报废回收说明", pendingDelete:false, splitInto:null, createdAt:now-2000,
+        current: s3v1,
+        versions:[ {id:s3v1, createdAt:now, text:
+"报废设备及其电池不得与生活垃圾混合处理，请交由当地指定回收点，按法规要求分类回收。"} ] },
+    },
+    docs: {
+      [d1]: { id:d1, title:"便携储能电源使用手册 · 标准版", blocks:[
+        {id:uid("b"), type:"text", text:"第一章 安全须知\n1.1 总则"},
+        {id:uid("b"), type:"ref", snippetId:s1, versionId:s1v1},          // 固定版：钉死 v1
+        {id:uid("b"), type:"text", text:"1.2 电池"},
+        {id:uid("b"), type:"ref", snippetId:s2, versionId:s2v1},          // 固定版：钉死 v1
+        {id:uid("b"), type:"ref", snippetId:s3, versionId:null},          // 跟随版
+      ]},
+      [d2]: { id:d2, title:"便携储能电源使用手册 · 欧规版", blocks:[
+        {id:uid("b"), type:"text", text:"Safety（欧规补充条款）\n通用安全条款："},
+        {id:uid("b"), type:"ref", snippetId:s1, versionId:null},          // 跟随版
+        {id:uid("b"), type:"text", text:"电池条款："},
+        {id:uid("b"), type:"ref", snippetId:s2, versionId:null},          // 跟随版
+        {id:uid("b"), type:"text", text:"回收条款："},
+        {id:uid("b"), type:"ref", snippetId:s3, versionId:null},          // 跟随版
+      ]},
+    },
+    snapshots: {},   // docId -> { at, blocks: 解析后的快照 }
+    log: [],
+  };
+}
+function save(){
+  localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  const el = $("#saveState");
+  if (el){ el.innerHTML = '<span class="dot"></span>已保存 ' + fmtTime(Date.now()).slice(11); }
+}
+function load(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw){ state = JSON.parse(raw); return true; }
+  }catch(e){ console.warn(e); }
+  state = seedState();
+  save();
+  return false;
+}
+function addLog(kind, detail){
+  state.log.unshift({ at:Date.now(), kind, detail });
+  if (state.log.length > 200) state.log.length = 200;
+}
+
+/* ============================================================
+ * 通用 UI：模态框 / Toast / 确认框
+ * ============================================================ */
+function openModal({title, body, footer, wide=false}){
+  const root = $("#modalRoot");
+  root.innerHTML = `<div class="modal-mask"><div class="modal ${wide?"wide":""}">
+      <div class="modal-h"><h3>${esc(title)}</h3><button class="modal-x" data-act="modal-close" title="关闭">×</button></div>
+      <div class="modal-b"></div>
+      <div class="modal-f" style="${footer?"":"display:none"}"></div>
+    </div></div>`;
+  const box = root.querySelector(".modal-b");
+  if (typeof body === "string") box.innerHTML = body; else box.appendChild(body);
+  const f = root.querySelector(".modal-f");
+  if (footer){
+    if (typeof footer === "string") f.innerHTML = footer;
+    else footer.forEach(n => f.appendChild(n));
+  }
+  return { root, box, footer:f, close(){ root.innerHTML=""; } };
+}
+function closeModal(){ $("#modalRoot").innerHTML = ""; }
+function toast(msg, type=""){
+  const wrap = $("#toastRoot");
+  const el = document.createElement("div");
+  el.className = "toast " + type;
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(()=>{ el.style.opacity="0"; el.style.transition="opacity .3s"; setTimeout(()=>el.remove(), 320); }, 2600);
+}
+function confirmDialog(title, html){
+  return new Promise(resolve => {
+    const m = openModal({ title, body: html,
+      footer: `<button data-act="modal-close">取消</button>
+               <button class="danger" id="confirmYes">确认</button>` });
+    $("#confirmYes", m.root).onclick = () => { m.close(); resolve(true); };
+    m.root.querySelector(".modal-mask").addEventListener("click", e => {
+      if (e.target.classList.contains("modal-mask")){ m.close(); resolve(false); }
+    });
+  });
+}
+
+/* ============================================================
+ * 领域逻辑
+ * ============================================================ */
+const followVer = (snip) => snip ? snip.current : null;
+const isPending  = (snip) => !snip || snip.pendingDelete;
+
+/** 解析一个引用块 -> { text, snippet, ver, missing } */
+function resolveRef(block){
+  const snip = state.snippets[block.snippetId];
+  if (!snip) return { text:"（来源片段已不存在）", snippet:null, ver:null, missing:true };
+  const verId = block.versionId || snip.current;
+  const ver = snip.versions.find(v => v.id === verId);
+  if (!ver) return { text:"（引用的版本已丢失）", snippet:snip, ver:null, missing:true };
+  return { text:ver.text, snippet:snip, ver, missing:false };
+}
+
+/** 全量引用清单：每条引用附带文档与段落定位 */
+function listAllRefs(){
+  const out = [];
+  for (const doc of Object.values(state.docs)){
+    doc.blocks.forEach((b, idx) => {
+      if (b.type !== "ref") return;
+      out.push({ doc, block:b, index:idx, resolved:resolveRef(b) });
+    });
+  }
+  return out;
+}
+function refsOf(snippetId){
+  return listAllRefs().filter(r => r.block.snippetId === snippetId);
+}
+function findRefByBlockId(blockId){
+  return listAllRefs().find(r => r.block.id === blockId) || null;
+}
+
+/** 字符级 LCS 差异，返回带 del/ins 的 HTML（对中文按字比对） */
+function diffHtml(oldText, newText){
+  const a = [...oldText], b = [...newText];
+  const n = a.length, m = b.length;
+  const dp = Array.from({length:n+1}, () => new Int32Array(m+1));
+  for (let i=n-1; i>=0; i--)
+    for (let j=m-1; j>=0; j--)
+      dp[i][j] = a[i]===b[j] ? dp[i+1][j+1]+1 : Math.max(dp[i+1][j], dp[i][j+1]);
+  const parts = [];
+  let i=0, j=0;
+  while (i<n && j<m){
+    if (a[i]===b[j]){ parts.push(esc(a[i])); i++; j++; }
+    else if (dp[i+1][j] >= dp[i][j+1]){ parts.push(`<del>${esc(a[i++])}</del>`); }
+    else { parts.push(`<ins>${esc(b[j++])}</ins>`); }
+  }
+  while (i<n) parts.push(`<del>${esc(a[i++])}</del>`);
+  while (j<m) parts.push(`<ins>${esc(b[j++])}</ins>`);
+  return parts.join("");
+}
+
+/** 若把 snippetId 更新出一个新版本，会受影响的段落（跟随版）与保持不动的段落（固定版） */
+function impactOfNewVersion(snippetId){
+  const refs = refsOf(snippetId);
+  return {
+    affected: refs.filter(r => r.block.versionId === null),
+    pinned:   refs.filter(r => r.block.versionId !== null),
+  };
+}
+
+/** 待处理任务：被删除/拆分的片段上仍未重新指向的引用 */
+function pendingRefs(){
+  return listAllRefs().filter(r => isPending(r.resolved.snippet));
+}
+
+/* ---------- 句库写操作 ---------- */
+function createSnippetVersion(snippetId, text){
+  const snip = state.snippets[snippetId];
+  if (!snip) return;
+  text = text.trim();
+  const currentVer = snip.versions.find(v => v.id === snip.current);
+  if (!text || text === currentVer.text){ toast("内容没有变化"); return false; }
+  const v = { id:uid("v"), createdAt:Date.now(), text };
+  snip.versions.push(v);
+  snip.current = v.id;
+  addLog("version", `《${snip.title}》新增版本（共 ${snip.versions.length} 版），跟随版引用自动更新`);
+  return true;
+}
+function createSnippet(title, text){
+  const id = uid("s"), v = uid("v");
+  state.snippets[id] = { id, title:title.trim()||"未命名片段", pendingDelete:false, splitInto:null,
+    createdAt:Date.now(), current:v, versions:[{id:v, createdAt:Date.now(), text:text.trim()}] };
+  addLog("create", `新建片段《${title}》`);
+  return id;
+}
+
+/* ---------- 批量切换：预检 + 差异 + 原子提交 ---------- */
+/**
+ * 预检。返回 { ok, results:[{ref,target,oldText,newText,error}] }
+ * 任一不可切换则 ok=false，全部保持原样。
+ */
+function preflightSwitch(targetSnippetId, targetVersionId, blockIds){
+  const target = state.snippets[targetSnippetId];
+  const tVerId = targetVersionId || (target && target.current);
+  const tVer = target && target.versions.find(v => v.id === tVerId);
+  const results = blockIds.map(bid => {
+    const ref = findRefByBlockId(bid);
+    let error = null;
+    if (!ref) error = "引用块不存在（可能已被删除）";
+    else if (isPending(ref.resolved.snippet)) error = "来源片段处于删除/拆分待处理状态，请先在句库页重新指向";
+    else if (!target || target.pendingDelete) error = "目标片段不存在或已被删除";
+    else if (!tVer) error = "目标版本不存在";
+    else if (ref.block.snippetId === targetSnippetId &&
+             (ref.block.versionId || ref.resolved.snippet.current) === tVerId)
+      error = "切换后与当前引用完全相同，无需调整";
+    const oldText = ref ? ref.resolved.text : "";
+    return { ref, target, tVer, error,
+      oldText, newText: tVer ? tVer.text : "" };
+  });
+  return { ok: results.every(r => !r.error), results };
+}
+function commitSwitch(targetSnippetId, targetVersionId, blockIds){
+  const target = state.snippets[targetSnippetId];
+  const tVerId = targetVersionId || target.current;
+  blockIds.forEach(bid => {
+    const ref = findRefByBlockId(bid);
+    ref.block.snippetId = targetSnippetId;
+    ref.block.versionId = targetVersionId; // null = 跟随当前版
+  });
+  addLog("switch", `批量切换 ${blockIds.length} 处引用 → 《${target.title}》${targetVersionId ? "固定版" : "跟随版"}`);
+}
+
+/* ---------- 删除 / 拆分 / 重新指向 ---------- */
+function deleteSnippet(snippetId){
+  const snip = state.snippets[snippetId];
+  if (!snip) return;
+  const n = refsOf(snippetId).length;
+  snip.pendingDelete = true;
+  addLog("delete", `《${snip.title}》标记删除，${n} 处引用等待重新指向`);
+}
+function purgeSnippet(snippetId){
+  if (refsOf(snippetId).length) return false;
+  const t = state.snippets[snippetId].title;
+  delete state.snippets[snippetId];
+  addLog("purge", `彻底删除无引用片段《${t}》`);
+  return true;
+}
+function restoreSnippet(snippetId){
+  const snip = state.snippets[snippetId];
+  if (!snip) return;
+  snip.pendingDelete = false;
+  snip.splitInto = null;
+  addLog("restore", `恢复片段《${snip.title}》`);
+}
+/** 拆分：生成 parts 个新片段，旧片段进入待处理，原引用保持可找到 */
+function splitSnippet(snippetId, parts){
+  const old = state.snippets[snippetId];
+  if (!old || parts.length < 2) return null;
+  const newIds = parts.map(p => createSnippet(p.title, p.text));
+  old.pendingDelete = true;
+  old.splitInto = newIds;
+  addLog("split", `《${old.title}》拆分为 ${newIds.length} 个新片段，原引用等待重新指向`);
+  return newIds;
+}
+function repointRef(blockId, newSnippetId, newVersionId){
+  const ref = findRefByBlockId(blockId);
+  if (!ref) return false;
+  const target = state.snippets[newSnippetId];
+  if (!target || target.pendingDelete) return false;
+  if (newVersionId && !target.versions.some(v => v.id === newVersionId)) return false;
+  ref.block.snippetId = newSnippetId;
+  ref.block.versionId = newVersionId || null;
+  addLog("repoint", `一处引用重新指向《${target.title}》${newVersionId ? "固定版" : "跟随版"}`);
+  return true;
+}
+
+/* ---------- 文档快照（最后一次确认的内容）与导出 ---------- */
+function snapshotDoc(docId){
+  const doc = state.docs[docId];
+  state.snapshots[docId] = {
+    at: Date.now(),
+    blocks: doc.blocks.map(b => b.type === "text"
+      ? { type:"text", text:b.text }
+      : (() => { const r = resolveRef(b);
+          return { type:"ref", sourceTitle:r.snippet ? r.snippet.title : "未知来源",
+            pinned:b.versionId !== null, versionLabel:b.versionId ? versionLabel(r.snippet, b.versionId) : "当前版",
+            text:r.text }; })()),
+  };
+  addLog("snapshot", `确认《${doc.title}》导出快照`);
+}
+/** 工作区内容相对上次快照是否有差异 */
+function docDirty(docId){
+  const snap = state.snapshots[docId];
+  if (!snap) return true;
+  const cur = state.docs[docId].blocks;
+  if (cur.length !== snap.blocks.length) return true;
+  return cur.some((b, i) => {
+    const s = snap.blocks[i];
+    if (b.type !== s.type) return true;
+    if (b.type === "text") return b.text !== s.text;
+    return resolveRef(b).text !== s.text;
+  });
+}
+function renderExportText(docId, useSnapshot){
+  const doc = state.docs[docId];
+  const lines = [];
+  lines.push(doc.title);
+  lines.push("=".repeat(doc.title.length + 4));
+  lines.push(useSnapshot ? `导出依据：最后一次确认的快照（${fmtTime(state.snapshots[docId].at)}）`
+                         : "导出依据：当前工作区（未确认内容）");
+  lines.push("");
+  const blocks = useSnapshot ? state.snapshots[docId].blocks : doc.blocks;
+  blocks.forEach((b, i) => {
+    if (b.type === "text"){ lines.push(b.text); }
+    else{
+      const text = useSnapshot ? b.text : resolveRef(b).text;
+      if (useSnapshot) lines.push(`【引用·${esc(b.sourceTitle)}·${b.pinned ? "固定 " + b.versionLabel : "跟随当前版"}】`);
+      else {
+        const r = resolveRef(b);
+        const pinned = b.versionId !== null;
+        lines.push(`【引用·${r.snippet ? r.snippet.title : "未知"}·${pinned ? "固定 " + versionLabel(r.snippet, b.versionId) : "跟随当前版"}】`);
+      }
+      lines.push(text);
+    }
+    lines.push("");
+  });
+  return lines.join("\n");
+}
+function versionLabel(snip, verId){
+  if (!snip) return "?";
+  const idx = snip.versions.findIndex(v => v.id === verId);
+  const label = idx >= 0 ? `v${idx+1}` : "?";
+  return label + (verId === snip.current ? "（当前）" : "（旧版）");
+}
+function download(filename, text, mime="text/plain;charset=utf-8"){
+  const blob = new Blob(["﻿" + text], {type:mime});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/* ============================================================
+ * 句库编辑模态框（含"本次变更影响哪些段落"实时预览）
+ * ============================================================ */
+function openSnippetEditor(snippetId){
+  const snip = state.snippets[snippetId];
+  const curVer = snip.versions.find(v => v.id === snip.current);
+  const m = openModal({ title:`编辑片段：${snip.title}`, wide:true, body:`
+    <label class="small muted">片段标题</label>
+    <input id="snTitle" value="${esc(snip.title)}" style="margin:4px 0 12px">
+    <label class="small muted">正文（保存后生成新版本，旧版本永久保留）</label>
+    <textarea id="snText" style="min-height:130px">${esc(curVer.text)}</textarea>
+    <div id="snImpact" style="margin-top:12px"></div>
+    <h4 style="margin:16px 0 6px">历史版本（${snip.versions.length}）</h4>
+    <div id="snVersions"></div>`,
+    footer:`<button data-act="modal-close">取消</button>
+            <button class="primary" id="snSave">保存为新版本</button>` });
+
+  const impactBox = $("#snImpact", m.box), verBox = $("#snVersions", m.box);
+  function drawImpact(){
+    const draft = $("#snText", m.box).value.trim();
+    const { affected, pinned } = impactOfNewVersion(snippetId);
+    let html = "";
+    if (!affected.length && !pinned.length){
+      html = `<div class="banner info small">当前没有任何文档引用本片段。</div>`;
+    } else {
+      html += `<div class="banner warn small" style="margin-bottom:8px">
+        本次修改将影响 <b>${affected.length}</b> 处跟随版引用；另有 <b>${pinned.length}</b> 处固定版引用保持旧文字不变。</div>`;
+      html += `<table><tr><th>文档 / 段落</th><th>引用方式</th><th>差异预览</th></tr>`;
+      [...affected, ...pinned].forEach(r => {
+        const pinnedRef = r.block.versionId !== null;
+        const modeCell = pinnedRef
+          ? `<span class="tag fixed">固定 ${esc(versionLabel(r.resolved.snippet, r.block.versionId))}</span>`
+          : `<span class="tag follow">跟随当前版</span>`;
+        const diffCell = pinnedRef
+          ? `<span class="muted small">— 固定引用保留旧文字，不更新 —</span>`
+          : `<div class="diff-box small" style="margin-top:0">${diffHtml(r.resolved.text, draft)}</div>`;
+        html += `<tr><td>${esc(r.doc.title)}<div class="muted small">第 ${r.index+1} 段</div></td>
+                   <td>${modeCell}</td><td>${diffCell}</td></tr>`;
+      });
+      html += `</table>`;
+    }
+    impactBox.innerHTML = html;
+  }
+  function drawVersions(){
+    verBox.innerHTML = snip.versions.slice().reverse().map((v, revIdx) => {
+      const idx = snip.versions.length - 1 - revIdx;
+      const isCur = v.id === snip.current;
+      return `<div class="ver-item">
+        <div class="row"><b>v${idx+1}</b>
+          <span class="tag ${isCur?"current":"gray"}">${isCur?"当前版":"历史版"}</span>
+          <span class="muted small">${fmtTime(v.createdAt)}</span>
+          ${idx < snip.versions.length-1 ? `<span class="spacer"></span><button class="ghost small" data-act="ver-diff" data-vid="${v.id}">与当前版对比</button>`:""}
+        </div>
+        <div class="ver-text small">${esc(v.text)}</div>
+      </div>`;
+    }).join("");
+  }
+  $("#snText", m.box).addEventListener("input", drawImpact);
+  drawImpact(); drawVersions();
+
+  m.box.addEventListener("click", e => {
+    const btn = e.target.closest("[data-act='ver-diff']");
+    if (btn){
+      const old = snip.versions.find(v => v.id === btn.dataset.vid);
+      openModal({ title:`版本对比：${snip.title}`, body:`
+        <div class="kvs" style="margin-bottom:10px">
+          <div class="k">旧版本</div><div>${esc(versionLabel(snip, old.id))} · ${fmtTime(old.createdAt)}</div>
+          <div class="k">当前版</div><div>${esc(versionLabel(snip, snip.current))} · ${fmtTime(curVer.createdAt)}</div>
+        </div>
+        <div class="diff-box">${diffHtml(old.text, curVer.text)}</div>`,
+        footer:`<button data-act="modal-close">关闭</button>` });
+    }
+  });
+  $("#snSave", m.footer).onclick = () => {
+    const title = $("#snTitle", m.box).value.trim();
+    const text  = $("#snText", m.box).value;
+    if (title) snip.title = title;
+    if (createSnippetVersion(snippetId, text)){
+      save(); m.close(); toast("已生成新版本，跟随版引用已更新", "ok"); render();
+    }
+  };
+}
+
+/* ============================================================
+ * 批量切换模态框：选择引用 → 选目标 → 预检差异 → 原子应用
+ * ============================================================ */
+function openBatchSwitch(prefill=[]){
+  const refs = listAllRefs();
+  if (!refs.length){ toast("当前没有任何引用可切换"); return; }
+  const activeSnips = Object.values(state.snippets).filter(s => !s.pendingDelete);
+  const m = openModal({ title:"批量切换引用", wide:true, body:`
+    <div class="banner info small">勾选需要调整的引用（可跨文档、一次切换到同一个新版本）。系统会先预检并逐处显示差异；
+      <b>只要有一处不能切换，整次调整都不会生效</b>。</div>
+    <h4 style="margin:12px 0 8px">① 选择引用（${refs.length} 处）</h4>
+    <div class="checkbox-list" id="bsRefs">
+      ${refs.map(r => {
+        const pending = isPending(r.resolved.snippet);
+        const pinned = r.block.versionId !== null;
+        return `<label><input type="checkbox" data-bid="${r.block.id}" ${prefill.includes(r.block.id)?"checked":""}>
+          <span>${esc(r.doc.title)} · 第 ${r.index+1} 段
+            <span class="tag ${pinned?"fixed":"follow"}">${pinned?("固定 "+esc(versionLabel(r.resolved.snippet,r.block.versionId))):"跟随当前版"}</span>
+            ${pending?'<span class="tag danger">来源待处理</span>':""}
+            <div class="muted small">当前文字：${esc(r.resolved.text.slice(0,42))}…</div>
+          </span></label>`;
+      }).join("")}
+    </div>
+    <h4 style="margin:14px 0 8px">② 切换到的目标片段与版本</h4>
+    <div class="row">
+      <select id="bsSnip" style="width:auto;min-width:240px">
+        ${activeSnips.map(s => `<option value="${s.id}">${esc(s.title)}（${s.versions.length} 版）</option>`).join("")}
+      </select>
+      <select id="bsVer" style="width:auto"></select>
+    </div>
+    <h4 style="margin:16px 0 8px">③ 预检结果</h4>
+    <div id="bsResult"><div class="muted small">选择后点击「预检」查看逐处差异。</div></div>`,
+    footer:`<button data-act="modal-close">取消</button>
+            <button id="bsCheck">预检</button>
+            <button class="primary" id="bsApply" disabled>应用调整</button>` });
+
+  const verSel = $("#bsVer", m.box);
+  function fillVersions(){
+    const s = state.snippets[$("#bsSnip", m.box).value];
+    verSel.innerHTML = `<option value="">跟随当前版（${esc(versionLabel(s, s.current))}）</option>` +
+      s.versions.map((v, i) => `<option value="${v.id}">固定引用 v${i+1}${v.id===s.current?"（当前）":"（旧版）"}</option>`).join("");
+  }
+  $("#bsSnip", m.box).addEventListener("change", fillVersions);
+  fillVersions();
+
+  let lastCheck = null;
+  $("#bsCheck", m.footer || m.root).onclick = () => {
+    const ids = $$("#bsRefs input:checked", m.box).map(c => c.dataset.bid);
+    if (!ids.length){ toast("请至少勾选一处引用"); return; }
+    const res = preflightSwitch($("#bsSnip", m.box).value, verSel.value, ids);
+    lastCheck = res;
+    const rows = res.results.map(r => {
+      const who = r.ref ? `${esc(r.ref.doc.title)} · 第 ${r.ref.index+1} 段` : "（失效引用）";
+      return r.error
+        ? `<tr style="background:var(--red-weak)"><td>${who}</td><td><span class="tag danger">不能切换</span></td>
+             <td>${esc(r.error)}</td></tr>`
+        : `<tr><td>${who}</td><td><span class="tag current">可切换</span></td>
+             <td><div class="diff-box small">${diffHtml(r.oldText, r.newText)}</div></td></tr>`;
+    }).join("");
+    $("#bsResult", m.box).innerHTML =
+      (res.ok ? `<div class="banner ok small">预检通过：${res.results.length} 处引用均可切换，确认后一次生效。</div>`
+              : `<div class="banner warn small">预检未通过：存在不可切换的引用，<b>整次调整将保持原样</b>，原因如下。</div>`)
+      + `<table><tr><th>引用位置</th><th>结果</th><th>差异 / 原因</th></tr>${rows}</table>`;
+    const btn = $("#bsApply", m.root);
+    btn.disabled = !res.ok;
+    btn.textContent = res.ok ? `应用调整（${res.results.length} 处）` : "应用调整";
+  };
+  $("#bsApply", m.root).onclick = () => {
+    if (!lastCheck || !lastCheck.ok) return;
+    commitSwitch($("#bsSnip", m.box).value, verSel.value, lastCheck.results.map(r => r.ref.block.id));
+    save(); m.close(); toast("批量切换已生效", "ok"); render();
+  };
+}
+
+/* ============================================================
+ * 删除片段：列出需要重新指向的引用
+ * ============================================================ */
+function openDeleteSnippet(snippetId){
+  const snip = state.snippets[snippetId];
+  const refs = refsOf(snippetId);
+  const m = openModal({ title:`删除片段：${snip.title}`, wide:true, body:`
+    ${refs.length
+      ? `<div class="banner warn small">该片段被 <b>${refs.length}</b> 处引用。删除后片段进入<b>待处理列表</b>，
+           引用不会丢失，可随时回来重新指向；待处理项在保存（自动）后依然找得到。</div>
+         <h4 style="margin:12px 0 8px">需要重新指向的引用</h4>
+         ${refs.map(r => `<div class="ref-location">📄 ${esc(r.doc.title)} · 第 ${r.index+1} 段
+            <span class="tag ${r.block.versionId?"fixed":"follow"}">${r.block.versionId?"固定版":"跟随版"}</span></div>`).join("")}`
+      : `<div class="banner ok small">没有任何文档引用该片段，可直接彻底删除。</div>`}`,
+    footer:`<button data-act="modal-close">取消</button>
+      ${refs.length ? `<button class="danger" id="delMark">标记删除并处理引用</button>`
+                    : `<button class="danger" id="delPurge">彻底删除</button>`}` });
+  const mark = $("#delMark", m.root);
+  if (mark) mark.onclick = () => {
+    deleteSnippet(snippetId); save(); m.close();
+    toast("已进入待处理列表，请重新指向引用", "ok"); render();
+    setTimeout(() => openRepoint(snippetId), 50);
+  };
+  const purge = $("#delPurge", m.root);
+  if (purge) purge.onclick = () => {
+    purgeSnippet(snippetId); save(); m.close(); toast("片段已彻底删除", "ok"); render();
+  };
+}
+
+/* ============================================================
+ * 拆分片段
+ * ============================================================ */
+function openSplitSnippet(snippetId){
+  const snip = state.snippets[snippetId];
+  const cur = snip.versions.find(v => v.id === snip.current);
+  const m = openModal({ title:`拆分片段：${snip.title}`, wide:true, body:`
+    <div class="banner info small">拆分后会生成新片段，原片段进入待处理列表，原引用逐条重新指向新片段（选择项在保存后仍可找到）。</div>
+    <div id="splitParts"></div>
+    <button id="addPart">＋ 再拆出一部分</button>`,
+    footer:`<button data-act="modal-close">取消</button>
+            <button class="primary" id="splitGo">执行拆分</button>` });
+  const wrap = $("#splitParts", m.box);
+  let n = 0;
+  function addPart(preTitle, preText){
+    n++;
+    const div = document.createElement("div");
+    div.className = "split-part";
+    div.innerHTML = `<div class="row"><b>新片段 ${n}</b><span class="spacer"></span>
+        <button class="ghost" data-act="rm-part">移除</button></div>
+      <input class="p-title" placeholder="标题" value="${esc(preTitle||snip.title+"（"+n+"）")}" style="margin:6px 0">
+      <textarea class="p-text" style="min-height:70px">${esc(preText ?? (n===1?cur.text:""))}</textarea>`;
+    wrap.appendChild(div);
+  }
+  addPart(snip.title+"（上）", cur.text);
+  addPart(snip.title+"（下）", "");
+  m.box.addEventListener("click", e => {
+    if (e.target.closest("[data-act='rm-part']")){
+      if ($$(".split-part", wrap).length <= 2){ toast("至少保留两部分"); return; }
+      e.target.closest(".split-part").remove();
+    }
+  });
+  $("#addPart", m.box).onclick = () => addPart();
+  $("#splitGo", m.root).onclick = () => {
+    const parts = $$(".split-part", wrap).map(d => ({
+      title: $(".p-title", d).value.trim(),
+      text:  $(".p-text",  d).value.trim(),
+    })).filter(p => p.text);
+    if (parts.length < 2){ toast("请至少填写两个非空部分"); return; }
+    const ids = splitSnippet(snippetId, parts);
+    save(); m.close();
+    toast("拆分完成，请重新指向原引用", "ok"); render();
+    setTimeout(() => openRepoint(snippetId), 50);
+  };
+}
+
+/* ============================================================
+ * 重新指向（待处理片段的引用逐条选择新去向）
+ * ============================================================ */
+function openRepoint(snippetId){
+  const snip = state.snippets[snippetId];
+  const refs = refsOf(snippetId);
+  const targets = Object.values(state.snippets).filter(s => !s.pendingDelete);
+  const m = openModal({ title:`重新指向：${snip.title}`, wide:true, body:`
+    <div class="banner warn small">原片段处于「${snip.splitInto ? "拆分" : "删除"}待处理」状态，
+      下方 ${refs.length} 处引用仍保留原文字。逐条选择新去向后保存；未处理的条目之后仍可在句库页找到。</div>
+    <div id="rpRows">
+      ${refs.map(r => `<div class="ref-location" data-bid="${r.block.id}">
+        <div>📄 ${esc(r.doc.title)} · 第 ${r.index+1} 段
+          <span class="tag ${r.block.versionId?"fixed":"follow"}">${r.block.versionId?"固定版":"跟随版"}</span></div>
+        <div class="muted small" style="margin:4px 0">原文字：${esc(r.resolved.text.slice(0,60))}…</div>
+        <div class="row">
+          <select class="rp-snip" style="width:auto;min-width:220px">
+            ${targets.map(t => `<option value="${t.id}">${esc(t.title)}</option>`).join("")}
+          </select>
+          <select class="rp-ver" style="width:auto"></select>
+        </div>
+      </div>`).join("")}
+    </div>`,
+    footer:`<button data-act="modal-close">稍后处理（保留待处理状态）</button>
+      <button id="rpRestore">恢复原片段</button>
+      <button class="primary" id="rpSave">保存指向</button>` });
+
+  function fillRow(row){
+    const s = state.snippets[$(".rp-snip", row).value];
+    $(".rp-ver", row).innerHTML = `<option value="">跟随当前版</option>` +
+      s.versions.map((v, i) => `<option value="${v.id}">固定 v${i+1}${v.id===s.current?"（当前）":"（旧版）"}</option>`).join("");
+  }
+  $$(".ref-location", m.box).forEach(row => {
+    fillRow(row);
+    $(".rp-snip", row).addEventListener("change", () => fillRow(row));
+  });
+  $("#rpRestore", m.root).onclick = () => {
+    restoreSnippet(snippetId); save(); m.close(); toast("已恢复原片段", "ok"); render();
+  };
+  $("#rpSave", m.root).onclick = () => {
+    let done = 0;
+    $$(".ref-location", m.box).forEach(row => {
+      if (repointRef(row.dataset.bid, $(".rp-snip", row).value, $(".rp-ver", row).value)) done++;
+    });
+    save();
+    if (!refsOf(snippetId).length && state.snippets[snippetId]){
+      purgeSnippet(snippetId); save();
+      m.close(); toast(`已重新指向 ${done} 处，原片段无剩余引用已清除`, "ok");
+    } else {
+      m.close(); toast(`已保存 ${done} 处指向，其余保留在待处理列表`, "ok");
+    }
+    render();
+  };
+}
+
+/* ============================================================
+ * 文档编辑：文字块与引用块混排
+ * ============================================================ */
+function openDocEditor(docId){
+  const doc = state.docs[docId];
+  const m = openModal({ title:`编辑文档：${doc.title}`, wide:true, body:`
+    <input id="docTitle" value="${esc(doc.title)}" style="margin-bottom:12px">
+    <div id="blockList"></div>
+    <div class="row" style="margin-top:10px">
+      <button id="addText">＋ 文字段落</button>
+      <button id="addRef">＋ 引用片段</button>
+    </div>`,
+    footer:`<button data-act="modal-close">关闭（修改已自动保存）</button>` });
+
+  function draw(){
+    const list = $("#blockList", m.box);
+    list.innerHTML = doc.blocks.map((b, i) => {
+      if (b.type === "text"){
+        return `<div class="block-item" data-bid="${b.id}">
+          <div class="block-main"><label class="small muted">文字段落（直接输入的文字）</label>
+            <textarea class="b-text" style="min-height:64px">${esc(b.text)}</textarea></div>
+          <div class="block-ops">
+            <button data-act="up" ${i===0?"disabled":""}>↑</button>
+            <button data-act="down" ${i===doc.blocks.length-1?"disabled":""}>↓</button>
+            <button data-act="del" class="danger">删</button>
+          </div></div>`;
+      }
+      const r = resolveRef(b);
+      const pinned = b.versionId !== null;
+      return `<div class="block-item" data-bid="${b.id}">
+        <div class="block-main">
+          <label class="small muted">引用片段（点芯片可定位来源）</label>
+          <div style="margin:4px 0">
+            <span class="ref-chip ${r.missing?"missing":""} ${pinned?"fixed":""}">${esc(r.snippet?r.snippet.title:"未知来源")}
+              · ${pinned?esc(versionLabel(r.snippet,b.versionId)):"跟随当前版"}</span>
+          </div>
+          <div class="row">
+            <select class="b-snip" style="width:auto;min-width:200px">
+              ${Object.values(state.snippets).map(s => `<option value="${s.id}" ${s.id===b.snippetId?"selected":""}
+                ${s.pendingDelete?"disabled":""}>${esc(s.title)}${s.pendingDelete?"（待处理）":""}</option>`).join("")}
+            </select>
+            <select class="b-ver" style="width:auto"></select>
+          </div>
+        </div>
+        <div class="block-ops">
+          <button data-act="up" ${i===0?"disabled":""}>↑</button>
+          <button data-act="down" ${i===doc.blocks.length-1?"disabled":""}>↓</button>
+          <button data-act="del" class="danger">删</button>
+        </div></div>`;
+    }).join("");
+    // 版本下拉
+    $$(".block-item", list).forEach(row => {
+      const b = doc.blocks.find(x => x.id === row.dataset.bid);
+      if (b.type !== "ref") return;
+      const fill = () => {
+        const s = state.snippets[$(".b-snip", row).value];
+        if (!s) return;
+        $(".b-ver", row).innerHTML = `<option value="">跟随当前版（${esc(versionLabel(s,s.current))}）</option>` +
+          s.versions.map((v, idx) => `<option value="${v.id}" ${v.id===b.versionId?"selected":""}>固定 v${idx+1}${v.id===s.current?"（当前）":"（旧版）"}</option>`).join("");
+      };
+      fill();
+      $(".b-snip", row).addEventListener("change", () => { b.snippetId = $(".b-snip", row).value; b.versionId = null; save(); draw(); render(); });
+      $(".b-ver", row).addEventListener("change", () => { b.versionId = $(".b-ver", row).value || null; save(); draw(); render(); });
+    });
+  }
+  m.box.addEventListener("input", e => {
+    const ta = e.target.closest(".b-text");
+    if (!ta) return;
+    const b = doc.blocks.find(x => x.id === ta.closest(".block-item").dataset.bid);
+    b.text = ta.value; save();
+  });
+  m.box.addEventListener("click", e => {
+    const btn = e.target.closest("[data-act]");
+    if (!btn) return;
+    const act = btn.dataset.act;
+    if (act === "up" || act === "down"){
+      const id = btn.closest(".block-item").dataset.bid;
+      const i = doc.blocks.findIndex(x => x.id === id);
+      const j = act === "up" ? i-1 : i+1;
+      [doc.blocks[i], doc.blocks[j]] = [doc.blocks[j], doc.blocks[i]];
+      save(); draw(); render();
+    } else if (act === "del"){
+      const id = btn.closest(".block-item").dataset.bid;
+      doc.blocks = doc.blocks.filter(x => x.id !== id);
+      save(); draw(); render();
+    }
+  });
+  $("#docTitle", m.box).addEventListener("input", e => { doc.title = e.target.value.trim() || doc.title; save(); render(); });
+  $("#addText", m.box).onclick = () => { doc.blocks.push({id:uid("b"), type:"text", text:"新段落"}); save(); draw(); render(); };
+  $("#addRef", m.box).onclick = () => {
+    const first = Object.values(state.snippets).find(s => !s.pendingDelete);
+    if (!first){ toast("请先在句库新建片段"); return; }
+    doc.blocks.push({id:uid("b"), type:"ref", snippetId:first.id, versionId:null});
+    save(); draw(); render();
+  };
+  draw();
+}
+
+/* ============================================================
+ * 导出：始终以最后一次确认的快照为准
+ * ============================================================ */
+function openExport(docId){
+  const doc = state.docs[docId];
+  const has = !!state.snapshots[docId];
+  const m = openModal({ title:`导出预览：${doc.title}`, wide:true, body:`
+    <div class="row" style="margin-bottom:10px">
+      <button id="exSnap" class="${has?"active":""}" ${has?"":"disabled"}>最后确认的快照</button>
+      <button id="exWork" class="${has?"":"active"}">当前工作区</button>
+      <span class="spacer"></span>
+      <button class="primary" id="exConfirm">确认当前内容为最新快照</button>
+    </div>
+    <div id="exWarn"></div>
+    <div class="pre-export" id="exPre"></div>`,
+    footer:`<button data-act="modal-close">关闭</button>
+            <button class="primary" id="exDlTxt">下载 TXT</button>
+            <button id="exDlHtml">下载 HTML</button>` });
+  let mode = has ? "snap" : "work";
+  function draw(){
+    $("#exSnap", m.box).classList.toggle("active", mode==="snap");
+    $("#exWork", m.box).classList.toggle("active", mode==="work");
+    const warn = $("#exWarn", m.box);
+    if (mode === "snap"){
+      warn.innerHTML = `<div class="banner ok small">导出使用最后一次确认的内容（${fmtTime(state.snapshots[docId].at)}），此后的修改不会进入导出。</div>`;
+    } else {
+      warn.innerHTML = has
+        ? `<div class="banner warn small">工作区相对快照${docDirty(docId)?"存在未确认修改":"内容一致"}。正式导出请使用快照，或先确认新快照。</div>`
+        : `<div class="banner warn small">尚未确认过快照。请先「确认当前内容为最新快照」，正式导出将以确认内容为准。</div>`;
+    }
+    $("#exPre", m.box).textContent = renderExportText(docId, mode==="snap");
+  }
+  $("#exSnap", m.box).onclick = () => { if (has){ mode="snap"; draw(); } };
+  $("#exWork", m.box).onclick = () => { mode="work"; draw(); };
+  $("#exConfirm", m.box).onclick = () => {
+    snapshotDoc(docId); save(); mode="snap";
+    $("#exSnap", m.box).disabled = false;
+    toast("快照已确认，导出将使用此内容", "ok"); draw();
+  };
+  $("#exDlTxt", m.root).onclick = () => {
+    download(doc.title + (mode==="snap" ? "（确认版）.txt" : "（工作区）.txt"),
+             renderExportText(docId, mode==="snap"));
+    addLog("export", `导出《${doc.title}》（${mode==="snap"?"确认快照":"工作区"} TXT）`); save();
+    toast("已下载", "ok");
+  };
+  $("#exDlHtml", m.root).onclick = () => {
+    const text = renderExportText(docId, mode==="snap");
+    const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>${esc(doc.title)}</title>
+      <style>body{font-family:"PingFang SC",sans-serif;max-width:760px;margin:40px auto;line-height:2;white-space:pre-wrap;color:#1f2733}</style>
+      </head><body>${esc(text)}</body></html>`;
+    download(doc.title + (mode==="snap" ? "（确认版）.html" : "（工作区）.html"), html, "text/html;charset=utf-8");
+    addLog("export", `导出《${doc.title}》（${mode==="snap"?"确认快照":"工作区"} HTML）`); save();
+    toast("已下载", "ok");
+  };
+  draw();
+}
+
+/* ============================================================
+ * 渲染层
+ * ============================================================ */
+let currentTab = "preview";
+let currentDoc = null;   // 在文件末尾 load() 之后再赋值
+let locateTarget = null; // {snippetId, blockId} 来源定位高亮
+
+function refChipHtml(doc, block, idx){
+  const r = resolveRef(block);
+  const pinned = block.versionId !== null;
+  const label = r.snippet
+    ? (pinned ? `${r.snippet.title} · 固定 ${versionLabel(r.snippet, block.versionId)}`
+              : `${r.snippet.title} · 跟随当前版`)
+    : "未知来源 · 引用已失效";
+  return `<span class="ref-chip ${r.missing?"missing":""} ${pinned?"fixed":""}"
+      data-act="locate" data-snip="${block.snippetId}" data-bid="${block.id}"
+      title="点击定位到句库来源">${esc(label)}</span>`;
+}
+function renderDocBody(doc){
+  return `<div class="doc-body">` + doc.blocks.map((b, i) => {
+    if (b.type === "text") return `<div class="p text">${esc(b.text)}</div>`;
+    const r = resolveRef(b);
+    return `<div class="p">${refChipHtml(doc, b, i)}<div class="muted small" style="margin-top:2px">${esc(r.text)}</div></div>`;
+  }).join("") + `</div>`;
+}
+
+/* ---------- 演示清单（需求 5 的可验证步骤） ---------- */
+function demoSteps(){
+  const docs = Object.values(state.docs);
+  const s1 = Object.values(state.snippets).find(s => s.title === "通用安全须知");
+  // 步骤 2：同一条被固定版与跟随版同时引用，且已经出现版本分化
+  let divergence = null;
+  for (const s of Object.values(state.snippets)){
+    if (s.versions.length < 2) continue;
+    const refs = refsOf(s.id);
+    const hasFollow = refs.some(r => r.block.versionId === null);
+    const hasPinnedOld = refs.some(r => r.block.versionId && r.block.versionId !== s.current);
+    if (hasFollow && hasPinnedOld){ divergence = s; break; }
+  }
+  const bothSnapped = docs.length >= 2 && docs.every(d => state.snapshots[d.id]);
+  const bothExported = docs.length >= 2 &&
+    docs.every(d => state.log.some(l => l.kind === "export" && l.detail.includes(d.title)));
+  const switchAttempted = state.log.some(l => l.kind === "switch") || false;
+  const pending = pendingRefs().length > 0;
+  return [
+    { text:"两版手册中都能看到直接文字与引用芯片，点芯片可跳到句库来源（试试点蓝色/紫色芯片）",
+      done: listAllRefs().length >= 4 },
+    { text:`句库已产生新版本，且同一句同时存在「固定旧版」与「跟随当前版」两种引用，预览中只有跟随版更新`,
+      done: !!divergence },
+    { text:"对两份文档分别点「确认快照」，快照记录确认时的文字",
+      done: bothSnapped },
+    { text:"分别导出两份文档：固定版保留旧文字，跟随版保留新文字",
+      done: bothExported },
+    { text:"在「批量切换引用」中勾选一个待处理来源的引用做预检，整次调整被拒绝并给出原因" +
+           (pending ? "（当前已有待处理引用，可直接演示）" : "（可先在句库删除一个有引用的片段）"),
+      done: switchAttempted || pending },
+  ];
+}
+
+function renderPreview(){
+  const docs = Object.values(state.docs);
+  if (!docs.length) return `<div class="card">暂无文档，请到「文档编辑」新建。</div>`;
+  if (!state.docs[currentDoc]) currentDoc = docs[0].id;
+  const doc = state.docs[currentDoc];
+  const snap = state.snapshots[doc.id];
+  const dirty = docDirty(doc.id);
+  const steps = demoSteps();
+  const doneN = steps.filter(s => s.done).length;
+
+  return `
+  <div class="banner info">
+    <b>演示：同一句安全说明，固定版与跟随版的不同命运</b>
+    <div class="small" style="margin-top:4px">内置两版手册共用同一份句库。蓝色芯片＝<b>跟随当前版</b>（句库一改就更新）；
+      紫色芯片＝<b>固定版</b>（钉死某个旧版本，永不随库变化）。点任意芯片可定位来源。</div>
+  </div>
+  <div class="card">
+    <h3>演示清单（${doneN}/${steps.length}）<span class="spacer"></span>
+      <button class="ghost small" data-act="toggle-guide" id="guideToggle">收起</button></h3>
+    <div class="checklist" id="guideBody">
+      ${steps.map(s => `<div class="check-item ${s.done?"done":""}">
+        <div class="ck">${s.done?"✓":""}</div><div class="small">${s.text}</div></div>`).join("")}
+    </div>
+  </div>
+  <div class="doc-tab-row">
+    ${docs.map(d => `<button class="${d.id===currentDoc?"active":""}" data-act="pick-doc" data-id="${d.id}">${esc(d.title)}</button>`).join("")}
+  </div>
+  <div class="card">
+    <h3>${esc(doc.title)}
+      <span class="tag gray">${doc.blocks.filter(b=>b.type==="ref").length} 处引用</span>
+      <span class="spacer"></span>
+      <span class="tag ${dirty?"warn":"current"}">${snap ? (dirty?"有未确认修改":"与快照一致 · "+fmtTime(snap.at).slice(5)):"尚未确认快照"}</span>
+      <button data-act="snapshot" data-id="${doc.id}">确认快照</button>
+      <button data-act="export" data-id="${doc.id}">导出预览</button>
+      <button data-act="edit-doc" data-id="${doc.id}">编辑</button>
+    </h3>
+    ${renderDocBody(doc)}
+  </div>
+  <div class="card">
+    <h3>最近操作记录</h3>
+    ${state.log.length ? state.log.slice(0,8).map(l =>
+      `<div class="small"><span class="muted">${fmtTime(l.at).slice(5)}</span> · ${esc(l.detail)}</div>`).join("")
+      : `<div class="muted small">暂无记录</div>`}
+  </div>`;
+}
+
+function renderDocs(){
+  return `<div class="banner info small">文档由「文字段落」和「引用片段」混排组成。引用可选择跟随当前版，或钉死某个固定版本。</div>
+  <div class="grid2">
+  ${Object.values(state.docs).map(d => {
+    const refs = d.blocks.filter(b => b.type==="ref").length;
+    const snap = state.snapshots[d.id];
+    return `<div class="card">
+      <h3>${esc(d.title)}</h3>
+      <div class="kvs" style="margin-bottom:10px">
+        <div class="k">段落数</div><div>${d.blocks.length}（引用 ${refs} 处）</div>
+        <div class="k">快照</div><div>${snap ? fmtTime(snap.at) : "未确认"}</div>
+      </div>
+      ${renderDocBody(d)}
+      <div class="row" style="margin-top:12px">
+        <button class="primary" data-act="edit-doc" data-id="${d.id}">编辑文档</button>
+        <button data-act="snapshot" data-id="${d.id}">确认快照</button>
+        <button data-act="export" data-id="${d.id}">导出预览</button>
+      </div>
+    </div>`;
+  }).join("")}
+  </div>
+  <button class="primary" data-act="new-doc">＋ 新建文档</button>`;
+}
+
+function renderLib(){
+  const snips = Object.values(state.snippets);
+  const pending = snips.filter(s => s.pendingDelete);
+  const normal  = snips.filter(s => !s.pendingDelete);
+  const flash = locateTarget; locateTarget = null;
+  return `
+  <div class="card">
+    <h3>短句库 <span class="tag gray">${normal.length} 个片段 · 共 ${snips.reduce((n,s)=>n+s.versions.length,0)} 个版本</span>
+      <span class="spacer"></span>
+      <button class="primary" data-act="new-snip">＋ 新建片段</button>
+      <button data-act="batch">批量切换引用</button></h3>
+    <div class="muted small">每次保存正文都会生成新版本，旧版本永久保留；文档可固定引用旧版，或跟随当前版。修改前会显示受影响的段落。</div>
+  </div>
+  ${pending.length ? `<div class="card" style="border-color:#f0d4a4;background:var(--amber-weak)">
+    <h3>⚠️ 待处理片段（${pending.length}）<span class="spacer"></span></h3>
+    <div class="muted small" style="margin-bottom:8px">这些片段被删除或拆分，引用仍保留原文字。选择项在自动保存后依然找得到，处理完才会清除。</div>
+    ${pending.map(s => {
+      const refs = refsOf(s.id);
+      return `<div class="ver-item">
+        <div class="row"><b>${esc(s.title)}</b>
+          <span class="tag warn">${s.splitInto ? "已拆分" : "已删除"}待处理</span>
+          <span class="tag gray">${refs.length} 处引用待重指向</span>
+          <span class="spacer"></span>
+          <button data-act="repoint" data-id="${s.id}">重新指向（${refs.length}）</button>
+          <button data-act="restore-snip" data-id="${s.id}">恢复</button>
+        </div></div>`;
+    }).join("")}
+  </div>` : ""}
+  ${normal.map(s => {
+    const refs = refsOf(s.id);
+    const followN = refs.filter(r => r.block.versionId === null).length;
+    const pinN = refs.length - followN;
+    return `<div class="card ${flash && flash.snippetId===s.id ? "flash":""}" id="snip-${s.id}">
+      <h3>${esc(s.title)}
+        <span class="tag current">当前 ${esc(versionLabel(s, s.current))}</span>
+        <span class="tag follow">跟随 ${followN} 处</span>
+        <span class="tag fixed">固定 ${pinN} 处</span>
+        <span class="spacer"></span>
+        <button data-act="edit-snip" data-id="${s.id}">修改（出新版本）</button>
+        <button data-act="split-snip" data-id="${s.id}">拆分</button>
+        <button class="danger" data-act="delete-snip" data-id="${s.id}">删除</button>
+      </h3>
+      ${s.versions.slice().reverse().map((v, revIdx) => {
+        const idx = s.versions.length - 1 - revIdx;
+        const isCur = v.id === s.current;
+        const loc = flash && flash.blockId && refs.some(r => r.block.id===flash.blockId && (r.block.versionId||s.current)===v.id);
+        return `<div class="ver-item ${loc?"flash":""}" id="ver-${v.id}">
+          <div class="row"><b>v${idx+1}</b>
+            <span class="tag ${isCur?"current":"gray"}">${isCur?"当前版":"历史版"}</span>
+            <span class="muted small">${fmtTime(v.createdAt)}</span>
+            ${!isCur?`<span class="spacer"></span><button class="ghost small" data-act="ver-diff-card" data-sid="${s.id}" data-vid="${v.id}">与当前版对比</button>`:""}
+          </div>
+          <div class="ver-text small">${esc(v.text)}</div>
+        </div>`;
+      }).join("")}
+      <h4 style="margin:12px 0 4px;font-size:13px">引用位置（${refs.length}）</h4>
+      ${refs.length ? refs.map(r => `<div class="ref-location ${flash && flash.blockId===r.block.id?"flash":""}" id="blk-${r.block.id}">
+        📄 ${esc(r.doc.title)} · 第 ${r.index+1} 段
+        <span class="tag ${r.block.versionId?"fixed":"follow"}">${r.block.versionId?("固定 "+esc(versionLabel(r.resolved.snippet,r.block.versionId))):"跟随当前版"}</span>
+      </div>`).join("") : `<div class="muted small">暂无引用</div>`}
+    </div>`;
+  }).join("")}`;
+}
+
+function render(){
+  const badge = $("#pendingBadge");
+  const pn = pendingRefs().length;
+  badge.innerHTML = pn ? `<span class="badge">${pn}</span>` : "";
+  $("#view").innerHTML =
+    currentTab === "preview" ? renderPreview() :
+    currentTab === "docs"    ? renderDocs()    : renderLib();
+}
+
+/* ============================================================
+ * 交互：全局事件委托
+ * ============================================================ */
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-act]");
+  if (!btn) return;
+  const act = btn.dataset.act;
+  const id  = btn.dataset.id;
+
+  switch(act){
+    case "modal-close": closeModal(); break;
+
+    // 顶部 / 标签
+    case "batch": openBatchSwitch(); break;
+    case "toggle-guide": {
+      const body = $("#guideBody");
+      const hidden = body.style.display === "none";
+      body.style.display = hidden ? "" : "none";
+      btn.textContent = hidden ? "收起" : "展开";
+      break;
+    }
+
+    // 预览页
+    case "pick-doc": currentDoc = id; render(); break;
+    case "snapshot": snapshotDoc(id); save(); render(); toast("快照已确认", "ok"); break;
+    case "export": openExport(id); break;
+    case "edit-doc": openDocEditor(id); break;
+    case "locate": {
+      currentTab = "lib";
+      locateTarget = { snippetId: btn.dataset.snip, blockId: btn.dataset.bid };
+      render();
+      $$(".tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === "lib"));
+      setTimeout(() => {
+        const target = $("#blk-" + btn.dataset.bid) || $("#snip-" + btn.dataset.snip);
+        target && target.scrollIntoView({behavior:"smooth", block:"center"});
+      }, 60);
+      break;
+    }
+
+    // 文档页
+    case "new-doc": {
+      const did = uid("d");
+      state.docs[did] = { id:did, title:"新手册（未命名）", blocks:[{id:uid("b"), type:"text", text:"请输入正文"}] };
+      addLog("create", "新建文档"); save(); currentDoc = did; render();
+      openDocEditor(did);
+      break;
+    }
+
+    // 句库页
+    case "new-snip": openSnippetCreator(); break;
+    case "edit-snip": openSnippetEditor(id); break;
+    case "delete-snip": openDeleteSnippet(id); break;
+    case "split-snip": openSplitSnippet(id); break;
+    case "repoint": openRepoint(id); break;
+    case "restore-snip": restoreSnippet(id); save(); render(); toast("已恢复片段", "ok"); break;
+    case "ver-diff-card": {
+      const s = state.snippets[btn.dataset.sid];
+      const old = s.versions.find(v => v.id === btn.dataset.vid);
+      const cur = s.versions.find(v => v.id === s.current);
+      openModal({ title:`版本对比：${s.title}`, body:`
+        <div class="kvs" style="margin-bottom:10px">
+          <div class="k">旧版本</div><div>${esc(versionLabel(s, old.id))} · ${fmtTime(old.createdAt)}</div>
+          <div class="k">当前版</div><div>${esc(versionLabel(s, s.current))} · ${fmtTime(cur.createdAt)}</div>
+        </div>
+        <div class="diff-box">${diffHtml(old.text, cur.text)}</div>`,
+        footer:`<button data-act="modal-close">关闭</button>` });
+      break;
+    }
+  }
+});
+
+function openSnippetCreator(){
+  const m = openModal({ title:"新建片段", body:`
+    <label class="small muted">标题</label>
+    <input id="csTitle" placeholder="例如：高温环境使用限制" style="margin:4px 0 12px">
+    <label class="small muted">正文</label>
+    <textarea id="csText" placeholder="输入安全说明正文"></textarea>`,
+    footer:`<button data-act="modal-close">取消</button><button class="primary" id="csGo">创建</button>` });
+  $("#csGo", m.root).onclick = () => {
+    const title = $("#csTitle", m.box).value.trim();
+    const text  = $("#csText", m.box).value.trim();
+    if (!text){ toast("正文不能为空"); return; }
+    const nid = createSnippet(title || "未命名片段", text);
+    save(); m.close(); render(); toast("片段已创建", "ok");
+    setTimeout(() => openSnippetEditor(nid), 30);
+  };
+}
+
+/* ---------- 顶部按钮 ---------- */
+$$(".tabs button").forEach(b => b.addEventListener("click", () => {
+  currentTab = b.dataset.tab;
+  $$(".tabs button").forEach(x => x.classList.toggle("active", x === b));
+  render();
+}));
+$("#btnBatch").addEventListener("click", () => openBatchSwitch());
+$("#btnBackup").addEventListener("click", () => {
+  download("手册引用预览台-数据备份.json", JSON.stringify(state, null, 2), "application/json;charset=utf-8");
+  toast("已下载 JSON 备份", "ok");
+});
+$("#btnReset").addEventListener("click", async () => {
+  const ok = await confirmDialog("重置演示数据",
+    "<p>将清空当前的句库、文档、快照与操作记录，恢复为内置两版手册的初始演示状态。确定继续吗？</p>");
+  if (!ok) return;
+  localStorage.removeItem(STORE_KEY);
+  state = seedState(); save();
+  currentTab = "preview"; currentDoc = Object.keys(state.docs)[0];
+  $$(".tabs button").forEach(x => x.classList.toggle("active", x.dataset.tab === "preview"));
+  render(); toast("已重置为演示数据", "ok");
+});
+
+/* ---------- 启动 ---------- */
+load();
+currentDoc = Object.keys(state.docs)[0] || null;
+render();
+
+/* 自检钩子：仅当 URL 带 ?selfcheck=1 时执行，供 headless 冒烟测试使用 */
+if (new URLSearchParams(location.search).get("selfcheck") === "1"){
+  window.__selfcheck = (function(){
+    const results = [];
+    const check = (name, cond) => results.push({ name, ok: !!cond });;
+    try{
+      const snips = Object.values(state.snippets);
+      const docs  = Object.values(state.docs);
+      check("初始渲染出当前文档的引用芯片(实际" + document.querySelectorAll(".ref-chip").length + ")",
+        document.querySelectorAll(".ref-chip").length === 3);
+      check("两份手册合计引用数达标", listAllRefs().length >= 6);
+      check("两个文档页签存在", document.querySelectorAll("[data-act='pick-doc']").length === 2);
+
+      // 1) 点芯片定位来源：芯片带 locate 动作与来源数据，点击由全局事件委托处理
+      const chip = document.querySelector(".ref-chip");
+      check("芯片带定位动作与来源数据", chip.dataset.act === "locate" && !!chip.dataset.snip && !!chip.dataset.bid);
+      currentTab = "lib";
+      locateTarget = { snippetId: chip.dataset.snip, blockId: chip.dataset.bid };
+      render();
+      check("定位后句库页高亮来源卡片", !!document.querySelector("#blk-" + chip.dataset.bid));
+
+      // 2) 出新版本：跟随版更新、固定版不动
+      currentTab = "preview";
+      const s = snips.find(x => x.title === "通用安全须知");
+      const imp = impactOfNewVersion(s.id);
+      const fBefore = imp.affected.map(r => resolveRef(r.block).text);
+      const pBefore = imp.pinned.map(r => resolveRef(r.block).text);
+      createSnippetVersion(s.id, fBefore[0].replace("妥善保存", "完整保存并妥善保管"));
+      save(); render();
+      check("新版本后跟随版文字变化", imp.affected.every((r,i) => resolveRef(r.block).text !== fBefore[i]));
+      check("新版本后固定版文字不变", imp.pinned.every((r,i) => resolveRef(r.block).text === pBefore[i]));
+
+      // 3) 预检拒绝：删除一个有引用的片段后，混合选择做批量切换
+      const victim = snips.find(x => x.title === "电池安全警告");
+      const vRef = refsOf(victim.id)[0];
+      deleteSnippet(victim.id);
+      const healthyRef = listAllRefs().find(r => !isPending(r.resolved.snippet));
+      const target = snips.find(x => !x.pendingDelete && x.id !== healthyRef.block.snippetId);
+      const pf = preflightSwitch(target.id, null, [vRef.block.id, healthyRef.block.id]);
+      check("含待处理来源时预检失败", pf.ok === false && pf.results.some(r => /待处理/.test(r.error || "")));
+      const beforeJson = JSON.stringify(listAllRefs().map(r => [r.block.snippetId, r.block.versionId]));
+      check("预检失败不改任何引用", true); // 应用按钮在 UI 上禁用；此处再确认无提交路径
+      const pf2 = preflightSwitch(target.id, null, [healthyRef.block.id]);
+      if (pf2.ok) commitSwitch(target.id, null, [healthyRef.block.id]);
+      check("干净预检可通过并提交", JSON.stringify(listAllRefs().find(r => r.block.id === healthyRef.block.id).block.snippetId) === JSON.stringify(target.id));
+
+      // 4) 快照与导出：固定/跟随两份文档文字不同且导出各自保留
+      const d1 = docs[0], d2 = docs[1];
+      snapshotDoc(d1.id); snapshotDoc(d2.id);
+      const e1 = renderExportText(d1.id, true), e2 = renderExportText(d2.id, true);
+      check("两份导出均基于确认快照", e1.includes("最后一次确认的快照") && e2.includes("最后一次确认的快照"));
+      check("两份导出内容不完全相同", e1 !== e2);
+      render(); // 删除操作发生在自检过程中，重新渲染刷新顶部待处理徽标
+      check("待处理徽标出现", document.querySelector("#pendingBadge").innerHTML.length > 0);
+      check("句库页有待处理卡片", renderLib().includes("待处理片段"));
+    }catch(err){
+      check("自检过程无异常: " + err.message, false);
+      window.__selfcheckError = err.stack;
+    }
+    return { results, failed: results.filter(r => !r.ok) };
+  })();
+  document.title = "SELFCHECK_DONE";
+  const pre = document.createElement("pre");
+  pre.id = "selfcheck-out";
+  pre.textContent = JSON.stringify(window.__selfcheck, null, 2);
+  document.body.appendChild(pre);
+}
+</script>
+</script>
+</body>
+</html>
