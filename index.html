@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>消息静默时间 · 跨时区对照</title>
+<style>
+  :root{--bd:#d0d7de;--bg:#f6f8fa;--accent:#0969da;--warn:#9a6700;--danger:#cf222e;}
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;color:#1f2328;background:var(--bg)}
+  header{background:#fff;border-bottom:1px solid var(--bd);padding:10px 16px}
+  h1{font-size:17px;margin:0 0 8px}
+  h2{font-size:14px;margin:14px 0 8px}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;font-size:13px}
+  select,input,button{font:inherit}
+  button{cursor:pointer;border:1px solid var(--bd);background:#fff;border-radius:6px;padding:3px 10px}
+  button:hover{background:#f0f3f6}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .spacer{flex:1}
+  main{display:grid;grid-template-columns:minmax(340px,1fr) minmax(420px,1.4fr);gap:14px;padding:14px 16px;align-items:start}
+  section{background:#fff;border:1px solid var(--bd);border-radius:8px;padding:10px 14px}
+  #dstSec{grid-column:1/-1}
+  .rule{border:1px solid var(--bd);border-radius:6px;padding:6px 8px;margin-bottom:6px;font-size:13px}
+  .rule .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:3px 0}
+  .rule input[type=text]{width:110px}
+  .rule input[type=date]{width:140px}
+  .days label{margin-right:4px;white-space:nowrap}
+  .badge{display:inline-block;font-size:11px;border-radius:8px;padding:0 6px;margin-left:4px}
+  .badge.xmid{background:#ddf4ff;color:#0550ae}
+  .badge.ovr{background:#fff8c5;color:#7d4e00}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{border:1px solid var(--bd);padding:5px 8px;text-align:left;vertical-align:top}
+  th{background:#f6f8fa}
+  .chip{display:inline-block;border:1px solid var(--accent);color:var(--accent);border-radius:10px;padding:0 8px;margin:1px 2px;cursor:pointer;font-size:12px;background:#fff}
+  .chip:hover{background:#ddf4ff}
+  .note{color:#57606a;font-size:12px}
+  .warnbox{border:1px solid #d4a72c;background:#fff8c5;border-radius:6px;padding:8px 10px;margin:8px 0;font-size:13px}
+  .dstcard{border:1px solid var(--bd);border-left:4px solid var(--warn);border-radius:6px;padding:8px 10px;margin:8px 0;font-size:13px}
+  .dstcard.fold{border-left-color:var(--danger)}
+  .dstcard label{display:block;margin:4px 0 4px 14px}
+  .flash{animation:flash 1.1s ease 2}
+  @keyframes flash{0%,100%{background:#fff}50%{background:#fff3bf}}
+  dialog{border:1px solid var(--bd);border-radius:8px;max-width:720px;width:90%}
+  dialog::backdrop{background:rgba(0,0,0,.3)}
+  .diff{color:var(--danger);font-weight:600}
+  #exHint{font-size:12px;color:#57606a}
+  .muted{color:#57606a}
+  .tag{font-size:11px;color:#57606a}
+</style>
+</head>
+<body>
+<header>
+  <h1>消息静默时间 · 跨时区对照</h1>
+  <div class="bar">
+    <label>工作时区 <select id="selWork"></select></label>
+    <button id="btnSwitch">更换工作时区…</button>
+    <button id="btnUndo" hidden>↩ 撤销此次切换</button>
+    <label>对比时区 <select id="selCmp"></select></label>
+    <label>查看日期 <input type="date" id="inpDate"></label>
+    <button id="btnPrev">← 前一天</button>
+    <button id="btnNext">后一天 →</button>
+    <span class="spacer"></span>
+    <button id="btnExport">导出配置</button>
+    <button id="btnImport">导入配置</button>
+    <input type="file" id="fileImp" hidden accept="application/json,.json">
+    <button id="btnReset">恢复默认</button>
+  </div>
+  <div class="bar">
+    <span class="muted">内置示例:</span>
+    <button id="btnExA">示例一 · 跨日归属（上海⇄伦敦, 2026-03-09）</button>
+    <button id="btnExB">示例二 · 夏令时重复时刻（纽约, 2026-11-01）</button>
+    <span id="exHint"></span>
+  </div>
+</header>
+
+<main>
+  <section id="rulesSec">
+    <h2>① 工作日分段规则 <button id="btnAddRule">+ 添加</button></h2>
+    <div class="note">按工作时区本地钟填写；结束 ≤ 开始 视为跨午夜（到次日）。</div>
+    <div id="ruleList"></div>
+    <h2>② 按日期覆盖规则 <button id="btnAddOvr">+ 添加</button></h2>
+    <div class="note">「替换」= 当日只按此规则；「叠加」= 在工作日规则之外追加。</div>
+    <div id="ovrList"></div>
+  </section>
+
+  <section id="effSec">
+    <h2>③ 生效表 <span class="tag" id="effSub"></span></h2>
+    <div id="effPending"></div>
+    <div id="effSummary" class="note"></div>
+    <table id="effTable">
+      <thead><tr>
+        <th>#</th><th id="thWork">工作时区</th><th id="thCmp">对比时区</th><th>来源规则（点击定位）</th><th>备注</th>
+      </tr></thead>
+      <tbody id="effBody"></tbody>
+    </table>
+  </section>
+
+  <section id="dstSec">
+    <h2>④ 夏令时预览（当前查看日期 ±1 天）</h2>
+    <div id="dstList"><span class="note">当前日期范围内没有规则边界落在夏令时跳过/重复时刻。</span></div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <h3 style="margin-top:0">更换工作时区</h3>
+  <p>当前：<b id="curTz"></b> → 新时区：
+    <select id="newTz"></select></p>
+  <div id="swPreview" style="max-height:300px;overflow:auto;border:1px solid var(--bd);border-radius:6px;padding:8px;font-size:13px"></div>
+  <p class="note">换算以保持「实际生效时刻（UTC）不变」为准；按日例外全部保留并同步换算（本地日期可能随之变化）；
+  夏令时边界在换算时按默认策略（跳过→顺延、重复→第一次）处理。确认后可用页首「撤销此次切换」回滚一次。</p>
+  <button id="swOk" class="primary">确认切换</button>
+  <button id="swCancel">取消</button>
+</dialog>
+
+<script>
+'use strict';
+/* ================= 基础工具 ================= */
+const pad = n => String(n).padStart(2,'0');
+const WD = ['周日','周一','周二','周三','周四','周五','周六'];
+const WD_ORDER = [1,2,3,4,5,6,0];
+const TZS = ['Asia/Shanghai','Asia/Tokyo','Australia/Sydney','Europe/London','Europe/Berlin',
+             'America/New_York','America/Chicago','America/Los_Angeles'];
+const nid = () => 'r' + Math.random().toString(36).slice(2,10);
+const deep = o => JSON.parse(JSON.stringify(o));
+
+const dtfCache = {};
+function dtf(tz){
+  return dtfCache[tz] ??= new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',
+    year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+function localParts(tz, utc){
+  const o = {};
+  for (const p of dtf(tz).formatToParts(new Date(utc))) o[p.type] = p.value;
+  return {y:+o.year, mo:+o.month, d:+o.day, h:+o.hour, mi:+o.minute, s:+o.second};
+}
+function offsetMinutes(tz, utc){
+  const p = localParts(tz, utc);
+  return Math.round((Date.UTC(p.y,p.mo-1,p.d,p.h,p.mi,p.s) - utc) / 60000);
+}
+/* 本地时间 → UTC 候选。返回 ok / fold(两个真实时刻) / gap(不存在) */
+function resolveLocal(tz, y, mo, d, h, mi){
+  const target = Date.UTC(y, mo-1, d, h, mi);
+  // 迭代收集可能的偏移：从猜测值出发，并探测候选前后 ±3h（覆盖 DST 切换点）
+  const offsets = new Set(); const queue = [target];
+  for (let it=0; it<12 && queue.length; it++){
+    const u = queue.pop();
+    const o = offsetMinutes(tz, u);
+    if (offsets.has(o)) continue;
+    offsets.add(o);
+    const c = target - o*60000;
+    queue.push(c, c-3*3600e3, c+3*3600e3);
+  }
+  const valid = [...offsets].map(o => target - o*60000)
+    .filter(u => { const p = localParts(tz,u);
+      return p.y===y && p.mo===mo && p.d===d && p.h===h && p.mi===mi; })
+    .sort((a,b)=>a-b);
+  if (valid.length >= 2) return {type:'fold', first:valid[0], second:valid[valid.length-1]};
+  if (valid.length === 1) return {type:'ok', utc:valid[0]};
+  // gap：线性扫描定位间隙两端的真实时刻。
+  // 注意 target 是"本地时间按 UTC 解释"的猜测值，与真实 UTC 最多相差约 14h（时区偏移），故扫描窗口取 ±16h。
+  let before = null, after = null;
+  for (let u = target - 16*3600e3; u <= target + 16*3600e3; u += 60000){
+    const p = localParts(tz, u);
+    const pm = Date.UTC(p.y, p.mo-1, p.d, p.h, p.mi);
+    if (pm < target) before = u;
+    else { after = u; break; }
+  }
+  return {type:'gap', before, after};
+}
+function resolveDefault(tz, date, min){ // 换算用默认策略：跳过→顺延，重复→第一次
+  const r = resolveLocal(tz, date.y, date.mo, date.d, Math.floor(min/60), min%60);
+  if (r.type === 'ok') return r.utc;
+  if (r.type === 'gap') return r.after;
+  return r.first;
+}
+
+/* ================= 日期工具 ================= */
+const parseD = s => { const [a,b,c] = s.split('-').map(Number); return {y:a,mo:b,d:c}; };
+const keyOf = p => `${p.y}-${pad(p.mo)}-${pad(p.d)}`;
+const addDays = (p,n) => { const t = new Date(Date.UTC(p.y,p.mo-1,p.d) + n*864e5);
+  return {y:t.getUTCFullYear(), mo:t.getUTCMonth()+1, d:t.getUTCDate()}; };
+const weekdayOf = p => new Date(Date.UTC(p.y,p.mo-1,p.d)).getUTCDay();
+const parseHM = s => { const [a,b] = s.split(':').map(Number); return a*60+b; };
+const hmStr = m => { m = ((m%1440)+1440)%1440; return pad(Math.floor(m/60))+':'+pad(m%60); };
+const daysStr = ds => WD_ORDER.filter(d=>ds.includes(d)).map(d=>WD[d]).join('·') || '（未选）';
+function fmtFull(tz, utc){
+  const p = localParts(tz, utc);
+  return `${pad(p.mo)}-${pad(p.d)} ${WD[weekdayOf(p)]} ${pad(p.h)}:${pad(p.mi)}`;
+}
+function fmtUtc(utc){
+  const t = new Date(utc);
+  return `${t.getUTCFullYear()}-${pad(t.getUTCMonth()+1)}-${pad(t.getUTCDate())} ${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())} UTC`;
+}
+function offStr(tz, utc){
+  const o = offsetMinutes(tz, utc), sign = o<0?'-':'+', a = Math.abs(o);
+  return `UTC${sign}${Math.floor(a/60)}${a%60? ':'+pad(a%60) : ''}`;
+}
+
+/* ================= 状态 ================= */
+function defaultState(){
+  return {
+    workingTz:'Asia/Shanghai', compareTz:'Europe/London', viewDate:'2026-03-09',
+    weekdayRules:[
+      {id:nid(), label:'午休静默', days:[1,2,3,4,5], start:'12:00', end:'13:30'},
+      {id:nid(), label:'夜间静默', days:[1,2,3,4,5], start:'22:00', end:'07:00'},
+    ],
+    overrides:[
+      {id:nid(), label:'元旦凌晨维护静默', date:'2026-01-01', mode:'add', start:'00:00', end:'02:00'},
+    ],
+    dstChoices:{},   // key -> 'first'|'second'（重复）或 'before'|'after'（跳过）
+    undo:null,
+  };
+}
+let state;
+try { state = JSON.parse(localStorage.getItem('qh-state')) || defaultState(); }
+catch(e){ state = defaultState(); }
+function save(){ try{ localStorage.setItem('qh-state', JSON.stringify(state)); }catch(e){} }
+
+/* ================= 生效计算 ================= */
+function segmentsForDate(p){
+  const k = keyOf(p), wd = weekdayOf(p);
+  const repl = state.overrides.filter(o=>o.date===k && o.mode==='replace');
+  const adds = state.overrides.filter(o=>o.date===k && o.mode==='add');
+  let segs;
+  if (repl.length) segs = repl.map(o=>({src:o, kind:'ovr'}));
+  else segs = state.weekdayRules.filter(r=>r.days.includes(wd)).map(r=>({src:r, kind:'rule'}))
+                .concat(adds.map(o=>({src:o, kind:'ovr'})));
+  return segs.map(s => {
+    const st = parseHM(s.src.start), en = parseHM(s.src.end);
+    return { id:s.src.id, label:s.src.label||'(未命名)', kind:s.kind, mode:s.src.mode,
+             startDate:p, startMin:st, endDate: en<=st ? addDays(p,1) : p, endMin:en };
+  });
+}
+function resolveBoundary(tz, date, min, choiceKey){
+  const r = resolveLocal(tz, date.y, date.mo, date.d, Math.floor(min/60), min%60);
+  if (r.type === 'ok') return {utc:r.utc};
+  if (r.type === 'gap'){
+    const ch = state.dstChoices[choiceKey] || 'after';
+    return {utc: ch==='before' ? r.before : r.after, event:{type:'gap', res:r, choice:ch, key:choiceKey}};
+  }
+  const ch = state.dstChoices[choiceKey];          // fold：绝不悄悄替换，未选则待定
+  if (!ch) return {unresolved:true, event:{type:'fold', res:r, choice:null, key:choiceKey}};
+  return {utc: ch==='first' ? r.first : r.second, event:{type:'fold', res:r, choice:ch, key:choiceKey}};
+}
+function dayBoundUtc(tz, p){
+  const r = resolveLocal(tz, p.y, p.mo, p.d, 0, 0);
+  return r.type==='ok' ? r.utc : (r.type==='gap' ? r.after : r.first);
+}
+function compute(){
+  const D = parseD(state.viewDate);
+  const winStart = dayBoundUtc(state.workingTz, D);
+  const winEnd   = dayBoundUtc(state.workingTz, addDays(D,2));
+  const events = {}, intervals = [], pending = [];
+  for (const off of [-1,0,1,2]){
+    const p = addDays(D, off);
+    for (const seg of segmentsForDate(p)){
+      const ka = `${state.workingTz}|${keyOf(seg.startDate)}|${seg.id}|s`;
+      const kb = `${state.workingTz}|${keyOf(seg.endDate)}|${seg.id}|e`;
+      const a = resolveBoundary(state.workingTz, seg.startDate, seg.startMin, ka);
+      const b = resolveBoundary(state.workingTz, seg.endDate,   seg.endMin,   kb);
+      for (const [which, r, date, min, k] of [['开始',a,seg.startDate,seg.startMin,ka],
+                                              ['结束',b,seg.endDate,  seg.endMin,  kb]]){
+        if (r.event) events[k] = {...r.event, which, label:seg.label, ruleId:seg.id,
+                                  date:keyOf(date), time:hmStr(min)};
+      }
+      if (a.unresolved || b.unresolved){ pending.push(seg); continue; }
+      if (b.utc <= a.utc) continue;
+      intervals.push({start:a.utc, end:b.utc, srcs:[seg]});
+    }
+  }
+  intervals.sort((x,y)=>x.start-y.start);
+  const merged = [];
+  for (const iv of intervals){
+    const last = merged[merged.length-1];
+    if (last && iv.start <= last.end){
+      if (iv.end > last.end) last.end = iv.end;
+      last.srcs.push(...iv.srcs);
+    } else merged.push({start:iv.start, end:iv.end, srcs:[...iv.srcs]});
+  }
+  const shown = merged.filter(iv => iv.end > winStart && iv.start < winEnd);
+  return {shown, events, pending, winStart, winEnd, D};
+}
+
+/* ================= 渲染 ================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function renderBars(){
+  $('selWork').value = state.workingTz;
+  $('selCmp').value  = state.compareTz;
+  $('inpDate').value = state.viewDate;
+  $('btnUndo').hidden = !state.undo;
+}
+function renderRules(){
+  $('ruleList').innerHTML = state.weekdayRules.map(r=>{
+    const xmid = parseHM(r.end) <= parseHM(r.start);
+    const days = WD_ORDER.map(d=>
+      `<label><input type="checkbox" ${r.days.includes(d)?'checked':''}
+        onchange="togDay('${r.id}',${d},this.checked)">${WD[d]}</label>`).join('');
+    return `<div class="rule" id="rule-${r.id}">
+      <div class="row">
+        <input type="text" value="${esc(r.label)}" onchange="updRule('${r.id}','label',this.value)">
+        <span class="days">${days}</span>
+        <button onclick="delRule('${r.id}')">删除</button>
+      </div>
+      <div class="row">
+        静默 <input type="time" value="${r.start}" onchange="updRule('${r.id}','start',this.value)">
+        → 恢复 <input type="time" value="${r.end}" onchange="updRule('${r.id}','end',this.value)">
+        ${xmid?'<span class="badge xmid">跨午夜→次日</span>':''}
+      </div></div>`;
+  }).join('') || '<div class="note">暂无工作日规则。</div>';
+}
+function renderOvrs(){
+  $('ovrList').innerHTML = state.overrides.map(o=>{
+    const xmid = parseHM(o.end) <= parseHM(o.start);
+    return `<div class="rule" id="rule-${o.id}">
+      <div class="row">
+        <input type="text" value="${esc(o.label)}" onchange="updOvr('${o.id}','label',this.value)">
+        <input type="date" value="${o.date}" onchange="updOvr('${o.id}','date',this.value)">
+        <select onchange="updOvr('${o.id}','mode',this.value)">
+          <option value="add" ${o.mode==='add'?'selected':''}>叠加</option>
+          <option value="replace" ${o.mode==='replace'?'selected':''}>替换</option>
+        </select>
+        <button onclick="delOvr('${o.id}')">删除</button>
+      </div>
+      <div class="row">
+        静默 <input type="time" value="${o.start}" onchange="updOvr('${o.id}','start',this.value)">
+        → 恢复 <input type="time" value="${o.end}" onchange="updOvr('${o.id}','end',this.value)">
+        <span class="badge ovr">按日期覆盖</span>
+        ${xmid?'<span class="badge xmid">跨午夜→次日</span>':''}
+      </div></div>`;
+  }).join('') || '<div class="note">暂无按日期覆盖规则。</div>';
+}
+function renderEff(c){
+  $('thWork').textContent = `工作时区（${state.workingTz}）`;
+  $('thCmp').textContent  = `对比时区（${state.compareTz}）`;
+  $('effSub').textContent = `${keyOf(c.D)} ${WD[weekdayOf(c.D)]} 起两天 · 时刻均为各地本地钟`;
+  $('effPending').innerHTML = c.pending.length
+    ? `<div class="warnbox">⚠ 有 ${c.pending.length} 段规则（${[...new Set(c.pending.map(s=>esc(s.label)))].join('、')}）
+       的边界落在夏令时<strong>重复</strong>时刻，尚未明确选择，对应时段<strong>未计入</strong>下表——请在 ④ 中做出选择。</div>` : '';
+  const todayRows = c.shown.filter(iv => iv.end > c.winStart && iv.start < dayBoundUtc(state.workingTz, addDays(c.D,1)));
+  $('effSummary').textContent = todayRows.length
+    ? `今日（${keyOf(c.D)}）共 ${todayRows.length} 段静默：` + todayRows.map(iv=>{
+        const s = Math.max(iv.start, c.winStart), e = iv.end;
+        return ` ${fmtFull(state.workingTz,s).slice(6)} → ${fmtFull(state.workingTz,e).slice(6)}`;
+      }).join('；')
+    : `今日（${keyOf(c.D)}）无静默时段。`;
+  $('effBody').innerHTML = c.shown.map((iv,i)=>{
+    const ps = localParts(state.workingTz, iv.start), pe = localParts(state.workingTz, iv.end);
+    const xmid = keyOf(ps) !== keyOf(pe);
+    const chips = iv.srcs.map(s=>
+      `<span class="chip" onclick="locateRule('${s.id}')">${esc(s.label)}·${keyOf(s.startDate).slice(5)}${s.kind==='ovr'?'·覆盖':''}</span>`).join('');
+    const notes = [xmid?'跨午夜':'', iv.srcs.length>1?'重叠合并':''].filter(Boolean).join('；');
+    return `<tr><td>${i+1}</td>
+      <td>${fmtFull(state.workingTz,iv.start)} → ${fmtFull(state.workingTz,iv.end)}</td>
+      <td>${fmtFull(state.compareTz,iv.start)} → ${fmtFull(state.compareTz,iv.end)}</td>
+      <td>${chips}</td><td>${notes}</td></tr>`;
+  }).join('') || '<tr><td colspan="5" class="note">所选两天内无静默时段。</td></tr>';
+}
+function renderDst(events){
+  const list = Object.values(events);
+  if (!list.length){
+    $('dstList').innerHTML = '<span class="note">当前日期范围内没有规则边界落在夏令时跳过/重复时刻。</span>';
+    return;
+  }
+  $('dstList').innerHTML = list.map(ev=>{
+    const head = `规则「${esc(ev.label)}」的${ev.which}时间 <b>${ev.date} ${ev.time}</b>（${state.workingTz}）`;
+    if (ev.type === 'gap'){
+      const r = ev.res;
+      return `<div class="dstcard">${head} 在夏令时切换中<strong>被跳过（不存在）</strong>。<br>
+        <label><input type="radio" name="${ev.key}" ${ev.choice==='after'?'checked':''}
+          onchange="dstPick('${ev.key}','after')"> 顺延至间隙后：${fmtFull(state.workingTz,r.after)}（${offStr(state.workingTz,r.after)}）</label>
+        <label><input type="radio" name="${ev.key}" ${ev.choice==='before'?'checked':''}
+          onchange="dstPick('${ev.key}','before')"> 提前至间隙前：${fmtFull(state.workingTz,r.before)}（${offStr(state.workingTz,r.before)}）</label>
+      </div>`;
+    }
+    const r = ev.res;
+    const opt = (val,utc,label)=>`<label><input type="radio" name="${ev.key}" ${ev.choice===val?'checked':''}
+        onchange="dstPick('${ev.key}','${val}')"> ${label}：${fmtFull(state.workingTz,utc)}
+       （${offStr(state.workingTz,utc)}，即 ${fmtUtc(utc)}）</label>`;
+    return `<div class="dstcard fold">${head} 因夏令时回拨<strong>出现两个实际时刻</strong>，必须明确选择（未选前该时段不计入生效表）：<br>
+      ${opt('first', r.first, '第一次（回拨前）')}
+      ${opt('second', r.second, '第二次（回拨后）')}
+      ${ev.choice?'':'<span class="diff">⚠ 待选择</span>'}
+    </div>`;
+  }).join('');
+}
+function render(){
+  save();
+  renderBars(); renderRules(); renderOvrs();
+  const c = compute();
+  renderEff(c); renderDst(c.events);
+}
+
+/* ================= 交互 ================= */
+window.updRule = (id,f,v) => { const r = state.weekdayRules.find(x=>x.id===id); if(r){ r[f]=v; render(); } };
+window.delRule = id => { state.weekdayRules = state.weekdayRules.filter(x=>x.id!==id); render(); };
+window.togDay = (id,d,on) => { const r = state.weekdayRules.find(x=>x.id===id); if(!r) return;
+  r.days = on ? [...new Set([...r.days,d])] : r.days.filter(x=>x!==d); render(); };
+window.updOvr = (id,f,v) => { const o = state.overrides.find(x=>x.id===id); if(o){ o[f]=v; render(); } };
+window.delOvr = id => { state.overrides = state.overrides.filter(x=>x.id!==id); render(); };
+window.dstPick = (key,val) => { state.dstChoices[key]=val; render(); };
+window.locateRule = id => {
+  const el = $('rule-'+id);
+  if (el){ el.scrollIntoView({behavior:'smooth',block:'center'});
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+};
+
+/* ---------- 更换工作时区：预览 → 确认 → 可撤销一次 ---------- */
+function convertAll(newTz){
+  const ref = parseD(state.viewDate);
+  const monday = addDays(ref, -((weekdayOf(ref)+6)%7));
+  const outRules = [];
+  for (const r of state.weekdayRules){
+    const groups = {};
+    for (const d of r.days){
+      const p = addDays(monday, (d+6)%7);
+      const st = parseHM(r.start), en = parseHM(r.end);
+      const ep = en<=st ? addDays(p,1) : p;
+      const na = localParts(newTz, resolveDefault(state.workingTz, p, st));
+      const nb = localParts(newTz, resolveDefault(state.workingTz, ep, en));
+      const shift = Math.round((Date.UTC(nb.y,nb.mo-1,nb.d) - Date.UTC(na.y,na.mo-1,na.d))/864e5);
+      const sig = `${na.h*60+na.mi}|${nb.h*60+nb.mi}|${shift}`;
+      (groups[sig] ??= {st:na.h*60+na.mi, en:nb.h*60+nb.mi, shift, days:[]}).days.push(weekdayOf(na));
+    }
+    for (const g of Object.values(groups))
+      outRules.push({label:r.label, days:g.days.sort((a,b)=>WD_ORDER.indexOf(a)-WD_ORDER.indexOf(b)),
+        start:hmStr(g.st), end:hmStr(g.en), from:r});
+  }
+  const outOvrs = state.overrides.map(o=>{
+    const p = parseD(o.date), st = parseHM(o.start), en = parseHM(o.end);
+    const ep = en<=st ? addDays(p,1) : p;
+    const na = localParts(newTz, resolveDefault(state.workingTz, p, st));
+    const nb = localParts(newTz, resolveDefault(state.workingTz, ep, en));
+    return {label:o.label, mode:o.mode, date:keyOf(na), start:hmStr(na.h*60+na.mi),
+            end:hmStr(nb.h*60+nb.mi), from:o, endDate:keyOf(nb)};
+  });
+  return {outRules, outOvrs};
+}
+function renderSwPreview(){
+  const nt = $('newTz').value;
+  if (nt === state.workingTz){ $('swPreview').innerHTML = '<span class="note">与当前工作时区相同。</span>'; $('swOk').disabled = true; return; }
+  $('swOk').disabled = false;
+  const {outRules, outOvrs} = convertAll(nt);
+  const ruleRows = outRules.map(r=>{
+    const changed = r.from.start!==r.start || r.from.end!==r.end ||
+      JSON.stringify([...r.from.days].sort())!==JSON.stringify([...r.days].sort());
+    return `<div>「${esc(r.from.label)}」 ${daysStr(r.from.days)} ${r.from.start}→${r.from.end}
+      ⇒ <b class="${changed?'diff':''}">${daysStr(r.days)} ${r.start}→${r.end}</b></div>`;
+  }).join('') || '<div class="note">无工作日规则</div>';
+  const ovrRows = outOvrs.map(o=>{
+    const changed = o.from.date!==o.date || o.from.start!==o.start || o.from.end!==o.end;
+    return `<div>「${esc(o.from.label)}」 ${o.from.date} ${o.from.start}→${o.from.end}（${o.from.mode==='add'?'叠加':'替换'}）
+      ⇒ <b class="${changed?'diff':''}">${o.date} ${o.start}→${o.end}</b>${o.endDate!==o.date?`（恢复于 ${o.endDate}）`:''} — 已保留</div>`;
+  }).join('') || '<div class="note">无按日例外</div>';
+  $('swPreview').innerHTML = `<b>工作日规则：</b>${ruleRows}<hr style="border:none;border-top:1px solid var(--bd)"><b>按日例外（保留）：</b>${ovrRows}`;
+}
+
+/* ---------- 示例 ---------- */
+function loadExample(which){
+  if (which === 'A'){
+    state = {...defaultState(), workingTz:'Asia/Shanghai', compareTz:'Europe/London',
+             viewDate:'2026-03-09', overrides:[]};
+    $('exHint').textContent = '核对点：上海 03-09(周一) 22:00 静默 → 03-10(周二) 07:00 恢复；同一时段在伦敦为 03-09 14:00 → 23:00（仍属周一）。跨午夜后的日期归属以各时区本地日期为准。可「导出配置 → 导入配置」验证生效表不变。';
+  } else {
+    state = {...defaultState(), workingTz:'America/New_York', compareTz:'Asia/Shanghai',
+             viewDate:'2026-11-01',
+             weekdayRules:[
+               {id:nid(), label:'凌晨静默', days:[0,1,2,3,4,5,6], start:'00:30', end:'01:30'},
+               {id:nid(), label:'黎明静默', days:[0,1,2,3,4,5,6], start:'02:00', end:'03:00'},
+             ],
+             overrides:[]};
+    $('exHint').innerHTML = '核对点：2026-11-01 纽约 01:00–02:00 因夏令时回拨出现两次，「凌晨静默」的结束 01:30 对应两个实际时刻，必须在 ④ 中明确选择（第一次 UTC-4 / 第二次 UTC-5）。把查看日期改为 <a href="#" id="lnkGap">2026-03-08</a> 可查看「跳过」预览（02:00–03:00 不存在）。';
+    $('lnkGap').onclick = e => { e.preventDefault(); state.viewDate='2026-03-08'; render(); };
+  }
+  render();
+}
+
+/* ---------- 导出 / 导入 ---------- */
+function doExport(){
+  const data = {version:1, exportedAt:new Date().toISOString(),
+    state:{workingTz:state.workingTz, compareTz:state.compareTz, viewDate:state.viewDate,
+           weekdayRules:state.weekdayRules, overrides:state.overrides, dstChoices:state.dstChoices}};
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  a.download = 'quiet-hours-config.json'; a.click(); URL.revokeObjectURL(a.href);
+}
+function doImport(file){
+  const rd = new FileReader();
+  rd.onload = () => {
+    try{
+      const data = JSON.parse(rd.result);
+      const s = data.state;
+      if (!s || !TZS.includes(s.workingTz) || !Array.isArray(s.weekdayRules) || !Array.isArray(s.overrides))
+        throw new Error('bad shape');
+      state = {...defaultState(), ...s, undo:null};
+      state.compareTz = TZS.includes(s.compareTz) ? s.compareTz : state.compareTz;
+      $('exHint').textContent = '配置已导入，生效表已按导入内容重新计算。';
+      render();
+    }catch(e){ alert('导入失败：文件不是有效的配置 JSON。'); }
+  };
+  rd.readAsText(file);
+}
+
+/* ================= 初始化 ================= */
+function init(){
+  for (const id of ['selWork','selCmp','newTz'])
+    $(id).innerHTML = TZS.map(t=>`<option value="${t}">${t}</option>`).join('');
+  $('selWork').value = state.workingTz; $('selCmp').value = state.compareTz;
+  $('selWork').onchange = e => { state.workingTz = e.target.value; state.undo=null; render(); };
+  $('selCmp').onchange  = e => { state.compareTz = e.target.value; render(); };
+  $('inpDate').onchange = e => { if(e.target.value){ state.viewDate = e.target.value; render(); } };
+  $('btnPrev').onclick = () => { state.viewDate = keyOf(addDays(parseD(state.viewDate),-1)); render(); };
+  $('btnNext').onclick = () => { state.viewDate = keyOf(addDays(parseD(state.viewDate), 1)); render(); };
+  $('btnAddRule').onclick = () => { state.weekdayRules.push({id:nid(),label:'新规则',days:[1,2,3,4,5],start:'21:00',end:'23:00'}); render(); };
+  $('btnAddOvr').onclick  = () => { state.overrides.push({id:nid(),label:'新例外',date:state.viewDate,mode:'add',start:'23:00',end:'01:00'}); render(); };
+  $('btnSwitch').onclick = () => {
+    $('curTz').textContent = state.workingTz;
+    $('newTz').value = TZS.find(t=>t!==state.workingTz);
+    renderSwPreview(); $('dlg').showModal();
+  };
+  $('newTz').onchange = renderSwPreview;
+  $('swCancel').onclick = () => $('dlg').close();
+  $('swOk').onclick = () => {
+    const nt = $('newTz').value;
+    const {outRules, outOvrs} = convertAll(nt);
+    state.undo = {workingTz:state.workingTz, weekdayRules:deep(state.weekdayRules), overrides:deep(state.overrides)};
+    state.weekdayRules = outRules.map(r=>({id:nid(), label:r.label, days:r.days, start:r.start, end:r.end}));
+    state.overrides = outOvrs.map(o=>({id:nid(), label:o.label, mode:o.mode, date:o.date, start:o.start, end:o.end}));
+    state.workingTz = nt;
+    $('dlg').close(); render();
+  };
+  $('btnUndo').onclick = () => {
+    if (!state.undo) return;
+    const u = state.undo;
+    state.workingTz = u.workingTz; state.weekdayRules = u.weekdayRules; state.overrides = u.overrides;
+    state.undo = null; render();
+  };
+  $('btnExport').onclick = doExport;
+  $('btnImport').onclick = () => $('fileImp').click();
+  $('fileImp').onchange = e => { if (e.target.files[0]) doImport(e.target.files[0]); e.target.value=''; };
+  $('btnReset').onclick = () => { if (confirm('恢复为内置默认配置？')){ state = defaultState(); $('exHint').textContent=''; render(); } };
+  $('btnExA').onclick = () => loadExample('A');
+  $('btnExB').onclick = () => loadExample('B');
+  render();
+}
+init();
+</script>
+</body>
+</html>
