@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>二维地图分区加载演示</title>
+<style>
+  :root {
+    --bg: #0f1420;
+    --panel: #182032;
+    --panel2: #1f2a42;
+    --border: #2c3a58;
+    --text: #dce4f2;
+    --muted: #8595b3;
+    --accent: #5aa9ff;
+    --green: #46d18c;
+    --amber: #f2b94b;
+    --red: #ef6b6b;
+    --purple: #b48cf2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  header {
+    padding: 12px 20px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 { margin: 0; font-size: 18px; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+  .layout { display: flex; flex: 1; gap: 14px; padding: 14px; align-items: flex-start; }
+  .stage {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  canvas { background: #0a0e17; border-radius: 6px; display: block; }
+  .sidebar { width: 340px; display: flex; flex-direction: column; gap: 12px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .card h2 {
+    margin: 0 0 8px; font-size: 13px; color: var(--accent);
+    letter-spacing: .5px; text-transform: uppercase;
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; }
+  button {
+    background: var(--panel2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 10px;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: #1d3a5f; border-color: var(--accent); }
+  button.danger { border-color: var(--red); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 12px; }
+  .row label { color: var(--muted); }
+  input[type=range] { flex: 1; }
+  .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; font-size: 12px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+  .dot.active { background: var(--green); }
+  .dot.loading { background: var(--amber); }
+  .dot.unloaded { background: #3a4660; }
+  .dot.player { background: var(--accent); border-radius: 50%; }
+  .lists { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .list { font-size: 11px; }
+  .list .title { font-weight: 600; margin-bottom: 3px; }
+  .list.active .title { color: var(--green); }
+  .list.loading .title { color: var(--amber); }
+  .list.unloaded .title { color: var(--muted); }
+  .chunk-chip {
+    display: inline-block; background: var(--panel2);
+    border: 1px solid var(--border); border-radius: 4px;
+    padding: 1px 5px; margin: 2px 3px 0 0; font-variant-numeric: tabular-nums;
+  }
+  #minimap { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+  .mm-cell {
+    aspect-ratio: 1; border-radius: 4px; background: #2a3550;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; color: var(--muted); position: relative;
+  }
+  .mm-cell.active { background: rgba(70,209,140,.35); border: 1px solid var(--green); }
+  .mm-cell.loading { background: rgba(242,185,75,.3); border: 1px solid var(--amber); }
+  .mm-cell.player { background: rgba(90,169,255,.4); border: 1px solid var(--accent); color: #fff; }
+  .log {
+    height: 220px; overflow-y: auto; font-family: ui-monospace, Menlo, monospace;
+    font-size: 11px; background: #0a0e17; border-radius: 6px; padding: 8px;
+  }
+  .log .entry { margin-bottom: 2px; }
+  .log .lvl { font-weight: 700; margin-right: 5px; }
+  .log .ok .lvl, .log .load .lvl { color: var(--green); }
+  .log .stale .lvl { color: var(--amber); }
+  .log .unload .lvl { color: var(--purple); }
+  .log .warn .lvl { color: var(--red); }
+  .log .act .lvl, .log .move .lvl { color: var(--accent); }
+  .entities { max-height: 180px; overflow-y: auto; font-size: 11px; }
+  .ent { display: flex; justify-content: space-between; padding: 2px 4px; border-bottom: 1px solid #232f48; }
+  .ent.quarantine { color: var(--red); text-decoration: line-through; }
+  .ent .meta { color: var(--muted); }
+  .hint { font-size: 11px; color: var(--muted); }
+  .report { font-size: 12px; white-space: pre-wrap; background: #0a0e17; border-radius: 6px; padding: 8px; max-height: 160px; overflow-y: auto; }
+  kbd {
+    background: var(--panel2); border: 1px solid var(--border);
+    border-bottom-width: 2px; border-radius: 4px; padding: 1px 5px; font-size: 11px;
+  }
+  .savejson { width: 100%; height: 90px; font-family: ui-monospace, monospace; font-size: 10px;
+    background: #0a0e17; color: var(--text); border: 1px solid var(--border); border-radius: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>二维游戏地图分区加载演示</h1>
+  <p>本机生成地图数据 · 无游戏服务器 · 验证跨界往返状态保留、乱序竞态、跨界搬运与读档版本检查</p>
+</header>
+
+<div class="layout">
+  <div class="stage">
+    <canvas id="game" width="600" height="600"></canvas>
+    <p class="hint" style="margin:10px 2px 0">
+      <kbd>WASD</kbd>/<kbd>方向键</kbd> 移动 · <kbd>E</kbd>/<kbd>空格</kbd> 互动（开关/搬起/放下）
+      · 绿色活跃、黄色待加载、灰色已卸载
+    </p>
+  </div>
+
+  <div class="sidebar">
+    <div class="card">
+      <h2>区块状态（5×5，活跃半径 1）</h2>
+      <div id="minimap"></div>
+      <div class="legend" style="margin-top:10px">
+        <span><span class="dot active"></span>活跃 active</span>
+        <span><span class="dot loading"></span>待加载 loading</span>
+        <span><span class="dot unloaded"></span>已卸载 unloaded</span>
+        <span><span class="dot player"></span>角色所在</span>
+      </div>
+      <div class="lists" style="margin-top:10px">
+        <div class="list active"><div class="title">活跃</div><div id="list-active"></div></div>
+        <div class="list loading"><div class="title">待加载</div><div id="list-loading"></div></div>
+        <div class="list unloaded"><div class="title">已卸载</div><div id="list-unloaded"></div></div>
+      </div>
+      <div class="hint" id="statline" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <h2>加载模拟</h2>
+      <div class="row">
+        <label>基础延迟</label>
+        <input type="range" id="delay" min="100" max="1500" step="50" value="500">
+        <span id="delayval" class="meta">500ms</span>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="scramble"> 乱序模式（先请求的更晚就绪）</label>
+      </div>
+      <div class="controls">
+        <button id="btn-reset">重置引擎</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>一键演示路线</h2>
+      <div class="controls">
+        <button id="demo-race" class="primary">① 快速折返（乱序竞态）</button>
+        <button id="demo-persist">② 开关往返保留</button>
+        <button id="demo-carry">③ 跨界搬运+读档</button>
+        <button id="demo-version">④ 版本不符读档</button>
+        <button id="demo-samename">⑤ 同名物件隔离</button>
+      </div>
+      <p class="hint" style="margin-bottom:0">演示期间按钮锁定，结束后可在日志查看每步结论。</p>
+    </div>
+
+    <div class="card">
+      <h2>存档 / 读档</h2>
+      <div class="controls">
+        <button id="btn-save" class="primary">保存</button>
+        <button id="btn-load">读档</button>
+        <button id="btn-bump">把 1,2 区块升到 v3</button>
+        <button id="btn-restore-ver">还原地图版本</button>
+      </div>
+      <div id="loadreport" class="report" style="display:none;margin-top:8px"></div>
+      <textarea id="savejson" class="savejson" style="margin-top:8px" placeholder="存档 JSON（保存后显示，也可粘贴后点读档）"></textarea>
+    </div>
+
+    <div class="card">
+      <h2>实体台账（全局 UID）</h2>
+      <div class="entities" id="entities"></div>
+    </div>
+
+    <div class="card">
+      <h2>事件日志</h2>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+</div>
+
+<script src="src/map.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>

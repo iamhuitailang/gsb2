@@ -1,0 +1,10 @@
+{
+  "name": "chunk-loading-demo",
+  "version": "1.0.0",
+  "description": "二维游戏地图分区加载演示：跨界状态保留、乱序竞态、跨界搬运与读档版本检查",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/engine.test.js",
+    "serve": "python3 -m http.server 8000"
+  }
+}
