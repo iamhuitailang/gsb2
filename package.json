@@ -1,0 +1,10 @@
+{
+  "name": "allergy-label-proof",
+  "version": "1.0.0",
+  "private": true,
+  "description": "食品过敏提示打样验证页：三种标签尺寸同屏核对，纯静态、零依赖",
+  "scripts": {
+    "test": "node test/smoke.cjs",
+    "serve": "python3 -m http.server 8080"
+  }
+}

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>食品过敏提示 · 打样验证页</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-title">
+      <h1>食品过敏提示 · 打样验证</h1>
+      <p class="subtitle">全部文字来自预置文本池 · 三种标签尺寸同屏核对 · 状态本地保存</p>
+    </div>
+    <div class="topbar-actions">
+      <span id="save-indicator" class="save-indicator" aria-live="polite"></span>
+      <button type="button" class="btn" data-action="guide">演示引导</button>
+      <button type="button" class="btn" data-action="reset">恢复初始样例</button>
+    </div>
+  </header>
+
+  <!-- 全局状态横幅：跨尺寸汇总缺失 / 重复 / 待确认 -->
+  <section id="global-banner" class="global-banner" aria-live="polite"></section>
+
+  <main class="board" id="board">
+    <!-- 三个标签面板由 app.js 渲染 -->
+  </main>
+
+  <section class="print-section">
+    <div class="section-head">
+      <h2>送印记录与重读核对</h2>
+      <p class="hint">冻结后继续编辑主标，可在标签面板内对照与冻结版的文字差异；重新送印会保留历史任务。</p>
+    </div>
+    <div id="jobs"></div>
+  </section>
+
+  <!-- 复制确认弹窗 -->
+  <div class="modal-mask" id="modal-mask" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h3 id="modal-title"></h3>
+        <button type="button" class="btn btn-ghost" data-action="close-modal">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-foot" id="modal-foot"></div>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
