@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>骨架工坊 · 页面骨架编辑器</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- 顶部工具栏 -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+            <path d="M3 9h18M9 9v12"></path>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <strong>骨架工坊</strong>
+          <span>页面骨架编辑器</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-add-group" class="btn" type="button">
+          <span class="btn-ico">＋</span> 新建分组
+        </button>
+        <span class="top-sep" aria-hidden="true"></span>
+        <button id="btn-undo" class="btn" type="button" title="撤销上一步 (Ctrl / ⌘ + Z)">
+          <span class="btn-ico">↶</span> 撤销
+        </button>
+        <button id="btn-redo" class="btn" type="button" title="重做 (Ctrl / ⌘ + Shift + Z)">
+          <span class="btn-ico">↷</span> 重做
+        </button>
+        <span class="top-sep" aria-hidden="true"></span>
+        <button id="btn-export" class="btn" type="button">导出 JSON</button>
+        <button id="btn-import" class="btn" type="button">导入 JSON</button>
+        <input type="file" id="import-file" accept=".json,application/json" hidden />
+        <button id="btn-reset" class="btn btn-ghost" type="button" title="恢复内置的两层嵌套示例（此操作也可撤销）">重置示例</button>
+        <button id="btn-help" class="btn btn-primary" type="button">操作指南</button>
+      </div>
+
+      <div class="save-state" id="save-state" title="所有改动自动保存在浏览器本地">
+        <span class="save-dot"></span><span id="save-state-text">已自动保存</span>
+      </div>
+    </header>
+
+    <!-- 工作区：组件库 | 画布 | 结构树+属性 -->
+    <main class="workspace">
+      <aside class="panel palette-panel" aria-label="预置组件库">
+        <h2 class="panel-title">预置组件库</h2>
+        <p class="panel-hint">点条目加入当前选中容器，也可以直接拖到画布任意落点。</p>
+        <div class="palette-list" id="palette-list"><!-- 由 app.js 渲染 --></div>
+
+        <div class="palette-rules">
+          <h3>拖入分组的三个落点</h3>
+          <ul>
+            <li><span class="zone-demo zone-before"></span><b>组前</b>：落在分组上沿，与它同级</li>
+            <li><span class="zone-demo zone-inside"></span><b>组内</b>：落在分组中部，成为其子项</li>
+            <li><span class="zone-demo zone-after"></span><b>组后</b>：落在分组下沿，与它同级</li>
+          </ul>
+          <p class="palette-rules-note">带 🔒 的是锁定区域，不能放入或移动；分组不能拖进自己的子分组。</p>
+        </div>
+      </aside>
+
+      <section class="canvas-pane" aria-label="画布">
+        <div class="canvas-toprow">
+          <div class="canvas-crumb" id="canvas-crumb">
+            <span class="crumb-dot"></span>画布 · 页面预览
+          </div>
+          <div class="canvas-meta" id="canvas-meta"></div>
+        </div>
+        <div class="canvas-scroll" id="canvas-scroll">
+          <div class="canvas-paper" id="canvas-paper" data-node-id="root"></div>
+        </div>
+      </section>
+
+      <aside class="panel tree-panel" aria-label="结构树与属性">
+        <div class="tree-head">
+          <h2 class="panel-title">结构树</h2>
+          <div class="tree-head-actions">
+            <button id="btn-expand-all" class="mini-btn" type="button">全部展开</button>
+            <button id="btn-collapse-all" class="mini-btn" type="button">全部折叠</button>
+          </div>
+        </div>
+        <div class="tree-scroll" id="tree-scroll" role="tree" aria-label="页面结构树"></div>
+        <div class="inspector" id="inspector"></div>
+      </aside>
+    </main>
+
+    <!-- 底部状态栏 -->
+    <footer class="statusbar">
+      <span class="status-item status-selection" id="status-selection">未选中组件</span>
+      <span class="status-sep" aria-hidden="true">|</span>
+      <span class="status-hint" id="status-hint" aria-live="polite">提示：Ctrl / ⌘ + 点击可同时选中两组，再拖动其中一组即可整体移动</span>
+      <span class="status-keys">↑↓ 移动顺序 · ←→ 调整层级 · Delete 删除 · Ctrl/⌘+Z 撤销 · Esc 取消拖放</span>
+    </footer>
+  </div>
+
+  <!-- 拖动跟随提示 -->
+  <div id="drag-ghost" class="drag-ghost" hidden>
+    <div class="ghost-title" id="ghost-title"></div>
+    <div class="ghost-names" id="ghost-names"></div>
+    <div class="ghost-hint" id="ghost-hint"></div>
+  </div>
+
+  <!-- 轻提示 -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <!-- 操作指南弹窗 -->
+  <div class="modal-overlay" id="help-modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="modal-head">
+        <h2 id="help-title">操作指南 · 两层嵌套示例怎么走一遍</h2>
+        <button class="modal-close" id="help-close" type="button" aria-label="关闭指南">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="guide-lead">
+          内置示例已经是<b>两层嵌套</b>结构：<code>示例页面</code> 下有锁定的顶部导航、
+          <b>首屏 Hero</b>、<b>功能卡片</b>（里面又嵌了「卡片 A」「卡片 B」两个二级分组）、
+          <b>行动区</b> 和锁定页脚。画布与结构树由同一份数据渲染，任何操作两边同步。
+        </p>
+
+        <h3>① 同步选中与增减层级</h3>
+        <p>点画布中的卡片，右侧树对应行高亮；点树里的行，画布对应卡片高亮。
+          Ctrl / ⌘ + 点击可多选。左侧组件库点条目即加入当前选中容器；树行悬停出现 ＋ 可加子分组，
+          选中后在下方属性面板可改名、改内容、锁定、上移 / 下移 / 降级 / 升级或删除。</p>
+
+        <h3>② 拖入分组时看清落点与层级</h3>
+        <p>拖动任意组件经过分组时，分组<b>上沿</b>显示蓝色线 = 组前，<b>中部</b>高亮 = 组内，
+          <b>下沿</b>显示蓝色线 = 组后；跟随光标的提示条和标记徽章会给出完整路径与「第 N 层」。
+          拖到 🔒 锁定区域会红字说明原因；把分组拖到它自己的子分组上，会提示
+          「不能拖进自己的子分组」，松手不会生效。</p>
+
+        <h3>③ 两组同时移动</h3>
+        <p>按住 Ctrl（Mac 为 ⌘）依次点击 <b>首屏 Hero</b> 和 <b>行动区</b> 选中两组，
+          然后在其中一组上按下并拖到 <b>功能卡片</b> 标题栏中部（组内落点）后松手。
+          两组会连同各自子项、内部顺序一起进入功能卡片，画布即时重排，结构树同步更新。</p>
+
+        <h3>④ 取消拖放</h3>
+        <p>重复上面的多选拖动，拖动途中按 <code>Esc</code>（或把组件拖到画布 / 树之外再松手），
+          落点标记消失，画布与结构树都回到拖动前的原状态，不产生任何历史记录。</p>
+
+        <h3>⑤ 撤销：连折叠状态和选中项一起恢复</h3>
+        <p>完成一次移动后按 <code>Ctrl/⌘ + Z</code> 即可撤销；撤销快照同时包含结构、
+          树的折叠集合与当前选中项，所以之前折叠的分组仍保持折叠、选中项也回到操作前。
+          <code>Ctrl/⌘ + Shift + Z</code> 重做。键盘 <code>↑ / ↓</code> 可把选中组件在同级中移动，
+          <code>→</code> 嵌入上一个同级分组，<code>←</code> 移出到父级之后，每次按键都是一步可撤销操作。</p>
+
+        <h3>⑥ 刷新继续 + 导出重读</h3>
+        <p>所有改动自动写入浏览器本地存储，刷新页面后继续编辑。点顶部 <b>导出 JSON</b> 下载结构文件，
+          再点 <b>导入 JSON</b> 选回该文件（也可以直接把 JSON 文件拖进窗口），
+          树结构与画布按同一份数据重绘，节点一一对应。<b>重置示例</b>可随时回到初始两层示例（同样可撤销）。</p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-primary" id="help-ok" type="button">开始摆骨架</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

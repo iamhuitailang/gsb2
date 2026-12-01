@@ -1,0 +1,14 @@
+{
+  "name": "skeleton-forge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "骨架工坊 —— 浏览器里的页面骨架编辑器（预置占位组件、嵌套分组、拖放分层、多选移动、撤销、持久化与 JSON 导出导入）",
+  "scripts": {
+    "start": "node server.js",
+    "serve": "python3 -m http.server 8000"
+  },
+  "engines": {
+    "node": ">=16"
+  },
+  "license": "MIT"
+}
