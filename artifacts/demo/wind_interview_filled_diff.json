@@ -1,0 +1,180 @@
+{
+  "tool": "bedfill",
+  "schema": "bedfill-diff-v1",
+  "source": "/Users/sunmengmeng/works/gsb2/tasks/16308/repo/artifacts/demo/wind_interview.wav",
+  "sample_rate": 44100,
+  "frames_original": 132300,
+  "frames_filled": 132300,
+  "length_preserved": true,
+  "allowed_change_ranges": [
+    {
+      "start": 14918,
+      "end": 55390,
+      "frames": 40472
+    },
+    {
+      "start": 71451,
+      "end": 108573,
+      "frames": 37122
+    }
+  ],
+  "actual_changed_runs": [
+    {
+      "start": 14922,
+      "end": 14925
+    },
+    {
+      "start": 14926,
+      "end": 55380
+    },
+    {
+      "start": 55382,
+      "end": 55384
+    },
+    {
+      "start": 71454,
+      "end": 108565
+    },
+    {
+      "start": 108566,
+      "end": 108569
+    }
+  ],
+  "changed_frame_count": 77573,
+  "all_changes_inside_allowed_ranges": true,
+  "max_abs_sample_diff_vs_original": 35289,
+  "regions": [
+    {
+      "id": "speech_1",
+      "allowed_range": {
+        "start": 14918,
+        "end": 55390
+      },
+      "length_samples": 40472,
+      "seams": [
+        {
+          "side": "left",
+          "boundary_between_frames": [
+            14917,
+            14918
+          ],
+          "cut_sample": 14918,
+          "cut_seconds": 0.338277,
+          "original": {
+            "cut_sample": 14918,
+            "max_abs_delta": 769,
+            "left_channel_delta": 769,
+            "right_channel_delta": 759
+          },
+          "filled_bed": {
+            "cut_sample": 14918,
+            "max_abs_delta": 769,
+            "left_channel_delta": 769,
+            "right_channel_delta": 759
+          },
+          "zero_fill": {
+            "cut_sample": 14918,
+            "max_abs_delta": 21946,
+            "left_channel_delta": 21251,
+            "right_channel_delta": 21946
+          },
+          "filled_smoother_than_zero": true
+        },
+        {
+          "side": "right",
+          "boundary_between_frames": [
+            55389,
+            55390
+          ],
+          "cut_sample": 55390,
+          "cut_seconds": 1.256009,
+          "original": {
+            "cut_sample": 55390,
+            "max_abs_delta": 362,
+            "left_channel_delta": 319,
+            "right_channel_delta": 362
+          },
+          "filled_bed": {
+            "cut_sample": 55390,
+            "max_abs_delta": 362,
+            "left_channel_delta": 319,
+            "right_channel_delta": 362
+          },
+          "zero_fill": {
+            "cut_sample": 55390,
+            "max_abs_delta": 24534,
+            "left_channel_delta": 24534,
+            "right_channel_delta": 20942
+          },
+          "filled_smoother_than_zero": true
+        }
+      ]
+    },
+    {
+      "id": "speech_2",
+      "allowed_range": {
+        "start": 71451,
+        "end": 108573
+      },
+      "length_samples": 37122,
+      "seams": [
+        {
+          "side": "left",
+          "boundary_between_frames": [
+            71450,
+            71451
+          ],
+          "cut_sample": 71451,
+          "cut_seconds": 1.620204,
+          "original": {
+            "cut_sample": 71451,
+            "max_abs_delta": 465,
+            "left_channel_delta": 455,
+            "right_channel_delta": 465
+          },
+          "filled_bed": {
+            "cut_sample": 71451,
+            "max_abs_delta": 465,
+            "left_channel_delta": 455,
+            "right_channel_delta": 465
+          },
+          "zero_fill": {
+            "cut_sample": 71451,
+            "max_abs_delta": 23919,
+            "left_channel_delta": 23919,
+            "right_channel_delta": 21891
+          },
+          "filled_smoother_than_zero": true
+        },
+        {
+          "side": "right",
+          "boundary_between_frames": [
+            108572,
+            108573
+          ],
+          "cut_sample": 108573,
+          "cut_seconds": 2.461973,
+          "original": {
+            "cut_sample": 108573,
+            "max_abs_delta": 916,
+            "left_channel_delta": 880,
+            "right_channel_delta": 916
+          },
+          "filled_bed": {
+            "cut_sample": 108573,
+            "max_abs_delta": 916,
+            "left_channel_delta": 880,
+            "right_channel_delta": 916
+          },
+          "zero_fill": {
+            "cut_sample": 108573,
+            "max_abs_delta": 23322,
+            "left_channel_delta": 23322,
+            "right_channel_delta": 19920
+          },
+          "filled_smoother_than_zero": true
+        }
+      ]
+    }
+  ]
+}

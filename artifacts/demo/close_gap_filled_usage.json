@@ -1,0 +1,65 @@
+{
+  "tool": "bedfill",
+  "schema": "bedfill-usage-v1",
+  "spec": "/Users/sunmengmeng/works/gsb2/tasks/16308/repo/artifacts/demo/close_gap_spec.json",
+  "source": "/Users/sunmengmeng/works/gsb2/tasks/16308/repo/artifacts/demo/close_gap.wav",
+  "sample_rate": 44100,
+  "source_frames": 70560,
+  "note": "pieces 是逐段精确拷贝映射: dest_* 相对替换区起点, ref_* 是源文件帧下标; boundaries 记录重新取料(重复/拼接/循环)的落点, absolute_sample 是输出 wav 中的绝对帧位置。左右声道在同一次切片拷贝中成对保留。",
+  "regions": [
+    {
+      "id": "gap_A",
+      "start_sample": 29300,
+      "end_sample": 30000,
+      "start_seconds": 0.6643990929705216,
+      "end_seconds": 0.6802721088435374,
+      "length_samples": 700,
+      "fade_in_ms_requested": 6.0,
+      "fade_out_ms_requested": 6.0,
+      "fade_in_samples_actual": 265,
+      "fade_out_samples_actual": 265,
+      "material_rule": "repeat_ref:cg_head (段长 11000 样本, 循环铺满 700 样本)",
+      "pieces": [
+        {
+          "seq": 0,
+          "ref_id": "cg_head",
+          "ref_path": "/Users/sunmengmeng/works/gsb2/tasks/16308/repo/artifacts/demo/close_gap.wav",
+          "ref_start": 1000,
+          "ref_end": 1700,
+          "dest_start": 0,
+          "dest_end": 700,
+          "pass_index": 0,
+          "kind": "direct"
+        }
+      ],
+      "restart_and_join_positions": []
+    },
+    {
+      "id": "gap_B",
+      "start_sample": 30048,
+      "end_sample": 30748,
+      "start_seconds": 0.6813605442176871,
+      "end_seconds": 0.6972335600907029,
+      "length_samples": 700,
+      "fade_in_ms_requested": 6.0,
+      "fade_out_ms_requested": 6.0,
+      "fade_in_samples_actual": 265,
+      "fade_out_samples_actual": 265,
+      "material_rule": "repeat_ref:bed_long (段长 88200 样本, 循环铺满 700 样本)",
+      "pieces": [
+        {
+          "seq": 0,
+          "ref_id": "bed_long",
+          "ref_path": "/Users/sunmengmeng/works/gsb2/tasks/16308/repo/artifacts/demo/bed_wind.wav",
+          "ref_start": 0,
+          "ref_end": 700,
+          "dest_start": 0,
+          "dest_end": 700,
+          "pass_index": 0,
+          "kind": "direct"
+        }
+      ],
+      "restart_and_join_positions": []
+    }
+  ]
+}

@@ -1,0 +1,144 @@
+{
+  "ok": true,
+  "directory": "artifacts/demo",
+  "checks": [
+    {
+      "id": "artifacts_present",
+      "name": "素材/规格/输出 wav 齐全",
+      "ok": true,
+      "detail": "12 个文件都在"
+    },
+    {
+      "id": "report_wind_interview_filled_usage.json",
+      "name": "报告 wind_interview_filled_usage.json",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "report_wind_interview_filled_diff.json",
+      "name": "报告 wind_interview_filled_diff.json",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "report_wind_interview_filled_report.md",
+      "name": "报告 wind_interview_filled_report.md",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "report_wind_interview_fill_first_usage.json",
+      "name": "报告 wind_interview_fill_first_usage.json",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "report_wind_interview_fill_first_diff.json",
+      "name": "报告 wind_interview_fill_first_diff.json",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "report_wind_interview_fill_first_report.md",
+      "name": "报告 wind_interview_fill_first_report.md",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "report_close_gap_filled_usage.json",
+      "name": "报告 close_gap_filled_usage.json",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "report_close_gap_filled_diff.json",
+      "name": "报告 close_gap_filled_diff.json",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "report_close_gap_filled_report.md",
+      "name": "报告 close_gap_filled_report.md",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "req5_length_unchanged",
+      "name": "补第一段后总样本数与原文件一致",
+      "ok": true,
+      "detail": "original=132300 filled=132300"
+    },
+    {
+      "id": "req5_sample_rate",
+      "name": "采样率一致",
+      "ok": true,
+      "detail": "44100 / 44100"
+    },
+    {
+      "id": "req5_second_speech_identical",
+      "name": "第二段模拟说话在输出中与原文件逐样本一致 (开头位置不变)",
+      "ok": true,
+      "detail": "第二段区间 [71451,108573); 差异样本帧数=0"
+    },
+    {
+      "id": "req5_outside_region1_identical",
+      "name": "第一段替换区之外全部样本逐样本不变",
+      "ok": true,
+      "detail": "保护区帧数=91828"
+    },
+    {
+      "id": "req5_seam_smoother_than_zero",
+      "name": "两处接缝跳变均严格小于直接填零",
+      "ok": true,
+      "detail": "speech_1.left: 补底声=769 原=769 零填=21946; speech_1.right: 补底声=362 原=362 零填=24534"
+    },
+    {
+      "id": "baseline_zero_correct",
+      "name": "零填对照 wav 只把第一段区置零",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "usage_mapping_wind_interview_filled",
+      "name": "wind_interview_filled: 参考区间映射连续/不越界, 纯底声段与参考(含左右)逐样本一致",
+      "ok": true,
+      "detail": "speech_1: pieces=3 覆盖=True 中段逐帧一致=True (中段 38003 帧); speech_2: pieces=4 覆盖=True 中段逐帧一致=True (中段 35181 帧)"
+    },
+    {
+      "id": "usage_mapping_wind_interview_fill_first",
+      "name": "wind_interview_fill_first: 参考区间映射连续/不越界, 纯底声段与参考(含左右)逐样本一致",
+      "ok": true,
+      "detail": "speech_1: pieces=3 覆盖=True 中段逐帧一致=True (中段 38003 帧)"
+    },
+    {
+      "id": "usage_mapping_close_gap_filled",
+      "name": "close_gap_filled: 参考区间映射连续/不越界, 纯底声段与参考(含左右)逐样本一致",
+      "ok": true,
+      "detail": "gap_A: pieces=1 覆盖=True 中段逐帧一致=True (中段 170 帧); gap_B: pieces=1 覆盖=True 中段逐帧一致=True (中段 170 帧)"
+    },
+    {
+      "id": "req6_gap48_sample_exact",
+      "name": "两个近距替换区之间的 48 个未选中样本逐个与原文件相同 (内容+位置)",
+      "ok": true,
+      "detail": "gap=[30000,30048); 逐帧差异数=0"
+    },
+    {
+      "id": "req6_all_outside_regions_identical",
+      "name": "近距对照中两个替换区并集之外的全部样本逐样本不变",
+      "ok": true,
+      "detail": "保护区外帧数=69160"
+    },
+    {
+      "id": "req6_gap_csv_per_sample",
+      "name": "close_gap_gap_compare.csv 每行与 wav 解码值一致且 identical=true",
+      "ok": true,
+      "detail": "CSV 48 行, 不一致 0 行"
+    },
+    {
+      "id": "req6_changed_runs_confined",
+      "name": "近距对照的实际改动游程全部落在 A/B 替换区内 (没有溢到中间 48 帧)",
+      "ok": true,
+      "detail": "改动游程: ['[29301,29998)', '[30051,30745)']"
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "source": "wind_interview.wav",
+  "sample_rate": 44100,
+  "fade_in_ms": 20,
+  "fade_out_ms": 25,
+  "output": "wind_interview_filled.wav",
+  "refs": {
+    "wind_head": {
+      "file": "wind_interview.wav",
+      "start": 1000,
+      "end": 11000
+    },
+    "wind_gap": {
+      "file": "wind_interview.wav",
+      "start": 57500,
+      "end": 69000
+    },
+    "wind_tail": {
+      "file": "wind_interview.wav",
+      "start": 111500,
+      "end": 129000
+    },
+    "bed_short": {
+      "file": "bed_wind_short.wav",
+      "start": 0,
+      "end": 16000
+    },
+    "bed_long": {
+      "file": "bed_wind.wav",
+      "start": 0,
+      "end": 88200
+    }
+  },
+  "regions": [
+    {
+      "id": "speech_1",
+      "start": 14918,
+      "end": 55390,
+      "fade_in_ms": 22,
+      "fade_out_ms": 34,
+      "material": {
+        "mode": "repeat_ref",
+        "ref_id": "bed_short"
+      }
+    },
+    {
+      "id": "speech_2",
+      "start": 71451,
+      "end": 108573,
+      "fade_in_ms": 18,
+      "fade_out_ms": 26,
+      "material": {
+        "mode": "concat_refs",
+        "ref_ids": [
+          "wind_head",
+          "wind_gap"
+        ],
+        "loop": true
+      }
+    }
+  ]
+}

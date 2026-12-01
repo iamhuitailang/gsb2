@@ -1,0 +1,39 @@
+{
+  "source": "close_gap.wav",
+  "sample_rate": 44100,
+  "fade_in_ms": 6,
+  "fade_out_ms": 6,
+  "output": "close_gap_filled.wav",
+  "refs": {
+    "cg_head": {
+      "file": "close_gap.wav",
+      "start": 1000,
+      "end": 12000
+    },
+    "bed_long": {
+      "file": "bed_wind.wav",
+      "start": 0,
+      "end": 88200
+    }
+  },
+  "regions": [
+    {
+      "id": "gap_A",
+      "start": 29300,
+      "end": 30000,
+      "material": {
+        "mode": "repeat_ref",
+        "ref_id": "cg_head"
+      }
+    },
+    {
+      "id": "gap_B",
+      "start": 30048,
+      "end": 30748,
+      "material": {
+        "mode": "repeat_ref",
+        "ref_id": "bed_long"
+      }
+    }
+  ]
+}

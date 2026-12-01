@@ -1,0 +1,68 @@
+{
+  "tool": "bedfill",
+  "sample_rate": 44100,
+  "seed": 16308,
+  "files": {
+    "main_recording": "wind_interview.wav",
+    "bed_long": "bed_wind.wav",
+    "bed_short": "bed_wind_short.wav",
+    "close_gap_recording": "close_gap.wav",
+    "demo_spec": "demo_spec.json",
+    "first_only_spec": "first_only_spec.json",
+    "close_gap_spec": "close_gap_spec.json"
+  },
+  "main": {
+    "file": "wind_interview.wav",
+    "frames": 132300,
+    "speeches": [
+      {
+        "id": "speech_1",
+        "placed_span": [
+          12800,
+          56800
+        ],
+        "replace_region": [
+          14918,
+          55390
+        ]
+      },
+      {
+        "id": "speech_2",
+        "placed_span": [
+          70000,
+          110000
+        ],
+        "replace_region": [
+          71451,
+          108573
+        ]
+      }
+    ],
+    "outputs": {
+      "full_filled": "wind_interview_filled.wav",
+      "full_zero_baseline": "wind_interview_filled_zerofill.wav",
+      "first_filled": "wind_interview_fill_first.wav",
+      "first_zero_baseline": "wind_interview_fill_first_zerofill.wav"
+    }
+  },
+  "close_gap": {
+    "file": "close_gap.wav",
+    "frames": 70560,
+    "regions": {
+      "gap_A": [
+        29300,
+        30000
+      ],
+      "gap_B": [
+        30048,
+        30748
+      ]
+    },
+    "protected_gap": [
+      30000,
+      30048
+    ],
+    "protected_gap_samples": 48,
+    "output": "close_gap_filled.wav"
+  }
+}

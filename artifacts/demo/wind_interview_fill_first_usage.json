@@ -1,0 +1,73 @@
+{
+  "tool": "bedfill",
+  "schema": "bedfill-usage-v1",
+  "spec": "/Users/sunmengmeng/works/gsb2/tasks/16308/repo/artifacts/demo/first_only_spec.json",
+  "source": "/Users/sunmengmeng/works/gsb2/tasks/16308/repo/artifacts/demo/wind_interview.wav",
+  "sample_rate": 44100,
+  "source_frames": 132300,
+  "note": "pieces 是逐段精确拷贝映射: dest_* 相对替换区起点, ref_* 是源文件帧下标; boundaries 记录重新取料(重复/拼接/循环)的落点, absolute_sample 是输出 wav 中的绝对帧位置。左右声道在同一次切片拷贝中成对保留。",
+  "regions": [
+    {
+      "id": "speech_1",
+      "start_sample": 14918,
+      "end_sample": 55390,
+      "start_seconds": 0.3382766439909297,
+      "end_seconds": 1.2560090702947846,
+      "length_samples": 40472,
+      "fade_in_ms_requested": 22.0,
+      "fade_out_ms_requested": 34.0,
+      "fade_in_samples_actual": 970,
+      "fade_out_samples_actual": 1499,
+      "material_rule": "repeat_ref:bed_short (段长 16000 样本, 循环铺满 40472 样本)",
+      "pieces": [
+        {
+          "seq": 0,
+          "ref_id": "bed_short",
+          "ref_path": "/Users/sunmengmeng/works/gsb2/tasks/16308/repo/artifacts/demo/bed_wind_short.wav",
+          "ref_start": 0,
+          "ref_end": 16000,
+          "dest_start": 0,
+          "dest_end": 16000,
+          "pass_index": 0,
+          "kind": "direct"
+        },
+        {
+          "seq": 1,
+          "ref_id": "bed_short",
+          "ref_path": "/Users/sunmengmeng/works/gsb2/tasks/16308/repo/artifacts/demo/bed_wind_short.wav",
+          "ref_start": 0,
+          "ref_end": 16000,
+          "dest_start": 16000,
+          "dest_end": 32000,
+          "pass_index": 1,
+          "kind": "repeat"
+        },
+        {
+          "seq": 2,
+          "ref_id": "bed_short",
+          "ref_path": "/Users/sunmengmeng/works/gsb2/tasks/16308/repo/artifacts/demo/bed_wind_short.wav",
+          "ref_start": 0,
+          "ref_end": 8472,
+          "dest_start": 32000,
+          "dest_end": 40472,
+          "pass_index": 2,
+          "kind": "repeat"
+        }
+      ],
+      "restart_and_join_positions": [
+        {
+          "dest_offset": 16000,
+          "absolute_sample": 30918,
+          "ref_id": "bed_short",
+          "kind": "repeat"
+        },
+        {
+          "dest_offset": 32000,
+          "absolute_sample": 46918,
+          "ref_id": "bed_short",
+          "kind": "repeat"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,168 @@
+{
+  "tool": "bedfill",
+  "schema": "bedfill-diff-v1",
+  "source": "/Users/sunmengmeng/works/gsb2/tasks/16308/repo/artifacts/demo/close_gap.wav",
+  "sample_rate": 44100,
+  "frames_original": 70560,
+  "frames_filled": 70560,
+  "length_preserved": true,
+  "allowed_change_ranges": [
+    {
+      "start": 29300,
+      "end": 30000,
+      "frames": 700
+    },
+    {
+      "start": 30048,
+      "end": 30748,
+      "frames": 700
+    }
+  ],
+  "actual_changed_runs": [
+    {
+      "start": 29301,
+      "end": 29998
+    },
+    {
+      "start": 30051,
+      "end": 30745
+    }
+  ],
+  "changed_frame_count": 1391,
+  "all_changes_inside_allowed_ranges": true,
+  "max_abs_sample_diff_vs_original": 27876,
+  "regions": [
+    {
+      "id": "gap_A",
+      "allowed_range": {
+        "start": 29300,
+        "end": 30000
+      },
+      "length_samples": 700,
+      "seams": [
+        {
+          "side": "left",
+          "boundary_between_frames": [
+            29299,
+            29300
+          ],
+          "cut_sample": 29300,
+          "cut_seconds": 0.664399,
+          "original": {
+            "cut_sample": 29300,
+            "max_abs_delta": 405,
+            "left_channel_delta": 405,
+            "right_channel_delta": 372
+          },
+          "filled_bed": {
+            "cut_sample": 29300,
+            "max_abs_delta": 405,
+            "left_channel_delta": 405,
+            "right_channel_delta": 372
+          },
+          "zero_fill": {
+            "cut_sample": 29300,
+            "max_abs_delta": 24034,
+            "left_channel_delta": 22373,
+            "right_channel_delta": 24034
+          },
+          "filled_smoother_than_zero": true
+        },
+        {
+          "side": "right",
+          "boundary_between_frames": [
+            29999,
+            30000
+          ],
+          "cut_sample": 30000,
+          "cut_seconds": 0.680272,
+          "original": {
+            "cut_sample": 30000,
+            "max_abs_delta": 176,
+            "left_channel_delta": 176,
+            "right_channel_delta": 128
+          },
+          "filled_bed": {
+            "cut_sample": 30000,
+            "max_abs_delta": 176,
+            "left_channel_delta": 176,
+            "right_channel_delta": 128
+          },
+          "zero_fill": {
+            "cut_sample": 30000,
+            "max_abs_delta": 6137,
+            "left_channel_delta": 4446,
+            "right_channel_delta": 6137
+          },
+          "filled_smoother_than_zero": true
+        }
+      ]
+    },
+    {
+      "id": "gap_B",
+      "allowed_range": {
+        "start": 30048,
+        "end": 30748
+      },
+      "length_samples": 700,
+      "seams": [
+        {
+          "side": "left",
+          "boundary_between_frames": [
+            30047,
+            30048
+          ],
+          "cut_sample": 30048,
+          "cut_seconds": 0.681361,
+          "original": {
+            "cut_sample": 30048,
+            "max_abs_delta": 51,
+            "left_channel_delta": 16,
+            "right_channel_delta": 51
+          },
+          "filled_bed": {
+            "cut_sample": 30048,
+            "max_abs_delta": 51,
+            "left_channel_delta": 16,
+            "right_channel_delta": 51
+          },
+          "zero_fill": {
+            "cut_sample": 30048,
+            "max_abs_delta": 1073,
+            "left_channel_delta": 1073,
+            "right_channel_delta": 481
+          },
+          "filled_smoother_than_zero": true
+        },
+        {
+          "side": "right",
+          "boundary_between_frames": [
+            30747,
+            30748
+          ],
+          "cut_sample": 30748,
+          "cut_seconds": 0.697234,
+          "original": {
+            "cut_sample": 30748,
+            "max_abs_delta": 1012,
+            "left_channel_delta": 972,
+            "right_channel_delta": 1012
+          },
+          "filled_bed": {
+            "cut_sample": 30748,
+            "max_abs_delta": 1012,
+            "left_channel_delta": 972,
+            "right_channel_delta": 1012
+          },
+          "zero_fill": {
+            "cut_sample": 30748,
+            "max_abs_delta": 1799,
+            "left_channel_delta": 1799,
+            "right_channel_delta": 77
+          },
+          "filled_smoother_than_zero": true
+        }
+      ]
+    }
+  ]
+}
