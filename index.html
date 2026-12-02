@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>轮值圆盘核对页</title>
+<style>
+  :root{
+    --day-fill:#e8effc; --day-stroke:#7a9bd6;
+    --obs-fill:#ffe6bf; --obs-stroke:#d69a3a;
+    --seg-fill:#cfe8d4;
+    --start-fill:#7cc47f; --end-actual:#e07b39; --end-numbered:#8e5fc0;
+    --sel-stroke:#d62728;
+  }
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;background:#f6f7f9;color:#222}
+  header{padding:12px 20px;background:#2f3b52;color:#fff}
+  header h1{font-size:18px;margin:0}
+  header p{margin:4px 0 0;font-size:12px;opacity:.85}
+  main{display:flex;flex-wrap:wrap;gap:16px;padding:16px 20px;align-items:flex-start}
+  .card{background:#fff;border:1px solid #dde1e7;border-radius:8px;padding:12px 14px}
+  .dials{display:flex;gap:16px;flex-wrap:wrap}
+  .dial-box{text-align:center}
+  .dial-box h3{margin:4px 0 2px;font-size:15px}
+  .dial-box .sub{font-size:12px;color:#666;margin-bottom:6px}
+  svg{display:block;margin:0 auto;background:#fbfbfd;border:1px solid #e3e6eb;border-radius:8px}
+  .panel{display:flex;flex-direction:column;gap:12px;flex:1;min-width:340px;max-width:560px}
+  h2{font-size:14px;margin:0 0 8px;border-bottom:1px solid #eee;padding-bottom:4px}
+  .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0;font-size:13px}
+  button{font-size:13px;padding:4px 12px;border:1px solid #b9c2cf;background:#fff;border-radius:5px;cursor:pointer}
+  button:hover{background:#eef2f8}
+  button.primary{background:#2f6fd0;border-color:#2f6fd0;color:#fff}
+  button.primary:hover{background:#265cad}
+  input[type=text],input[type=number]{font-size:13px;padding:3px 6px;border:1px solid #b9c2cf;border-radius:5px}
+  select{font-size:13px;padding:3px 4px;border:1px solid #b9c2cf;border-radius:5px}
+  .chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}
+  .chip{padding:2px 7px;border-radius:10px;border:1px solid var(--day-stroke);background:var(--day-fill);cursor:pointer;user-select:none}
+  .chip.obs{border-color:var(--obs-stroke);background:var(--obs-fill)}
+  .chip.sel{outline:2px solid var(--sel-stroke)}
+  .chip.inseg{box-shadow:inset 0 0 0 2px #5aa86a}
+  .chip.marked{text-decoration:line-through;color:#b03a3a}
+  .lap-tag{font-weight:bold;color:#2f3b52;margin-right:2px}
+  .result{font-size:13px;line-height:1.7}
+  .result b.endA{color:var(--end-actual)}
+  .result b.endN{color:var(--end-numbered)}
+  .legend{font-size:12px;color:#555;line-height:1.8}
+  .sw{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin:0 3px 0 8px;border:1px solid #999}
+  .diff-ok{color:#2a7d2a;font-size:13px}
+  .diff-bad{color:#b03a3a;font-size:13px;line-height:1.6}
+  textarea{width:100%;font-size:12px;font-family:ui-monospace,Menlo,monospace;border:1px solid #ccd2da;border-radius:5px;padding:6px}
+  .muted{color:#777;font-size:12px}
+  .mark-on{text-decoration:line-through;color:#b03a3a}
+</style>
+</head>
+<body>
+<header>
+  <h1>轮值圆盘核对页（16 日一轮 · 可插观察格）</h1>
+  <p>两班各用一套刻度原点与读向看同一实际次序；点任意一侧的格，两侧同步定位到同一实际位置。</p>
+</header>
+
+<main>
+  <section class="dials">
+    <div class="card dial-box">
+      <h3>班 A</h3>
+      <div class="sub" id="capA"></div>
+      <svg id="dialA" width="440" height="440" viewBox="0 0 440 440"></svg>
+      <div class="row" style="justify-content:center">
+        原点 <select id="originA"></select>
+        读向 <select id="dirA"><option value="1">顺时针</option><option value="-1">逆时针</option></select>
+      </div>
+    </div>
+    <div class="card dial-box">
+      <h3>班 B</h3>
+      <div class="sub" id="capB"></div>
+      <svg id="dialB" width="440" height="440" viewBox="0 0 440 440"></svg>
+      <div class="row" style="justify-content:center">
+        原点 <select id="originB"></select>
+        读向 <select id="dirB"><option value="1">顺时针</option><option value="-1">逆时针</option></select>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="card">
+      <h2>圈序与实走次序（要求 1）</h2>
+      <div class="row">当前圈：<b id="curLap"></b>
+        <button id="btnNextLap">末尾交到下一圈 →</button>
+        <button id="btnExample">载入自带示例（要求 5）</button>
+      </div>
+      <div class="row muted">内环 = 当前圈，外环 = 下一圈；每格都标所属圈，交圈后仍算对所属圈（要求 2）。</div>
+      <div class="chips" id="orderChips"></div>
+      <div class="legend">
+        <span class="sw" style="background:var(--day-fill)"></span>编号日
+        <span class="sw" style="background:var(--obs-fill)"></span>观察格
+        <span class="sw" style="background:var(--start-fill)"></span>记录起点
+        <span class="sw" style="background:var(--end-actual)"></span>按实际格数止
+        <span class="sw" style="background:var(--end-numbered)"></span>按编号日数止
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>选中格 / 划线（要求 2、3）</h2>
+      <div class="row">选中：<b id="selInfo">（点圆盘或次序表任意一格）</b></div>
+      <div class="row">
+        <button id="btnSetStart">将选中格设为记录起点</button>
+        <button id="btnMark">划线 / 取消划线</button>
+      </div>
+      <div class="row muted">划线按“圈+格身份”记账：改下一圈插格不会把上一圈的划线挪到同号日。</div>
+      <div class="row">已有划线：<span id="markList" class="muted">无</span></div>
+    </div>
+
+    <div class="card">
+      <h2>连续记录段 · 两种计长（要求 4）</h2>
+      <div class="row">起点：<b id="segStartInfo"></b>
+        长度 <input type="number" id="segLen" min="1" max="60" value="3" style="width:56px"> 格/日
+      </div>
+      <div class="result" id="segResult"></div>
+      <div class="row">
+        <button class="primary" id="btnExportJson">导出 JSON</button>
+        <button id="btnExportTxt">导出文本</button>
+      </div>
+      <textarea id="exportOut" rows="6" readonly placeholder="导出结果显示在这里，可复制核对"></textarea>
+    </div>
+
+    <div class="card">
+      <h2>插格排法（要求 1、3）</h2>
+      <div class="row">当前圈（圈<span id="cfgLapNow"></span>）插格位置：<b id="cfgNowShow"></b></div>
+      <div class="row">
+        编辑圈 <input type="number" id="cfgLap" min="1" style="width:56px">
+        在哪些编号日后插观察格：<input type="text" id="cfgIns" placeholder="如 16 或 4,16" style="width:110px">
+        <button id="btnApplyCfg" class="primary">应用</button>
+      </div>
+      <div class="row muted">留空 = 不插。可填 1–16，逗号分隔；观察格有自己的身份，下一天仍接下个编号。</div>
+      <div id="diffOut" class="row"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const DAYS = 16;
+
+/* ---------- 状态 ---------- */
+const state = {
+  currentLap: 1,
+  // 每圈插格位置：在哪些编号日之后插入一个观察格
+  lapConfigs: { 1: [16], 2: [16] },
+  shifts: {
+    A: { origin: 1, dir: 1  },   // 班A：1号在顶，顺时针
+    B: { origin: 9, dir: -1 },   // 班B：9号在顶，逆时针
+  },
+  selected: null,                // "L1:D15" / "L2:O16"
+  marks: new Set(),              // 划线，键 = 圈+格身份，与位置无关
+  seg: { start: "L1:D15", length: 3 },
+};
+
+/* ---------- 基本模型 ---------- */
+function getLapConfig(lap){
+  for(let l = 1; l <= lap; l++){
+    if(!state.lapConfigs[l]) state.lapConfigs[l] = state.lapConfigs[l-1].slice();
+  }
+  return state.lapConfigs[lap];
+}
+// 一圈的格序列：编号日 1..16，指定编号后紧跟一个观察格
+function makeCells(lap, insArr){
+  const ins = new Set(insArr);
+  const cells = [];
+  for(let d = 1; d <= DAYS; d++){
+    cells.push({ lap, kind:"D", num:d, id:"D"+d });
+    if(ins.has(d)) cells.push({ lap, kind:"O", num:d, id:"O"+d });
+  }
+  return cells;
+}
+const lapCells = lap => makeCells(lap, getLapConfig(lap));
+const keyOf  = c => `L${c.lap}:${c.id}`;
+function parseKey(k){
+  const m = /^L(\d+):(D|O)(\d+)$/.exec(k);
+  return m ? { lap:+m[1], kind:m[2], num:+m[3], id:m[2]+m[3] } : null;
+}
+const labelOf = c => c.kind === "D" ? `第${c.num}号` : `察(${c.num}后)`;
+const fullOf  = c => `圈${c.lap}·${labelOf(c)}`;
+
+/* 从 startKey 起逐格向前走，countFn 决定哪类格计入长度（起点算第 1 格） */
+function walk(startKey, length, countFn){
+  const s = parseKey(startKey);
+  if(!s) return null;
+  let lap = s.lap, cells = lapCells(lap);
+  let idx = cells.findIndex(c => c.id === s.id);
+  if(idx < 0) return null;
+  const path = []; let count = 0;
+  while(true){
+    const c = cells[idx];
+    path.push(c);
+    if(countFn(c)) count++;
+    if(count >= length) break;
+    idx++;
+    if(idx >= cells.length){ lap++; cells = lapCells(lap); idx = 0; }
+    if(path.length > 1000) break; // 保险
+  }
+  return { end: path[path.length-1], path };
+}
+function computeSegment(){
+  const { start, length } = state.seg;
+  if(!start || !(length >= 1)) return null;
+  const actual   = walk(start, length, () => true);          // 实际格数：观察格也算
+  const numbered = walk(start, length, c => c.kind === "D"); // 编号日数：观察格不计
+  if(!actual || !numbered) return null;
+  return { actual, numbered };
+}
+
+/* ---------- 渲染：圆盘 ---------- */
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs){ const e = document.createElementNS(NS, tag); for(const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+function arcPath(cx, cy, r0, r1, a0, a1){
+  const p = (r,a) => [cx + r*Math.sin(a), cy - r*Math.cos(a)];
+  const [x0,y0] = p(r1,a0), [x1,y1] = p(r1,a1), [x2,y2] = p(r0,a1), [x3,y3] = p(r0,a0);
+  const large = (a1 - a0) > Math.PI ? 1 : 0;
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r1} ${r1} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)} ` +
+         `L${x2.toFixed(2)} ${y2.toFixed(2)} A${r0} ${r0} 0 ${large} 0 ${x3.toFixed(2)} ${y3.toFixed(2)} Z`;
+}
+
+let segInfo = null; // 当前计算出的记录段
+function renderDial(svgId, shift){
+  const svg = document.getElementById(svgId);
+  svg.innerHTML = "";
+  const cx = 220, cy = 220;
+  const rings = [
+    { lap: state.currentLap,     r0: 112, r1: 182 },
+    { lap: state.currentLap + 1, r0: 187, r1: 216 },
+  ];
+  const segKeys  = new Set(segInfo ? segInfo.numbered.path.map(keyOf) : []);
+  const startKey = state.seg.start;
+  const endAKey  = segInfo ? keyOf(segInfo.actual.end)   : null;
+  const endNKey  = segInfo ? keyOf(segInfo.numbered.end) : null;
+
+  for(const ring of rings){
+    const cells = lapCells(ring.lap);
+    const n = cells.length, step = 2*Math.PI / n, gap = step * 0.04;
+    let originIdx = cells.findIndex(c => c.kind === "D" && c.num === shift.origin);
+    if(originIdx < 0) originIdx = 0;
+    cells.forEach((c, i) => {
+      const mid = shift.dir * (i - originIdx) * step;   // 0=顶，顺时针为正
+      const a0 = mid - step/2 + gap, a1 = mid + step/2 - gap;
+      const k = keyOf(c);
+      let fill = c.kind === "O" ? "var(--obs-fill)" : "var(--day-fill)";
+      if(segKeys.has(k)) fill = "var(--seg-fill)";
+      if(k === startKey) fill = "var(--start-fill)";
+      const path = el("path", {
+        d: arcPath(cx, cy, ring.r0, ring.r1, a0, a1),
+        fill, stroke: c.kind === "O" ? "var(--obs-stroke)" : "var(--day-stroke)",
+        "stroke-width": 1, style: "cursor:pointer",
+      });
+      if(k === state.selected){ path.setAttribute("stroke", "var(--sel-stroke)"); path.setAttribute("stroke-width", 3); }
+      if(k === endAKey){ path.setAttribute("stroke", "var(--end-actual)");   path.setAttribute("stroke-width", 4); }
+      if(k === endNKey){ path.setAttribute("stroke", "var(--end-numbered)"); path.setAttribute("stroke-width", 4); }
+      path.addEventListener("click", () => { state.selected = k; renderAll(); });
+      const title = el("title", {}); title.textContent = `${fullOf(c)}（班${svgId === "dialA" ? "A" : "B"}视角）`;
+      path.appendChild(title);
+      svg.appendChild(path);
+
+      const rm = (ring.r0 + ring.r1) / 2;
+      const tx = cx + rm*Math.sin(mid), ty = cy - rm*Math.cos(mid);
+      const t = el("text", {
+        x: tx.toFixed(1), y: (ty+4).toFixed(1), "text-anchor": "middle",
+        "font-size": ring.r1 - ring.r0 > 50 ? 13 : 10,
+        "pointer-events": "none", "font-weight": c.kind === "O" ? "bold" : "normal",
+      });
+      t.textContent = c.kind === "O" ? "察" : String(c.num);
+      if(state.marks.has(k)){ t.setAttribute("text-decoration", "line-through"); t.setAttribute("fill", "#b03a3a"); }
+      svg.appendChild(t);
+    });
+  }
+  // 中心：当前圈号
+  const c1 = el("text", { x: cx, y: cy - 4, "text-anchor": "middle", "font-size": 22, "font-weight": "bold", fill: "#2f3b52" });
+  c1.textContent = `圈${state.currentLap}`;
+  const c2 = el("text", { x: cx, y: cy + 18, "text-anchor": "middle", "font-size": 11, fill: "#777" });
+  c2.textContent = `外环=圈${state.currentLap + 1}`;
+  svg.appendChild(c1); svg.appendChild(c2);
+}
+
+/* ---------- 渲染：实走次序 chips ---------- */
+function renderOrder(){
+  const box = document.getElementById("orderChips");
+  box.innerHTML = "";
+  const segKeys = new Set(segInfo ? segInfo.numbered.path.map(keyOf) : []);
+  const lastLap = segInfo ? segInfo.numbered.end.lap : state.currentLap + 1;
+  for(let lap = state.currentLap; lap <= Math.max(state.currentLap + 1, lastLap); lap++){
+    const tag = document.createElement("span");
+    tag.className = "lap-tag"; tag.textContent = `圈${lap}：`;
+    box.appendChild(tag);
+    for(const c of lapCells(lap)){
+      const chip = document.createElement("span");
+      const k = keyOf(c);
+      chip.className = "chip" + (c.kind === "O" ? " obs" : "")
+        + (k === state.selected ? " sel" : "")
+        + (segKeys.has(k) ? " inseg" : "")
+        + (state.marks.has(k) ? " marked" : "");
+      chip.textContent = c.kind === "O" ? `察${c.num}后` : c.num;
+      chip.title = fullOf(c);
+      chip.addEventListener("click", () => { state.selected = k; renderAll(); });
+      box.appendChild(chip);
+    }
+    const arrow = document.createElement("span");
+    arrow.textContent = "⟶"; arrow.className = "muted";
+    box.appendChild(arrow);
+  }
+}
+
+/* ---------- 渲染：面板 ---------- */
+function renderPanel(){
+  document.getElementById("curLap").textContent = `圈${state.currentLap}`;
+  document.getElementById("cfgLapNow").textContent = state.currentLap;
+  const nowIns = getLapConfig(state.currentLap);
+  document.getElementById("cfgNowShow").textContent = nowIns.length ? nowIns.join("、") + " 号后" : "（无插格）";
+
+  const sel = state.selected ? parseKey(state.selected) : null;
+  document.getElementById("selInfo").textContent = sel ? fullOf(sel) : "（点圆盘或次序表任意一格）";
+
+  const marks = [...state.marks].sort();
+  document.getElementById("markList").textContent = marks.length ? marks.map(k => fullOf(parseKey(k))).join("；") : "无";
+
+  // 记录段结果
+  const s = parseKey(state.seg.start);
+  document.getElementById("segStartInfo").textContent = s ? fullOf(s) : "（未设）";
+  const out = document.getElementById("segResult");
+  if(segInfo){
+    const a = segInfo.actual, n = segInfo.numbered;
+    out.innerHTML =
+      `① 按<b>实际格数</b>（观察格计入）：止于 <b class="endA">${fullOf(a.end)}</b>` +
+      `　路径 ${a.path.map(fullOf).join(" → ")}<br>` +
+      `② 按<b>编号日数</b>（观察格不计）：止于 <b class="endN">${fullOf(n.end)}</b>` +
+      `　路径 ${n.path.map(fullOf).join(" → ")}`;
+  } else {
+    out.textContent = "请先设置起点与长度。";
+  }
+  updateDiff();
+}
+
+/* ---------- 排法对比：编辑圈草稿 vs 现排法（要求 3） ---------- */
+function parseIns(text){
+  if(!text.trim()) return [];
+  const arr = text.split(/[,，、\s]+/).filter(Boolean).map(Number);
+  if(arr.some(v => !Number.isInteger(v) || v < 1 || v > DAYS)) return null;
+  return [...new Set(arr)].sort((x, y) => x - y);
+}
+function updateDiff(){
+  const lap = +document.getElementById("cfgLap").value || state.currentLap + 1;
+  const draft = parseIns(document.getElementById("cfgIns").value);
+  const box = document.getElementById("diffOut");
+  if(draft === null){ box.innerHTML = `<span class="diff-bad">插格位置格式有误（应为 1–16 的编号）。</span>`; return; }
+  const oldCells = lapCells(lap);
+  const newCells = makeCells(lap, draft);
+  const before = Array.from({length: lap - 1}, (_, i) => lapCells(i + 1).length).reduce((a, b) => a + b, 0);
+  let diff = null;
+  for(let i = 0; i < Math.max(oldCells.length, newCells.length); i++){
+    const a = oldCells[i] && oldCells[i].id, b = newCells[i] && newCells[i].id;
+    if(a !== b){ diff = { pos: i + 1, a, b }; break; }
+  }
+  if(!diff){
+    box.innerHTML = `<span class="diff-ok">草稿与现排法一致（圈${lap}，共 ${oldCells.length} 格）。</span>`;
+  } else {
+    const name = id => id ? (id[0] === "O" ? `察(${id.slice(1)}后)` : `第${id.slice(1)}号`) : "（无）";
+    box.innerHTML = `<span class="diff-bad">两套排法首次不同：圈${lap} 第 ${diff.pos} 位` +
+      `（全序列第 ${before + diff.pos} 格）—— 现排法为 ${name(diff.a)}，草稿为 ${name(diff.b)}。</span>`;
+  }
+}
+
+/* ---------- 导出（要求 4） ---------- */
+function exportData(){
+  if(!segInfo) return null;
+  const s = parseKey(state.seg.start);
+  return {
+    说明: "轮值记录段核对导出（16日一轮，观察格有独立身份）",
+    当前圈: state.currentLap,
+    起点: fullOf(s),
+    长度: state.seg.length,
+    按实际格数_观察格计入: {
+      止于: fullOf(segInfo.actual.end),
+      路径: segInfo.actual.path.map(fullOf),
+    },
+    按编号日数_观察格不计: {
+      止于: fullOf(segInfo.numbered.end),
+      路径: segInfo.numbered.path.map(fullOf),
+    },
+  };
+}
+function showExport(text){ document.getElementById("exportOut").value = text; }
+function download(filename, text){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "application/octet-stream" }));
+  a.download = filename; a.click(); URL.revokeObjectURL(a.href);
+}
+
+/* ---------- 渲染总入口 ---------- */
+function renderAll(){
+  segInfo = computeSegment();
+  document.getElementById("capA").textContent =
+    `原点 ${state.shifts.A.origin} 号 · ${state.shifts.A.dir > 0 ? "顺时针" : "逆时针"}`;
+  document.getElementById("capB").textContent =
+    `原点 ${state.shifts.B.origin} 号 · ${state.shifts.B.dir > 0 ? "顺时针" : "逆时针"}`;
+  renderDial("dialA", state.shifts.A);
+  renderDial("dialB", state.shifts.B);
+  renderOrder();
+  renderPanel();
+}
+
+/* ---------- 事件 ---------- */
+function fillOriginSelect(id, val){
+  const sel = document.getElementById(id);
+  for(let d = 1; d <= DAYS; d++){
+    const o = document.createElement("option");
+    o.value = d; o.textContent = d + " 号";
+    sel.appendChild(o);
+  }
+  sel.value = val;
+}
+fillOriginSelect("originA", state.shifts.A.origin);
+fillOriginSelect("originB", state.shifts.B.origin);
+document.getElementById("dirA").value = state.shifts.A.dir;
+document.getElementById("dirB").value = state.shifts.B.dir;
+document.getElementById("originA").addEventListener("change", e => { state.shifts.A.origin = +e.target.value; renderAll(); });
+document.getElementById("originB").addEventListener("change", e => { state.shifts.B.origin = +e.target.value; renderAll(); });
+document.getElementById("dirA").addEventListener("change", e => { state.shifts.A.dir = +e.target.value; renderAll(); });
+document.getElementById("dirB").addEventListener("change", e => { state.shifts.B.dir = +e.target.value; renderAll(); });
+
+document.getElementById("btnNextLap").addEventListener("click", () => {
+  state.currentLap++;
+  getLapConfig(state.currentLap + 1);
+  document.getElementById("cfgLap").value = state.currentLap + 1;
+  document.getElementById("cfgIns").value = getLapConfig(state.currentLap + 1).join(",");
+  renderAll();
+});
+
+document.getElementById("btnSetStart").addEventListener("click", () => {
+  if(!state.selected) return;
+  state.seg.start = state.selected;
+  renderAll();
+});
+document.getElementById("btnMark").addEventListener("click", () => {
+  if(!state.selected) return;
+  state.marks.has(state.selected) ? state.marks.delete(state.selected) : state.marks.add(state.selected);
+  renderAll();
+});
+document.getElementById("segLen").addEventListener("input", e => {
+  state.seg.length = Math.max(1, +e.target.value || 1);
+  renderAll();
+});
+
+document.getElementById("cfgLap").addEventListener("input", updateDiff);
+document.getElementById("cfgIns").addEventListener("input", updateDiff);
+document.getElementById("btnApplyCfg").addEventListener("click", () => {
+  const lap = +document.getElementById("cfgLap").value;
+  const draft = parseIns(document.getElementById("cfgIns").value);
+  if(!lap || lap < 1 || draft === null) return;
+  state.lapConfigs[lap] = draft;   // 划线按身份记账，不受此影响
+  renderAll();
+});
+
+document.getElementById("btnExportJson").addEventListener("click", () => {
+  const d = exportData(); if(!d) return;
+  const text = JSON.stringify(d, null, 2);
+  showExport(text);
+  download("轮值记录段核对.json", text);
+});
+document.getElementById("btnExportTxt").addEventListener("click", () => {
+  const d = exportData(); if(!d) return;
+  const text =
+    `轮值记录段核对（当前圈${d.当前圈}）\n` +
+    `起点：${d.起点}　长度：${d.长度}\n` +
+    `按实际格数（观察格计入）止于：${d.按实际格数_观察格计入.止于}\n` +
+    `  路径：${d.按实际格数_观察格计入.路径.join(" → ")}\n` +
+    `按编号日数（观察格不计）止于：${d.按编号日数_观察格不计.止于}\n` +
+    `  路径：${d.按编号日数_观察格不计.路径.join(" → ")}\n`;
+  showExport(text);
+  download("轮值记录段核对.txt", text);
+});
+
+/* 自带示例（要求 5）：第16号后插一格；从第15号数3格 */
+document.getElementById("btnExample").addEventListener("click", () => {
+  state.currentLap = 1;
+  state.lapConfigs = { 1: [16], 2: [16] };
+  state.seg = { start: "L1:D15", length: 3 };
+  state.selected = "L1:D15";
+  document.getElementById("segLen").value = 3;
+  document.getElementById("cfgLap").value = 2;
+  document.getElementById("cfgIns").value = "16";
+  renderAll();
+});
+
+/* ---------- 初始：即自带示例 ---------- */
+document.getElementById("cfgLap").value = state.currentLap + 1;
+document.getElementById("cfgIns").value = getLapConfig(state.currentLap + 1).join(",");
+state.selected = state.seg.start;
+renderAll();
+</script>
+</body>
+</html>
