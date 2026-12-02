@@ -1,0 +1,10 @@
+{
+  "name": "tree-ring-compare",
+  "version": "1.0.0",
+  "private": true,
+  "description": "年轮对照片：人工年轮数据跨量线同圈核查（纯静态网页）",
+  "scripts": {
+    "test": "node --test test/engine.test.js",
+    "serve": "python3 -m http.server 8000"
+  }
+}
