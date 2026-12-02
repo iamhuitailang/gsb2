@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>课堂调色打样演示</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; margin: 0; background: #f4f5f7; color: #222; }
+  header { background: #2f3b52; color: #fff; padding: 14px 24px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 0; font-size: 13px; opacity: .8; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  section { background: #fff; border-radius: 8px; padding: 16px 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  h2 { font-size: 16px; margin: 0 0 12px; border-left: 4px solid #2f3b52; padding-left: 8px; }
+  h3 { font-size: 14px; margin: 12px 0 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; margin: 6px 0; }
+  th, td { border: 1px solid #e0e0e0; padding: 5px 8px; text-align: left; }
+  th { background: #f0f2f5; }
+  button { background: #2f3b52; color: #fff; border: none; border-radius: 4px; padding: 5px 12px; font-size: 13px; cursor: pointer; margin: 2px 2px; }
+  button:hover { background: #43527a; }
+  button.ghost { background: #fff; color: #2f3b52; border: 1px solid #2f3b52; }
+  button.warn { background: #b3541e; }
+  button:disabled { background: #aaa; cursor: not-allowed; }
+  input, select { padding: 4px 6px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px; }
+  input[type=number] { width: 70px; }
+  .swatch { display: inline-block; width: 34px; height: 20px; border-radius: 3px; border: 1px solid #999; vertical-align: middle; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; }
+  .col { flex: 1; min-width: 320px; }
+  .muted { color: #777; font-size: 12px; }
+  .err { color: #b3261e; font-size: 13px; }
+  .ok { color: #1e7b34; font-size: 13px; }
+  .note { background: #fff8e6; border: 1px solid #ead9a0; border-radius: 4px; padding: 6px 10px; font-size: 13px; margin: 6px 0; }
+  .bad { background: #fdecea; border: 1px solid #f0b4ae; }
+  .delta-up { color: #b3261e; }
+  .delta-down { color: #1e5fb3; }
+  .mono { font-family: ui-monospace, Menlo, monospace; }
+  .cardhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .tag { font-size: 12px; background: #e8ecf4; border-radius: 10px; padding: 2px 8px; }
+  .tag.pin { background: #f7e3c8; }
+  .panel { border: 1px dashed #b9c2d4; border-radius: 6px; padding: 10px 12px; margin: 8px 0; background: #fafbfe; }
+</style>
+</head>
+<body>
+<header>
+  <h1>课堂调色打样演示</h1>
+  <p>每种色料三个数字（通道值），混合按用量加权平均。配法可版本化：打样卡可沿用新版，也可固定旧配法。</p>
+</header>
+<main>
+  <section id="sec-materials">
+    <h2>一、色团库</h2>
+    <div id="material-list"></div>
+    <h3>新建色团</h3>
+    <div class="panel" id="new-material-panel"></div>
+  </section>
+
+  <section id="sec-cards">
+    <h2>二、打样卡</h2>
+    <div class="row" id="card-list"></div>
+  </section>
+
+  <section id="sec-edit">
+    <h2>三、调整配法（生成新版本，先看影响再应用）</h2>
+    <div id="edit-area">
+      <span class="muted">在「色团库」中点击某个色团的「调整配法」。</span>
+      <button class="ghost" onclick="demoJia120()">演示：把甲改为 (120,0,0)</button>
+    </div>
+  </section>
+
+  <section id="sec-solver">
+    <h2>四、通道约束试配</h2>
+    <div id="solver-area"></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ================= 数据模型 =================
+ * 色团 material: { id, name, versions: [version] }
+ * version: { vid, kind:'base', color:[c1,c2,c3] }
+ *        | { vid, kind:'mix',  parts:[{mat, amount}] }
+ * 打样卡 card: { id, name, total, items:[{mat, amount}], pinned: null | {matId: vid} }
+ *   pinned 为 null 表示「沿用新版」；否则解析任何色团时优先用固定版本。
+ */
+let vidSeq = 1;
+function mkBase(name, color) {
+  return { id: "m" + vidSeq, name, versions: [{ vid: vidSeq++, kind: "base", color: color.slice() }] };
+}
+function mkMix(name, parts) {
+  const m = { id: "m" + vidSeq, name, versions: [] };
+  m.versions.push({ vid: vidSeq++, kind: "mix", parts: parts.map(p => ({ mat: p.mat, amount: p.amount })) });
+  return m;
+}
+
+const state = { materials: [], cards: [] };
+
+/* 内置示例：甲(90,0,0)、乙(0,60,0)，丙 = 1份甲 + 2份乙 = (30,40,0) */
+(function init() {
+  const jia = mkBase("甲", [90, 0, 0]);
+  const yi  = mkBase("乙", [0, 60, 0]);
+  const bing = mkMix("丙", [{ mat: jia.id, amount: 1 }, { mat: yi.id, amount: 2 }]);
+  state.materials.push(jia, yi, bing);
+  const pinAll = {};
+  state.materials.forEach(m => pinAll[m.id] = latestVer(m).vid);
+  state.cards.push(
+    { id: "cardA", name: "打样卡 A", total: 3, items: [{ mat: bing.id, amount: 3 }], pinned: null },
+    { id: "cardB", name: "打样卡 B", total: 3, items: [{ mat: bing.id, amount: 3 }], pinned: pinAll }
+  );
+})();
+
+/* ================= 核心计算 ================= */
+function matById(id) { return state.materials.find(m => m.id === id); }
+function latestVer(mat) { return mat.versions[mat.versions.length - 1]; }
+function verLabel(vid) { return "v" + vid; }
+
+/* 解析某色团在某张卡上应使用的版本；proposed 用于「预览未应用的新版」 */
+function resolveVer(mat, card, proposed) {
+  if (proposed && proposed.matId === mat.id) return proposed.ver;
+  if (card && card.pinned && card.pinned[mat.id] != null) {
+    return mat.versions.find(v => v.vid === card.pinned[mat.id]) || latestVer(mat);
+  }
+  return latestVer(mat);
+}
+
+/* 色团颜色 = 各成分按用量加权平均；seen 防止循环引用时无限递归 */
+function colorOf(matId, card, proposed, seen) {
+  seen = seen || new Set();
+  if (seen.has(matId)) return [0, 0, 0];
+  seen.add(matId);
+  const v = resolveVer(matById(matId), card, proposed);
+  if (v.kind === "base") return v.color.slice();
+  let sum = [0, 0, 0], tot = 0;
+  for (const p of v.parts) {
+    const c = colorOf(p.mat, card, proposed, seen);
+    for (let i = 0; i < 3; i++) sum[i] += p.amount * c[i];
+    tot += p.amount;
+  }
+  return tot > 0 ? sum.map(s => s / tot) : [0, 0, 0];
+}
+
+/* 展开成原色团后的份量比例（每 1 份该色团） */
+function expand(matId, card, proposed, seen) {
+  seen = seen || new Set();
+  if (seen.has(matId)) return {};
+  seen.add(matId);
+  const v = resolveVer(matById(matId), card, proposed);
+  if (v.kind === "base") return { [matId]: 1 };
+  const tot = v.parts.reduce((s, p) => s + p.amount, 0);
+  const out = {};
+  if (tot <= 0) return out;
+  for (const p of v.parts) {
+    const sub = expand(p.mat, card, proposed, seen);
+    for (const k in sub) out[k] = (out[k] || 0) + sub[k] * p.amount / tot;
+  }
+  return out;
+}
+
+function cardTotalAmount(card) { return card.items.reduce((s, it) => s + it.amount, 0); }
+
+function cardColor(card, proposed) {
+  const tot = cardTotalAmount(card);
+  if (tot <= 0) return [0, 0, 0];
+  const sum = [0, 0, 0];
+  for (const it of card.items) {
+    const c = colorOf(it.mat, card, proposed);
+    for (let i = 0; i < 3; i++) sum[i] += it.amount * c[i];
+  }
+  return sum.map(s => s / tot);
+}
+
+/* 卡片展开成原色团的实际份量 */
+function cardExpansion(card, proposed) {
+  const out = {};
+  for (const it of card.items) {
+    const sub = expand(it.mat, card, proposed);
+    for (const k in sub) out[k] = (out[k] || 0) + sub[k] * it.amount;
+  }
+  return out;
+}
+
+/* ================= 校验：循环引用 / 全零成分 ================= */
+function reachesZeroOrSelf(startId, targetId, proposed, seen) {
+  if (startId === targetId) return true;
+  if (seen.has(startId)) return false;
+  seen.add(startId);
+  const v = resolveVer(matById(startId), null, proposed);
+  if (v.kind !== "mix") return false;
+  return v.parts.some(p => reachesZeroOrSelf(p.mat, targetId, proposed, seen));
+}
+
+/* 返回 { errors:[], warnings:[] }，在应用前指出问题 */
+function validateVersion(matId, ver) {
+  const errors = [], warnings = [];
+  const proposed = { matId, ver };
+  if (ver.kind === "mix") {
+    const tot = ver.parts.reduce((s, p) => s + p.amount, 0);
+    if (ver.parts.length === 0) errors.push("配法没有任何成分。");
+    if (tot <= 0) errors.push("各成分份量之和为零，无法平均。");
+    for (const p of ver.parts) {
+      const name = matById(p.mat) ? matById(p.mat).name : p.mat;
+      if (p.amount <= 0) warnings.push("成分「" + name + "」份量为 0，实际不起作用。");
+      /* 拐回来引用自己 */
+      if (reachesZeroOrSelf(p.mat, matId, proposed, new Set())) {
+        errors.push("成分「" + name + "」会绕回引用「" + matById(matId).name + "」自身，形成循环。");
+        continue;
+      }
+      /* 成分展开后全为零 */
+      const c = colorOf(p.mat, null, proposed);
+      if (c.every(x => x === 0)) warnings.push("成分「" + name + "」三个通道全为零 (0,0,0)。");
+    }
+  } else {
+    if (ver.color.every(x => x === 0)) warnings.push("该色团三个通道全为零 (0,0,0)。");
+    if (ver.color.some(x => x < 0)) errors.push("通道值不能为负。");
+  }
+  return { errors, warnings };
+}
+
+/* ================= 影响分析 =================
+ * 调整 matId 为 newVer 后：列出所有受影响终色（卡），
+ * 并找出每张卡「变化最大的一路」引用路径。
+ */
+function enumeratePaths(card, targetId, proposed) {
+  const out = [];
+  for (const it of card.items) {
+    (function walk(id, weight, path) {
+      if (id === targetId) { out.push({ path: path.slice(), weight }); return; }
+      const v = resolveVer(matById(id), card, proposed);
+      if (v.kind !== "mix") return;
+      const tot = v.parts.reduce((s, p) => s + p.amount, 0);
+      if (tot <= 0) return;
+      for (const p of v.parts) walk(p.mat, weight * p.amount / tot, path.concat(p.mat));
+    })(it.mat, it.amount, [it.mat]);
+  }
+  return out;
+}
+
+function impactOfEdit(matId, newVer) {
+  const proposed = { matId, ver: newVer };
+  const dTarget = [0, 1, 2].map(i => colorOf(matId, null, proposed)[i] - colorOf(matId, null, null)[i]);
+  const results = [];
+  for (const card of state.cards) {
+    if (card.pinned) {
+      results.push({ card, affected: false, reason: "已固定旧配法，不受影响" });
+      continue;
+    }
+    const oldC = cardColor(card, null), newC = cardColor(card, proposed);
+    const delta = newC.map((v, i) => v - oldC[i]);
+    if (Math.max(...delta.map(Math.abs)) < 1e-9) {
+      results.push({ card, affected: false, reason: "不引用该色团" });
+      continue;
+    }
+    /* 每一路径对卡色的改变 = (路径有效份量 / 卡总份量) × 目标色团变化量 */
+    const tot = cardTotalAmount(card);
+    const paths = enumeratePaths(card, matId, proposed).map(p => {
+      const d = dTarget.map(x => x * p.weight / tot);
+      return { path: p.path, weight: p.weight, delta: d, score: Math.max(...d.map(Math.abs)) };
+    });
+    paths.sort((a, b) => b.score - a.score);
+    results.push({ card, affected: true, oldC, newC, delta, maxPath: paths[0] || null });
+  }
+  return results;
+}
+
+/* ================= 渲染辅助 ================= */
+function fmt(n) {
+  const r = Math.round(n * 100) / 100;
+  return Number.isInteger(r) ? String(r) : r.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+}
+function fmtColor(c) { return "(" + c.map(fmt).join(", ") + ")"; }
+function swatch(c) {
+  const cl = c.map(x => Math.max(0, Math.min(255, Math.round(x))));
+  return '<span class="swatch" style="background:rgb(' + cl.join(",") + ')"></span>';
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch])); }
+function expandText(matId, card) {
+  const ex = expand(matId, card, null);
+  return Object.keys(ex).map(k => matById(k).name + " " + fmt(ex[k]) + " 份").join("，");
+}
+
+/* ================= 渲染：色团库 ================= */
+function renderMaterials() {
+  let html = "<table><tr><th>色团</th><th>最新配法</th><th>颜色</th><th>展开成原色团（每 1 份）</th><th>版本</th><th>操作</th></tr>";
+  for (const m of state.materials) {
+    const v = latestVer(m);
+    const recipe = v.kind === "base"
+      ? "预置色 " + fmtColor(v.color)
+      : v.parts.map(p => fmt(p.amount) + " 份 " + matById(p.mat).name).join(" + ");
+    html += "<tr><td><b>" + esc(m.name) + "</b></td><td>" + esc(recipe) + "</td>"
+      + "<td>" + swatch(colorOf(m.id, null, null)) + " " + fmtColor(colorOf(m.id, null, null)) + "</td>"
+      + "<td>" + esc(expandText(m.id, null)) + "</td>"
+      + "<td>" + m.versions.map(x => verLabel(x.vid)).join(" → ") + "</td>"
+      + '<td><button class="ghost" onclick="startEdit(\'' + m.id + "')\">调整配法</button></td></tr>";
+  }
+  html += "</table>";
+  document.getElementById("material-list").innerHTML = html;
+}
+
+/* 新建色团表单 */
+let newMatParts = [];
+function renderNewMaterial() {
+  const opts = state.materials.map(m => '<option value="' + m.id + '">' + esc(m.name) + "</option>").join("");
+  let rows = newMatParts.map((p, i) =>
+    '<div>份量 <input type="number" step="any" min="0" value="' + p.amount + '" onchange="newMatParts[' + i + '].amount=parseFloat(this.value)||0"> '
+    + '<select onchange="newMatParts[' + i + '].mat=this.value">' + opts.replace('value="' + p.mat + '"', 'value="' + p.mat + '" selected') + "</select>"
+    + ' <button class="ghost" onclick="newMatParts.splice(' + i + ',1);renderNewMaterial()">删</button></div>'
+  ).join("");
+  document.getElementById("new-material-panel").innerHTML =
+    '名称 <input id="nm-name" placeholder="如：丁"> '
+    + '类型 <select id="nm-kind" onchange="renderNewMaterial()">'
+    + '<option value="base">预置色</option><option value="mix"' + (window._nmKind === "mix" ? " selected" : "") + ">混配</option></select>"
+    + '<div id="nm-body" style="margin-top:6px"></div>'
+    + '<div style="margin-top:6px"><button onclick="createMaterial()">创建色团</button> <span id="nm-msg"></span></div>';
+  const kind = document.getElementById("nm-kind").value;
+  window._nmKind = kind;
+  document.getElementById("nm-body").innerHTML = kind === "base"
+    ? '通道值 <input type="number" step="any" id="nm-c1" value="0"> <input type="number" step="any" id="nm-c2" value="0"> <input type="number" step="any" id="nm-c3" value="0">'
+    : rows + '<button class="ghost" onclick="newMatParts.push({mat:state.materials[0].id,amount:1});renderNewMaterial()">+ 加成分</button>';
+}
+function createMaterial() {
+  const name = document.getElementById("nm-name").value.trim();
+  const msg = document.getElementById("nm-msg");
+  if (!name) { msg.innerHTML = '<span class="err">请填写名称。</span>'; return; }
+  if (state.materials.some(m => m.name === name)) { msg.innerHTML = '<span class="err">名称已存在。</span>'; return; }
+  let m;
+  if (document.getElementById("nm-kind").value === "base") {
+    m = mkBase(name, [1, 2, 3].map(i => parseFloat(document.getElementById("nm-c" + i).value) || 0));
+  } else {
+    if (!newMatParts.length) { msg.innerHTML = '<span class="err">至少一个成分。</span>'; return; }
+    m = mkMix(name, newMatParts);
+  }
+  const chk = validateVersion(m.id, latestVer(m));
+  if (chk.errors.length) { msg.innerHTML = '<span class="err">' + chk.errors.map(esc).join("<br>") + "</span>"; return; }
+  state.materials.push(m);
+  newMatParts = [];
+  renderAll();
+}
+
+/* ================= 渲染：打样卡 ================= */
+function renderCards() {
+  document.getElementById("card-list").innerHTML = state.cards.map((card, ci) => {
+    const col = cardColor(card, null);
+    const tot = cardTotalAmount(card);
+    const ex = cardExpansion(card, null);
+    const exText = Object.keys(ex).map(k => matById(k).name + " " + fmt(ex[k]) + " 份").join("，") || "（无）";
+    const pinTag = card.pinned
+      ? '<span class="tag pin">已固定旧配法：' + Object.keys(card.pinned).map(id => matById(id).name + "@" + verLabel(card.pinned[id])).join("，") + "</span>"
+      : '<span class="tag">沿用新版</span>';
+    let items = "<table><tr><th>色团</th><th>份量</th><th>展开</th><th></th></tr>";
+    card.items.forEach((it, ii) => {
+      items += "<tr><td>" + esc(matById(it.mat).name) + "</td><td>" + fmt(it.amount) + "</td>"
+        + "<td>" + esc(expandText(it.mat, card)) + "</td>"
+        + '<td><button class="ghost" onclick="startReplace(' + ci + "," + ii + ')">替换</button></td></tr>';
+    });
+    items += "</table>";
+    const totWarn = Math.abs(tot - card.total) > 1e-9
+      ? '<div class="note bad">实际总份量 ' + fmt(tot) + " ≠ 要求 " + fmt(card.total) + "</div>"
+      : '<div class="ok">总份量 ' + fmt(tot) + "，符合要求。</div>";
+    return '<div class="col"><div class="cardhead"><h3 style="margin:0">' + esc(card.name) + "</h3>" + pinTag + "</div>"
+      + '<div style="margin:6px 0">要求总份量 <input type="number" step="any" min="0" value="' + card.total
+      + '" onchange="setCardTotal(' + ci + ',this.value)"> '
+      + (card.pinned
+        ? '<button class="ghost" onclick="unpinCard(' + ci + ')">改用最新配法</button>'
+        : '<button class="ghost" onclick="pinCard(' + ci + ')">固定当前配法</button>')
+      + "</div>"
+      + items
+      + '<div>终色：' + swatch(col) + " <b class=\"mono\">" + fmtColor(col) + "</b></div>"
+      + '<div class="muted">展开成原色团：' + esc(exText) + "（共 " + fmt(tot) + " 份）</div>"
+      + totWarn
+      + '<div id="replace-' + ci + '"></div>'
+      + "</div>";
+  }).join("");
+}
+function setCardTotal(ci, v) { state.cards[ci].total = parseFloat(v) || 0; renderCards(); }
+function pinCard(ci) {
+  const pin = {};
+  state.materials.forEach(m => pin[m.id] = latestVer(m).vid);
+  state.cards[ci].pinned = pin;
+  renderAll();
+}
+function unpinCard(ci) { state.cards[ci].pinned = null; renderAll(); }
+
+/* ================= 需求2：替换一部分，两种策略 ================= */
+function startReplace(ci, ii) {
+  const card = state.cards[ci];
+  const opts = state.materials.map(m => '<option value="' + m.id + '">' + esc(m.name) + "</option>").join("");
+  document.getElementById("replace-" + ci).innerHTML =
+    '<div class="panel"><b>替换「' + esc(matById(card.items[ii].mat).name) + "」（原 " + fmt(card.items[ii].amount) + " 份）</b><br>"
+    + '换成 <select id="rp-mat">' + opts + '</select>，新份量 <input type="number" step="any" min="0" id="rp-amt" value="' + card.items[ii].amount + '"> '
+    + '<button onclick="previewReplace(' + ci + "," + ii + ')">对比两种改法</button></div>';
+}
+function previewReplace(ci, ii) {
+  const card = state.cards[ci];
+  const newMat = document.getElementById("rp-mat").value;
+  const newAmt = parseFloat(document.getElementById("rp-amt").value) || 0;
+  const old = card.items[ii];
+  const others = card.items.filter((_, i) => i !== ii);
+  const othersSum = others.reduce((s, x) => s + x.amount, 0);
+
+  /* 方案一：保持总量 —— 其余成分按比例缩放，使总量仍等于要求 */
+  const scale = othersSum > 0 ? (card.total - newAmt) / othersSum : 0;
+  const planA = card.items.map((it, i) => i === ii
+    ? { mat: newMat, amount: newAmt }
+    : { mat: it.mat, amount: Math.max(0, it.amount * scale) });
+  /* 方案二：保留别的份量 —— 只改这一项，总量随之变化 */
+  const planB = card.items.map((it, i) => i === ii ? { mat: newMat, amount: newAmt } : { mat: it.mat, amount: it.amount });
+
+  function planTable(plan, label) {
+    const testCard = Object.assign({}, card, { items: plan });
+    const col = cardColor(testCard, null);
+    const tot = plan.reduce((s, x) => s + x.amount, 0);
+    let rows = "", changed = [];
+    plan.forEach((p, i) => {
+      const o = card.items[i];
+      const diff = Math.abs(p.amount - o.amount) > 1e-9 || p.mat !== o.mat;
+      if (diff) changed.push(matById(o.mat).name + "→" + matById(p.mat).name + "：" + fmt(o.amount) + "→" + fmt(p.amount));
+      rows += "<tr" + (diff ? ' style="background:#fff3d6"' : "") + "><td>" + esc(matById(p.mat).name)
+        + "</td><td>" + fmt(o.amount) + " → <b>" + fmt(p.amount) + "</b></td></tr>";
+    });
+    return '<div class="col"><h3>' + label + "</h3>"
+      + "<table><tr><th>色团</th><th>份量变化</th></tr>" + rows + "</table>"
+      + '<div class="muted">实际改动：' + (changed.length ? esc(changed.join("；")) : "无变化") + "</div>"
+      + "<div>总量 " + fmt(tot) + "（要求 " + fmt(card.total) + "）　终色 " + swatch(col) + " " + fmtColor(col) + "</div>"
+      + '<button onclick=\'applyReplace(' + ci + "," + JSON.stringify(plan).replace(/'/g, "&#39;") + ")'>采用此方案</button></div>";
+  }
+  document.getElementById("replace-" + ci).innerHTML =
+    '<div class="panel"><b>替换「' + esc(matById(old.mat).name) + '」为「' + esc(matById(newMat).name) + "」（" + fmt(newAmt) + " 份）——两种改法对比：</b>"
+    + '<div class="row">' + planTable(planA, "方案一：保持总量（其余成分同比缩放）")
+    + planTable(planB, "方案二：保留别的份量（总量变化）") + "</div></div>";
+}
+function applyReplace(ci, plan) {
+  state.cards[ci].items = plan.map(p => ({ mat: p.mat, amount: p.amount }));
+  renderAll();
+}
+
+/* ================= 需求3：调整配法 → 校验 + 影响预览 → 应用 ================= */
+let editCtx = null; /* { matId, ver } */
+function startEdit(matId) {
+  const m = matById(matId);
+  const v = latestVer(m);
+  const opts = state.materials.filter(x => x.id !== matId)
+    .map(x => '<option value="' + x.id + '">' + esc(x.name) + "</option>").join("");
+  let body;
+  if (v.kind === "base") {
+    body = '新通道值 <input type="number" step="any" id="ed-c1" value="' + v.color[0] + '">'
+      + ' <input type="number" step="any" id="ed-c2" value="' + v.color[1] + '">'
+      + ' <input type="number" step="any" id="ed-c3" value="' + v.color[2] + '">';
+  } else {
+    body = v.parts.map((p, i) =>
+      '<div>份量 <input type="number" step="any" min="0" id="ed-a' + i + '" value="' + p.amount + '"> '
+      + '<select id="ed-m' + i + '">'
+      + state.materials.map(x => '<option value="' + x.id + '"' + (x.id === p.mat ? " selected" : "") + ">" + esc(x.name) + "</option>").join("")
+      + "</select></div>").join("")
+      + '<div class="muted">成分数量固定为 ' + v.parts.length + " 项；如需增删请先新建色团。</div>";
+  }
+  document.getElementById("edit-area").innerHTML =
+    '<div class="panel"><b>调整「' + esc(m.name) + "」（当前 " + verLabel(v.vid) + "，将生成新版本）</b>"
+    + '<div style="margin:6px 0">' + body + "</div>"
+    + '<button onclick="previewEdit(\'' + matId + "','" + v.kind + "'," + (v.kind === "mix" ? v.parts.length : 0) + ')">检查并预览影响</button>'
+    + ' <span id="ed-result"></span></div>';
+}
+function previewEdit(matId, kind, partCount) {
+  let ver;
+  if (kind === "base") {
+    ver = { vid: vidSeq, kind: "base", color: [1, 2, 3].map(i => parseFloat(document.getElementById("ed-c" + i).value) || 0) };
+  } else {
+    const parts = [];
+    for (let i = 0; i < partCount; i++) {
+      parts.push({ mat: document.getElementById("ed-m" + i).value, amount: parseFloat(document.getElementById("ed-a" + i).value) || 0 });
+    }
+    ver = { vid: vidSeq, kind: "mix", parts };
+  }
+  const chk = validateVersion(matId, ver);
+  let html = "";
+  if (chk.errors.length) html += '<div class="note bad">不能应用：<br>' + chk.errors.map(esc).join("<br>") + "</div>";
+  if (chk.warnings.length) html += '<div class="note">提醒：<br>' + chk.warnings.map(esc).join("<br>") + "</div>";
+  if (!chk.errors.length) {
+    const impacts = impactOfEdit(matId, ver);
+    html += "<h3>应用新版后受影响的终色：</h3><table><tr><th>打样卡</th><th>原终色</th><th>新终色</th><th>变化</th><th>变化最大的一路</th></tr>";
+    for (const r of impacts) {
+      if (!r.affected) {
+        html += "<tr><td>" + esc(r.card.name) + '</td><td colspan="4" class="muted">' + esc(r.reason) + "</td></tr>";
+        continue;
+      }
+      const d = r.delta.map((x, i) => {
+        const cls = x > 0 ? "delta-up" : x < 0 ? "delta-down" : "";
+        return '<span class="' + cls + '">' + (x > 0 ? "+" : "") + fmt(x) + "</span>";
+      }).join(", ");
+      const p = r.maxPath;
+      const pText = p
+        ? p.path.map(id => matById(id).name).join(" → ") + "（有效份量 " + fmt(p.weight) + "，此路改变 " + fmtColor(p.delta) + "）"
+        : "—";
+      html += "<tr><td>" + esc(r.card.name) + "</td><td>" + swatch(r.oldC) + " " + fmtColor(r.oldC)
+        + "</td><td>" + swatch(r.newC) + " " + fmtColor(r.newC) + "</td><td>(" + d + ")</td><td>" + esc(pText) + "</td></tr>";
+    }
+    html += "</table>";
+    editCtx = { matId, ver };
+    html += '<button class="warn" onclick="applyEdit()">确认应用为新版本</button>';
+  } else {
+    editCtx = null;
+  }
+  document.getElementById("ed-result").innerHTML = html;
+}
+function applyEdit() {
+  if (!editCtx) return;
+  matById(editCtx.matId).versions.push(editCtx.ver);
+  vidSeq++;
+  editCtx = null;
+  document.getElementById("edit-area").innerHTML = '<span class="ok">已应用新版本。</span>';
+  renderMaterials(); renderCards(); renderSolver();
+}
+
+/* ================= 需求4：通道约束试配 ================= */
+function renderSolver() {
+  const cardOpts = state.cards.map((c, i) => '<option value="' + i + '">' + esc(c.name) + "</option>").join("");
+  document.getElementById("solver-area").innerHTML =
+    '<div>打样卡 <select id="sv-card" onchange="renderSolverItems()">' + cardOpts + "</select> "
+    + '调整成分 <select id="sv-item"></select> '
+    + '通道 <select id="sv-ch"><option value="0">通道 1</option><option value="1">通道 2</option><option value="2">通道 3</option></select> '
+    + '范围 <input type="number" step="any" id="sv-lo" value="35" style="width:60px"> ~ <input type="number" step="any" id="sv-hi" value="45" style="width:60px"></div>'
+    + '<div style="margin-top:6px">候选份量（逗号分隔的有限集合） <input id="sv-cands" value="0,1,2,3,4,5,6" style="width:220px"> '
+    + '<button onclick="runSolver()">试算合规配方</button></div>'
+    + '<div id="sv-result" style="margin-top:8px"></div>';
+  renderSolverItems();
+}
+function renderSolverItems() {
+  const ci = parseInt(document.getElementById("sv-card").value) || 0;
+  document.getElementById("sv-item").innerHTML = state.cards[ci].items
+    .map((it, i) => '<option value="' + i + '">' + esc(matById(it.mat).name) + "（现 " + fmt(it.amount) + " 份）</option>").join("");
+}
+function gcd2(a, b) { return b === 0 ? a : gcd2(b, a % b); }
+function ratioText(items) {
+  const scaled = items.map(it => Math.round(it.amount * 100));
+  const g = scaled.reduce((a, b) => gcd2(a, b), 0) || 1;
+  return items.map((it, i) => matById(it.mat).name + " " + fmt(scaled[i] / g)).join(" : ");
+}
+function runSolver() {
+  const ci = parseInt(document.getElementById("sv-card").value) || 0;
+  const ii = parseInt(document.getElementById("sv-item").value) || 0;
+  const ch = parseInt(document.getElementById("sv-ch").value);
+  const lo = parseFloat(document.getElementById("sv-lo").value);
+  const hi = parseFloat(document.getElementById("sv-hi").value);
+  const cands = document.getElementById("sv-cands").value.split(/[,，\s]+/).map(parseFloat).filter(x => !isNaN(x) && x >= 0);
+  const card = state.cards[ci];
+  const box = document.getElementById("sv-result");
+  if (!cands.length) { box.innerHTML = '<span class="err">请给出至少一个候选份量。</span>'; return; }
+  const sols = [];
+  for (const a of cands) {
+    const test = { items: card.items.map((it, i) => i === ii ? { mat: it.mat, amount: a } : { mat: it.mat, amount: it.amount }) };
+    const testCard = Object.assign({}, card, test);
+    const col = cardColor(testCard, null);
+    if (col[ch] >= lo - 1e-9 && col[ch] <= hi + 1e-9) sols.push({ amount: a, color: col, items: test.items });
+  }
+  if (!sols.length) {
+    box.innerHTML = '<div class="note bad">在候选份量 ' + cands.map(fmt).join(", ") + " 中未找到让通道 " + (ch + 1)
+      + " 落在 [" + fmt(lo) + ", " + fmt(hi) + "] 的配方，<b>保留之前的颜色</b> " + swatch(cardColor(card, null)) + " " + fmtColor(cardColor(card, null)) + "。</div>";
+    return;
+  }
+  let html = '<div class="ok">找到 ' + sols.length + ' 个合规配方（各自的比例解释如下）：</div>'
+    + "<table><tr><th>该成分份量</th><th>比例解释</th><th>终色</th><th>通道 " + (ch + 1) + "</th><th></th></tr>";
+  sols.forEach((s, si) => {
+    html += "<tr><td>" + fmt(s.amount) + "</td><td>" + esc(ratioText(s.items)) + "</td>"
+      + "<td>" + swatch(s.color) + " " + fmtColor(s.color) + "</td><td>" + fmt(s.color[ch]) + "</td>"
+      + '<td><button class="ghost" onclick="applySolution(' + ci + "," + ii + "," + s.amount + ')">采用</button></td></tr>';
+  });
+  box.innerHTML = html + "</table>";
+}
+function applySolution(ci, ii, amount) {
+  state.cards[ci].items[ii].amount = amount;
+  renderAll();
+}
+
+/* ================= 演示：需求5 ================= */
+function demoJia120() {
+  const jia = state.materials.find(m => m.name === "甲");
+  const ver = { vid: vidSeq, kind: "base", color: [120, 0, 0] };
+  const impacts = impactOfEdit(jia.id, ver);
+  jia.versions.push(ver); vidSeq++;
+  renderAll();
+  let html = '<div class="note"><b>演示：甲 改为 (120,0,0) 后的影响</b><br>';
+  for (const r of impacts) {
+    html += esc(r.card.name) + "：";
+    html += r.affected
+      ? fmtColor(r.oldC) + " → <b>" + fmtColor(r.newC) + "</b>（变化最大一路：" + esc(r.maxPath.path.map(id => matById(id).name).join(" → ")) + "）"
+      : "<b>不变</b>（" + esc(r.reason) + "）";
+    html += "<br>";
+  }
+  html += "</div>";
+  document.getElementById("edit-area").innerHTML = html;
+}
+
+/* ================= 总渲染 ================= */
+function renderAll() {
+  renderMaterials();
+  renderNewMaterial();
+  renderCards();
+  renderSolver();
+}
+renderAll();
+</script>
+</body>
+</html>
