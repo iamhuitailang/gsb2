@@ -1,0 +1,9 @@
+{
+  "name": "cup-capacity",
+  "version": "1.0.0",
+  "description": "陶艺杯容量刻线小样",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/selftest.mjs"
+  }
+}

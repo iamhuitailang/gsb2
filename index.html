@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>陶艺杯容量刻线小样</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f7;
+    --surface-1: #fcfcfb;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #898781;
+    --grid: #e1e0d9;
+    --axis: #c3c2b7;
+    --border: rgba(11, 11, 11, 0.10);
+    --series-1: #2a78d6;   /* 原轮廓 / 液体 */
+    --series-2: #eb6834;   /* 试改轮廓 */
+    --series-3: #1baf7a;
+    --liquid-fill: rgba(42, 120, 214, 0.18);
+    --liquid-fill-2: rgba(235, 104, 52, 0.16);
+    --critical: #d03b3b;
+    --good: #006300;
+    --shadow: 0 1px 3px rgba(11, 11, 11, 0.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --page: #0d0d0d;
+      --surface-1: #1a1a19;
+      --text-primary: #f0efec;
+      --text-secondary: #c3c2b7;
+      --text-muted: #898781;
+      --grid: #2c2c2a;
+      --axis: #383835;
+      --border: rgba(255, 255, 255, 0.10);
+      --series-1: #3987e5;
+      --series-2: #d95926;
+      --series-3: #199e70;
+      --liquid-fill: rgba(57, 135, 229, 0.28);
+      --liquid-fill-2: rgba(217, 89, 38, 0.26);
+      --critical: #e66767;
+      --good: #0ca30c;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0d0d0d;
+    --surface-1: #1a1a19;
+    --text-primary: #f0efec;
+    --text-secondary: #c3c2b7;
+    --text-muted: #898781;
+    --grid: #2c2c2a;
+    --axis: #383835;
+    --border: rgba(255, 255, 255, 0.10);
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --liquid-fill: rgba(57, 135, 229, 0.28);
+    --liquid-fill-2: rgba(217, 89, 38, 0.26);
+    --critical: #e66767;
+    --good: #0ca30c;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text-primary);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .viz-root { max-width: 1180px; margin: 0 auto; padding: 24px 20px 48px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--text-secondary); margin: 0 0 20px; font-size: 13px; }
+
+  .card {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    box-shadow: var(--shadow);
+  }
+  .grid-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 860px) { .grid-controls { grid-template-columns: 1fr; } }
+
+  fieldset { border: 1px solid var(--grid); border-radius: 8px; margin: 0; padding: 12px; }
+  legend { font-weight: 600; padding: 0 6px; font-size: 13px; color: var(--text-secondary); }
+  label { font-size: 12px; color: var(--text-secondary); display: block; margin-bottom: 2px; }
+
+  input[type="number"], input[type="text"] {
+    width: 100%;
+    background: var(--surface-1);
+    border: 1px solid var(--axis);
+    border-radius: 6px;
+    color: var(--text-primary);
+    padding: 6px 8px;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+  }
+  input:focus-visible { outline: 2px solid var(--series-1); outline-offset: 1px; }
+  input.invalid { border-color: var(--critical); }
+
+  button {
+    font: inherit;
+    border-radius: 6px;
+    border: 1px solid var(--axis);
+    background: var(--surface-1);
+    color: var(--text-primary);
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--series-1); }
+  button.primary { background: var(--series-1); border-color: var(--series-1); color: #fff; }
+  button.primary:disabled { background: var(--axis); border-color: var(--axis); color: var(--surface-1); cursor: not-allowed; opacity: 0.7; }
+  button.danger { color: var(--critical); border-color: var(--critical); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+  .seg { display: inline-flex; border: 1px solid var(--axis); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; }
+  .seg button.on { background: var(--series-1); color: #fff; }
+
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .mt { margin-top: 10px; }
+
+  table.profile { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  table.profile th, table.profile td { padding: 3px 4px; text-align: left; }
+  table.profile th { color: var(--text-muted); font-weight: 500; font-size: 12px; }
+  table.profile input { padding: 4px 6px; }
+  .err { color: var(--critical); font-size: 12px; min-height: 18px; margin-top: 6px; }
+
+  .views { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .views.single { grid-template-columns: 1fr; }
+  @media (max-width: 980px) { .views { grid-template-columns: 1fr; } }
+  .panel h2 { font-size: 14px; margin: 0 0 2px; display: flex; align-items: center; gap: 8px; }
+  .panel .shared { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  svg.cup { width: 100%; height: auto; display: block; touch-action: none; }
+  .wall { fill: none; stroke: var(--text-primary); stroke-width: 2; }
+  .rim-line { stroke: var(--axis); stroke-width: 1; }
+  .tick-line { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 4 3; }
+  .level-line { stroke: var(--series-1); stroke-width: 2; }
+  .level-line.trial { stroke: var(--series-2); }
+  .svg-label { fill: var(--text-secondary); font-size: 11px; }
+  .svg-label.strong { fill: var(--text-primary); font-weight: 600; }
+  .svg-label.warn { fill: var(--critical); font-weight: 600; }
+  .hover-line { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 2 2; pointer-events: none; }
+  .pick-overlay { fill: transparent; cursor: crosshair; }
+  .rim-dot { fill: var(--critical); }
+
+  .readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-top: 10px; }
+  .ro { font-size: 12px; }
+  .ro .k { color: var(--text-muted); }
+  .ro .v { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .ro .v.spill { color: var(--critical); }
+  .ro .v.ok { color: var(--good); }
+  .badge {
+    display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px;
+    border: 1px solid var(--critical); color: var(--critical); margin-left: 6px;
+  }
+  table.ticks { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
+  table.ticks th, table.ticks td { border-top: 1px solid var(--grid); padding: 4px 6px; text-align: right; font-variant-numeric: tabular-nums; }
+  table.ticks th:first-child, table.ticks td:first-child { text-align: left; }
+  table.ticks th { color: var(--text-muted); font-weight: 500; }
+  tr.hl td { background: color-mix(in srgb, var(--series-1) 12%, transparent); font-weight: 600; }
+  tr.hl.trial td { background: color-mix(in srgb, var(--series-2) 14%, transparent); }
+
+  .theme-toggle { float: right; }
+  .footnote { color: var(--text-muted); font-size: 12px; margin-top: 18px; }
+  code { background: var(--grid); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="viz-root" id="root">
+  <button class="theme-toggle" id="themeToggle" type="button">切换深色</button>
+  <h1>陶艺杯容量刻线小样</h1>
+  <p class="sub">内壁由若干 (高度 z, 内半径 r) 轮廓点直线连接, 绕中轴旋转成杯体。输入体积反查刻线, 或在图上点选高度读容量; 倾斜时液面保持水平, 由杯口低点限制留存。</p>
+
+  <div class="grid-controls">
+    <fieldset>
+      <legend>内壁轮廓 (z 高度 / r 内半径)</legend>
+      <table class="profile">
+        <thead><tr><th style="width:38%">#</th><th>高度 z</th><th>内半径 r</th><th style="width:44px"></th></tr></thead>
+        <tbody id="profileBody"></tbody>
+      </table>
+      <div class="err" id="profileErr"></div>
+      <div class="btn-row">
+        <button type="button" id="addRow">+ 增加轮廓点</button>
+        <button type="button" id="startTrial">试改轮廓…</button>
+        <button type="button" class="primary" id="applyTrial" hidden>接受修改</button>
+        <button type="button" class="danger" id="cancelTrial" hidden>取消试改</button>
+      </div>
+      <div class="btn-row">
+        <button type="button" data-example="cylinder">例 1: 等宽杯 r=2 h=6</button>
+        <button type="button" data-example="narrow">例 2: 窄脚扩口杯</button>
+        <button type="button" data-example="tilt45">例 3: 等宽杯 45° 溢出核算</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>体积 / 倾角 / 误差(试改时两侧共用)</legend>
+      <div class="row2">
+        <div>
+          <label for="volInput">目标装液体积 (支持 12π / 12pi / 数值)</label>
+          <input type="text" id="volInput" inputmode="decimal" />
+        </div>
+        <div>
+          <label for="tolInput">结果误差范围 ±</label>
+          <input type="number" id="tolInput" min="0.0001" step="0.01" value="0.01" />
+        </div>
+      </div>
+      <div class="row2 mt">
+        <div>
+          <label for="angleInput">倾角 (度, 0 = 平放)</label>
+          <input type="range" id="angleRange" min="0" max="60" step="0.5" value="0" style="width:100%" />
+          <input type="number" id="angleInput" min="0" max="60" step="0.5" value="0" class="mt" />
+        </div>
+        <div>
+          <label>倾斜方向</label>
+          <div class="seg" id="dirSeg" role="group" aria-label="倾斜方向">
+            <button type="button" data-dir="-1">向左倾</button>
+            <button type="button" data-dir="0" class="on">平放</button>
+            <button type="button" data-dir="1">向右倾</button>
+          </div>
+          <div class="btn-row">
+            <button type="button" id="rightenBtn">溢出后摆正…</button>
+          </div>
+        </div>
+      </div>
+      <p class="footnote" id="tolNote" style="margin-top:10px"></p>
+    </fieldset>
+  </div>
+
+  <div class="views single" id="views"></div>
+
+  <p class="footnote">
+    计算方法: 平放按分段圆台精确积分; 倾斜沿杯体轴向对圆截面弓形面积自适应积分 (断点含液面切痕根)。
+    数值由 <code>node tests/selftest.mjs</code> 共 55 项独立核算 (含 12π/半杯、45° 溢掉 8π、摆正刻线 4 等),
+    圆台/弓形结果另与中值黎曼和、湿弦嵌套积分两条独立路径交叉验证。
+  </p>
+</div>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>
