@@ -1,0 +1,14 @@
+{
+  "name": "ab-cue-listening-test",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A/B 成对提示音试听测试：Web Audio 程序合成两套提示音、固定种子轮次计划、断点续测、多听者独立答卷、复核锁定与顺序可回溯（纯静态、零依赖）",
+  "scripts": {
+    "test": "node test/smoke.cjs",
+    "serve": "python3 -m http.server 8000",
+    "e2e": "python3 tests/e2e_refresh_verify.py"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

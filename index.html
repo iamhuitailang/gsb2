@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A/B 提示音试听台 · 盲听匹配与顺序留痕</title>
+  <meta name="description" content="两套程序合成的提示音 A/B 盲听测试：每轮听 A、B 参考音与未知 X，记录判断与试听顺序；固定 8 轮演示、断点续测、多听者独立答卷、锁定复核揭晓。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%233346c4'/%3E%3Cpath d='M10 7 6 10H4v4h2l4 3V7z' fill='white'/%3E%3Cpath d='M14.5 9a4 4 0 0 1 0 6' stroke='white' stroke-width='1.8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="site-header">
+      <a class="brand" href="#/" aria-label="回到答卷列表">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 5 6 9H3v6h3l5 4V5z"/>
+            <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+            <path d="M18.5 5.5a9 9 0 0 1 0 13"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>A/B 提示音试听台</strong>
+          <small>程序合成 · 盲听匹配 · 顺序与结果可回溯</small>
+        </span>
+      </a>
+      <nav class="header-nav" aria-label="主导航">
+        <a class="header-link" href="#/">答卷列表</a>
+        <a class="header-link header-link--ghost" href="#/">使用说明</a>
+      </nav>
+    </header>
+
+    <main id="app" class="app-main" aria-live="polite"></main>
+
+    <footer class="site-footer">
+      <p>所有声音均由 Web Audio 按种子实时合成，不加载任何音频文件；答卷只保存在本机浏览器（localStorage），不上传网络。</p>
+      <p class="footer-meta">固定演示种子 <code id="footer-seed">20261203</code> · 8 轮（4A / 4B） · 刷新或中断后轮次计划不变</p>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

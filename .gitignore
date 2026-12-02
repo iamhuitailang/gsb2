@@ -45,3 +45,10 @@ coverage/
 
 # 生成的示例素材(可用 npm run generate:samples 恢复)
 public/samples/
+
+# ---- 本任务的自动化验证产物 ----
+tests/screenshots/
+tests/.venv/
+*.pyc
+__pycache__/
+.DS_Store
