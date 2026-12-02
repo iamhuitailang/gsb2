@@ -45,3 +45,9 @@ coverage/
 
 # 生成的示例素材(可用 npm run generate:samples 恢复)
 public/samples/
+
+# ---- 本项目运行期产物: 本地 SQLite 接口数据 ----
+data/
+*.db-wal
+*.db-shm
+
