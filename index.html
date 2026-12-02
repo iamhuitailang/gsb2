@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>旧打字机 · 纸面外观与打印层次</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>旧打字机 <span class="subtitle">同一纸面，两种读法：看到的字 vs. 每格的打印层次</span></h1>
+  </header>
+
+  <main class="layout">
+    <!-- 左栏：纸格与按键 -->
+    <section class="panel paper-panel">
+      <div class="panel-head">
+        <h2>等宽纸格</h2>
+        <div class="status" id="status" aria-live="polite">
+          <span id="cursor-status" class="cursor-status"></span>
+          <span id="bell-status" class="bell-status"></span>
+        </div>
+      </div>
+
+      <div class="grid-wrap">
+        <div id="grid" class="grid" role="grid" aria-label="打字纸格"></div>
+      </div>
+
+      <p class="hint">
+        粗框格是<b>下一次落字的位置</b>；点任意格可在右侧查看它的层，但不会移动字车。
+        回格/前进只挪字车，<b>回格到行首会响铃且原地不动</b>。
+      </p>
+
+      <div class="controls">
+        <div class="control-group">
+          <span class="group-label">基底字块（敲键盘或点字块）</span>
+          <div class="btn-row" id="char-buttons"></div>
+        </div>
+        <div class="control-group">
+          <span class="group-label">附加记号（敲在同一格上才合成）</span>
+          <div class="btn-row" id="mark-buttons"></div>
+        </div>
+        <div class="control-group">
+          <span class="group-label">字车动作</span>
+          <div class="btn-row">
+            <button class="btn" data-act="back">← 回格</button>
+            <button class="btn" data-act="forward">→ 前进<span class="key-cap">空格</span></button>
+            <button class="btn" data-act="newline">⏎ 换行<span class="key-cap">Enter</span></button>
+            <button class="btn warn" data-act="erase">⌫ 清除顶层<span class="key-cap">Del</span></button>
+          </div>
+        </div>
+        <div class="control-group">
+          <span class="group-label">历史</span>
+          <div class="btn-row">
+            <button class="btn" id="btn-undo">↶ 撤销</button>
+            <button class="btn" id="btn-redo">↷ 重做</button>
+            <button class="btn" id="btn-clear-paper">换一张空纸</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右栏：层次、记录、对照、导入导出 -->
+    <aside class="side">
+      <section class="panel">
+        <h2>格子解剖 <span class="panel-note">纸面外观 ⇄ 打印层次</span></h2>
+        <div id="inspector" class="inspector">
+          <p class="muted">点纸面上的一格，看它叠了几层。</p>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>按键记录与逐步重放</h2>
+        <div class="replay-bar">
+          <button class="btn small" id="rp-first" title="回到空纸">⏮</button>
+          <button class="btn small" id="rp-prev" title="上一步">◀</button>
+          <span id="rp-label" class="rp-label">0 / 0</span>
+          <button class="btn small" id="rp-next" title="下一步">▶</button>
+          <button class="btn small" id="rp-last" title="到最新">⏭</button>
+        </div>
+        <p class="hint" id="replay-hint"></p>
+        <ol id="log-list" class="log-list"></ol>
+        <div class="append-row">
+          <select id="append-type">
+            <option value="type">打字</option>
+            <option value="back">回格</option>
+            <option value="forward">前进</option>
+            <option value="newline">换行</option>
+            <option value="erase">清除顶层</option>
+          </select>
+          <input type="text" id="append-ch" maxlength="2" placeholder="字符" />
+          <button class="btn small" id="btn-append">追加</button>
+        </div>
+        <div class="btn-row sample-row">
+          <button class="btn small" id="sample-a">样例A：a＋回格＋点（合成）</button>
+          <button class="btn small" id="sample-b">样例B：回格改前进（分落两格）</button>
+          <button class="btn small" id="sample-ghost">重影样例</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>两种纸面对照 <span class="panel-note">改中间一键前后</span></h2>
+        <div class="btn-row">
+          <button class="btn small" id="snap-1">存为快照 ①</button>
+          <button class="btn small" id="snap-2">存为快照 ②</button>
+          <button class="btn small" id="snap-clear">清除快照</button>
+        </div>
+        <div class="snapshots">
+          <div class="snap-col">
+            <h3>快照 ①</h3>
+            <div id="snap-grid-1" class="mini-grid empty">未保存</div>
+          </div>
+          <div class="snap-col">
+            <h3>快照 ②</h3>
+            <div id="snap-grid-2" class="mini-grid empty">未保存</div>
+          </div>
+        </div>
+        <div id="snap-diff" class="snap-diff muted">保存两张快照后自动比较。</div>
+      </section>
+
+      <section class="panel">
+        <h2>导出 / 导入 <span class="panel-note">外观与层次分开记</span></h2>
+        <div class="btn-row">
+          <button class="btn small" id="btn-export">导出 JSON</button>
+          <button class="btn small" id="btn-import">导入 JSON</button>
+          <input type="file" id="import-file" accept=".json,application/json" hidden />
+        </div>
+        <div id="io-report" class="io-report muted">
+          导出文件里每个非空格同时含 <code>visual</code>（读者看到的字）与
+          <code>layers</code>（逐击打印层次）；导入时按记录重放并双向对账。
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script src="js/core.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
