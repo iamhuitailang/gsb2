@@ -1,0 +1,14 @@
+{
+  "name": "snap-rack-checker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "卡扣核对台：桌上展示架卡扣配对 / 翻面方向 / 间距核对 / 钉住约束与全局排布求解的纯静态网页工具",
+  "scripts": {
+    "test": "node test/engine.test.js",
+    "test:browser": "node test/browser-check.mjs",
+    "serve": "python3 -m http.server 8000",
+    "open": "open index.html"
+  },
+  "keywords": ["web", "svg", "constraint-solver", "assembly-checker", "vanilla-js"],
+  "license": "MIT"
+}

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>卡扣核对台 · 展示架试装工具</title>
+  <meta name="description" content="虚构展示架卡扣配对核对工具：两口联检、翻面方向、间距误差、钉住约束与全局排布求解、报告导出。" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" width="38" height="38">
+          <rect x="3" y="24" width="34" height="9" rx="4.5" fill="#8a7a5f"/>
+          <rect x="9" y="10" width="22" height="7" rx="3.5" fill="#d97706"/>
+          <circle cx="12" cy="13.5" r="3.4" fill="#dc2626" stroke="#fff" stroke-width="1.4"/>
+          <circle cx="28" cy="13.5" r="3.4" fill="#2563eb" stroke="#fff" stroke-width="1.4"/>
+          <path d="M12 20 v4 M28 20 v4" stroke="#57534e" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <h1>卡扣核对台</h1>
+        <p class="brand-sub">桌上展示架 · 槽位配对 / 翻面方向 / 全局去路 核对工具（虚构零件）</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <label class="scenario-picker">
+        <span class="scenario-label">内置场景</span>
+        <select id="scenario-select" aria-label="选择内置场景">
+          <option value="classic">经典三件套（甲 / 乙 / 丙 · 题目剧本）</option>
+          <option value="swap">双解交换架（丁 / 戊 / 己 / 庚 · 两种摆法）</option>
+        </select>
+      </label>
+      <button type="button" class="btn btn-ghost" data-act="export-md" id="export-md-btn">
+        <span aria-hidden="true">⤓</span> 导出复核报告
+      </button>
+      <button type="button" class="btn btn-ghost" data-act="export-json" id="export-json-btn">
+        <span aria-hidden="true">{ }</span> 导出 JSON
+      </button>
+      <button type="button" class="btn btn-ghost" data-act="reset" id="reset-btn">
+        <span aria-hidden="true">↺</span> 清空重摆
+      </button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="card canvas-card" aria-labelledby="rack-title">
+      <div class="card-head">
+        <h2 id="rack-title">主体架 · 朝向指定的空位</h2>
+        <p class="card-hint">点空位可试装当前选中零件；点红色「钉」徽章可钉住 / 取消钉住</p>
+      </div>
+      <div class="svg-wrap">
+        <svg id="rack-svg" viewBox="0 0 1000 580" role="img" aria-label="展示架与空位、槽口、零件的示意图"></svg>
+      </div>
+      <div class="legend" id="canvas-legend"></div>
+    </section>
+
+    <aside class="panel" id="panel" aria-label="核对与装配控制面板"></aside>
+  </main>
+
+  <div id="action-bar" class="action-bar" aria-live="polite"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="aria-live" class="sr-only" aria-live="polite"></div>
+
+  <footer class="footer">
+    <span>纯本地计算 · 无外部依赖 · 刷新页面即重置</span>
+    <span>核对引擎与页面同源文件：<code>engine.js</code> / <code>app.js</code></span>
+  </footer>
+
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
