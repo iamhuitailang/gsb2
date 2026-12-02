@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>折纸打孔预看</title>
+<style>
+  body{font-family:-apple-system,"PingFang SC",sans-serif;margin:16px;color:#222;background:#fafafa}
+  h3{margin:10px 0 6px}
+  main{display:flex;gap:18px;flex-wrap:wrap}
+  .panel{background:#fff;border:1px solid #ddd;border-radius:8px;padding:10px 14px}
+  canvas{border:1px solid #ccc;background:#fff;cursor:crosshair}
+  button{margin:2px 4px 2px 0;padding:4px 10px;border:1px solid #bbb;border-radius:5px;background:#f4f6f8;cursor:pointer}
+  button:hover{background:#e6ecf3}
+  input,select{padding:3px 5px;margin:2px}
+  input[type=number]{width:64px}
+  .row{margin:6px 0}
+  #selInfo{font-weight:600;color:#14509e;min-height:1.4em}
+  #trialBanner{color:#b3541e;font-weight:600}
+  .histRow{padding:4px 6px;border-bottom:1px solid #eee;font-size:14px}
+  .histRow.fold{background:#f0f6ff}
+  .markRow{padding:3px 6px;cursor:pointer;font-size:14px;border-radius:4px}
+  .markRow:hover,.markRow.hi{background:#ffe9c7}
+  .diff{font-size:13px;color:#333;background:#fff7ec;border:1px solid #ecc78f;border-radius:6px;padding:6px 8px;margin:4px 0}
+  .chg{color:#b3261e;font-weight:600}
+  #testBadge.ok{color:#1a7f37;font-weight:600}
+  #testBadge.bad{color:#b3261e;font-weight:600}
+  .hint{color:#777;font-size:12px}
+</style>
+</head>
+<body>
+<h2>折纸打孔预看（长方纸 · 折线平行边）</h2>
+
+<div class="panel row">
+  纸张：宽 <input id="pw" type="number" step="0.5" value="8"> 高 <input id="ph" type="number" step="0.5" value="4">
+  <button id="btnReset">重置纸张</button>
+  <button id="btnDemo1">内置示例：0~8 在 x=4 右折左</button>
+  <button id="btnDemo2">偏折示例（没叠齐）</button>
+  <span id="testBadge"></span>
+  <div class="hint">流程：在左图点位置查层数 → 打孔或点印 → 右侧看展开落点 → 历史里可试改折线。</div>
+</div>
+
+<main>
+  <div class="panel">
+    <h3>当前叠层（点击查层数）</h3>
+    <canvas id="cvFold" width="540" height="400"></canvas>
+    <div id="selInfo">尚未选点</div>
+    <div class="row">
+      <button id="btnHole">◎ 打孔（穿透所有层）</button>
+      <button id="btnMark">× 只给最上层点印子</button>
+    </div>
+    <h3>折一下</h3>
+    <div class="row">
+      <select id="fAxis">
+        <option value="x">竖直折线 x=c</option>
+        <option value="y">水平折线 y=c</option>
+      </select>
+      c = <input id="fC" type="number" step="0.5" value="4">
+      <select id="fSide"></select>
+      <select id="fPlace">
+        <option value="top">向里折（压在最上面）</option>
+        <option value="bottom">向外折（垫在最下面）</option>
+      </select>
+      <button id="btnFold">折</button>
+    </div>
+    <div class="hint">c 用当前叠层上的坐标（左图网格）。只带走线某一侧的相连层；没叠齐的位置层数会变少。</div>
+  </div>
+
+  <div class="panel">
+    <h3>展开后的原纸 <span id="trialBanner"></span></h3>
+    <canvas id="cvOpen" width="540" height="400"></canvas>
+    <div id="markList"></div>
+  </div>
+</main>
+
+<div class="panel" style="margin-top:14px">
+  <h3>历史（折线可试改）</h3>
+  <div id="histList"></div>
+</div>
+
+<script>
+"use strict";
+const EPS = 1e-9;
+const r6 = v => Math.round(v * 1e6) / 1e6;
+const fmt = v => { const r = Math.round(v * 100) / 100; return Object.is(r, -0) ? 0 : r; };
+const ptKey = p => p[0] + "," + p[1];
+
+// ---------- 模型 ----------
+// 一片纸: 原纸矩形 [x0,x1]x[y0,y1] + 每轴镜像变换 cur = s*orig + t (s=±1)
+let paper = { w: 8, h: 4 };
+let ops = [];        // {type:'fold',axis,c,side,place} | {type:'punch',x,y,mode:'hole'|'mark'}
+let sel = null;      // 当前叠层上选中的点 {x,y}
+let trial = null;    // {idx, c, replay}
+let base = null;     // 当前重放结果
+let hiPunch = -1;    // 展开图上高亮的打孔序号
+
+function newPaper() {
+  return [{ x0: 0, y0: 0, x1: paper.w, y1: paper.h, sx: 1, tx: 0, sy: 1, ty: 0 }];
+}
+
+function curRect(p) {
+  const xa = p.sx * p.x0 + p.tx, xb = p.sx * p.x1 + p.tx;
+  const ya = p.sy * p.y0 + p.ty, yb = p.sy * p.y1 + p.ty;
+  return [Math.min(xa, xb), Math.min(ya, yb), Math.max(xa, xb), Math.max(ya, yb)];
+}
+
+// 按折线把一片切成"不动部分"和"被带走部分"，被带走的做镜像
+function splitPiece(p, op) {
+  const ax = op.axis, s = p["s" + ax], t = p["t" + ax];
+  const lo = p[ax + "0"], hi = p[ax + "1"];
+  const ob = (op.c - t) / s;                       // 折线对应的原纸坐标
+  const moveGe = (s > 0) === (op.side === "hi");   // 移动侧在原纸坐标中是否 >= ob
+  let mlo, mhi, slo, shi;
+  if (moveGe) { mlo = Math.max(lo, ob); mhi = hi; slo = lo; shi = Math.min(hi, ob); }
+  else        { mlo = lo; mhi = Math.min(hi, ob); slo = Math.max(lo, ob); shi = hi; }
+  const res = {};
+  if (mhi - mlo > EPS) {
+    const q = { ...p };
+    q[ax + "0"] = mlo; q[ax + "1"] = mhi;
+    q["s" + ax] = -s; q["t" + ax] = 2 * op.c - t;  // 镜像: cur' = 2c - cur
+    res.move = q;
+  }
+  if (shi - slo > EPS) {
+    const q = { ...p };
+    q[ax + "0"] = slo; q[ax + "1"] = shi;
+    res.stay = q;
+  }
+  return res;
+}
+
+function foldAll(pieces, op) {
+  const stay = [], moved = [];
+  for (const p of pieces) {
+    const r = splitPiece(p, op);
+    if (r.stay) stay.push(r.stay);
+    if (r.move) moved.push(r.move);
+  }
+  moved.reverse(); // 翻折后移动侧内部上下颠倒
+  return op.place === "top" ? stay.concat(moved) : moved.concat(stay);
+}
+
+function hitsAt(pieces, x, y) {
+  const hits = [];
+  pieces.forEach((p, i) => {
+    const [a, b, c, d] = curRect(p);
+    if (x >= a - EPS && x <= c + EPS && y >= b - EPS && y <= d + EPS)
+      hits.push({ i, ox: r6((x - p.tx) / p.sx), oy: r6((y - p.ty) / p.sy) });
+  });
+  return hits; // 按 z 从下到上
+}
+
+function punchAt(pieces, x, y, mode) {
+  const hits = hitsAt(pieces, x, y);
+  const seen = new Map(); // 同一原纸点只算一次（折线上去重）
+  for (const h of hits) {
+    const k = h.ox + "," + h.oy;
+    if (!seen.has(k)) seen.set(k, h);
+  }
+  const layers = seen.size;
+  if (mode === "mark") {
+    const top = hits[hits.length - 1];
+    return { points: top ? [[top.ox, top.oy]] : [], layers };
+  }
+  return { points: [...seen.values()].map(h => [h.ox, h.oy]), layers };
+}
+
+function layerCountAt(pieces, x, y) {
+  const seen = new Set();
+  for (const h of hitsAt(pieces, x, y)) seen.add(h.ox + "," + h.oy);
+  return seen.size;
+}
+
+function replay(opList) {
+  let pieces = newPaper();
+  const punchRes = [];
+  opList.forEach((op, idx) => {
+    if (op.type === "fold") pieces = foldAll(pieces, op);
+    else punchRes.push({ opIdx: idx, op, ...punchAt(pieces, op.x, op.y, op.mode) });
+  });
+  return { pieces, punchRes };
+}
+
+const active = () => (trial ? trial.replay : base);
+
+// ---------- 视图 ----------
+const cvFold = document.getElementById("cvFold");
+const cvOpen = document.getElementById("cvOpen");
+
+function makeView(cv, x0, y0, x1, y1) {
+  const m = 38;
+  const w = cv.width - 2 * m, h = cv.height - 2 * m;
+  const s = Math.min(w / Math.max(x1 - x0, 1e-6), h / Math.max(y1 - y0, 1e-6));
+  const ox = m + (w - s * (x1 - x0)) / 2, oy = m + (h - s * (y1 - y0)) / 2;
+  return {
+    X: x => ox + (x - x0) * s,
+    Y: y => cv.height - (oy + (y - y0) * s),
+    invX: px => (px - ox) / s + x0,
+    invY: py => (cv.height - py - oy) / s + y0
+  };
+}
+
+function drawGrid(ctx, view, x0, y0, x1, y1) {
+  ctx.strokeStyle = "#e3e3e3"; ctx.fillStyle = "#999"; ctx.font = "10px sans-serif";
+  ctx.lineWidth = 1;
+  for (let x = Math.ceil(x0); x <= Math.floor(x1) + EPS; x++) {
+    ctx.beginPath(); ctx.moveTo(view.X(x), view.Y(y0)); ctx.lineTo(view.X(x), view.Y(y1)); ctx.stroke();
+    ctx.fillText(fmt(x), view.X(x) - 3, view.Y(y0) + 12);
+  }
+  for (let y = Math.ceil(y0); y <= Math.floor(y1) + EPS; y++) {
+    ctx.beginPath(); ctx.moveTo(view.X(x0), view.Y(y)); ctx.lineTo(view.X(x1), view.Y(y)); ctx.stroke();
+    ctx.fillText(fmt(y), view.X(x0) - 16, view.Y(y) + 3);
+  }
+}
+
+function renderFold() {
+  const ctx = cvFold.getContext("2d");
+  ctx.clearRect(0, 0, cvFold.width, cvFold.height);
+  const pieces = active().pieces;
+  let x0 = 0, y0 = 0, x1 = paper.w, y1 = paper.h;
+  for (const p of pieces) {
+    const [a, b, c, d] = curRect(p);
+    x0 = Math.min(x0, a); y0 = Math.min(y0, b);
+    x1 = Math.max(x1, c); y1 = Math.max(y1, d);
+  }
+  const pad = 0.6;
+  const view = makeView(cvFold, x0 - pad, y0 - pad, x1 + pad, y1 + pad);
+  cvFold._view = view;
+  drawGrid(ctx, view, x0 - pad, y0 - pad, x1 + pad, y1 + pad);
+  pieces.forEach(p => {
+    const [a, b, c, d] = curRect(p);
+    ctx.fillStyle = "rgba(70,130,220,0.28)";
+    ctx.strokeStyle = "#369"; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.rect(view.X(a), view.Y(d), view.X(c) - view.X(a), view.Y(b) - view.Y(d));
+    ctx.fill(); ctx.stroke();
+  });
+  if (sel) {
+    ctx.strokeStyle = "#d21"; ctx.lineWidth = 1.5;
+    const X = view.X(sel.x), Y = view.Y(sel.y);
+    ctx.beginPath(); ctx.moveTo(X - 8, Y); ctx.lineTo(X + 8, Y);
+    ctx.moveTo(X, Y - 8); ctx.lineTo(X, Y + 8); ctx.stroke();
+  }
+}
+
+function renderOpen() {
+  const ctx = cvOpen.getContext("2d");
+  ctx.clearRect(0, 0, cvOpen.width, cvOpen.height);
+  const pad = 0.6;
+  const view = makeView(cvOpen, -pad, -pad, paper.w + pad, paper.h + pad);
+  cvOpen._view = view;
+  drawGrid(ctx, view, -pad, -pad, paper.w + pad, paper.h + pad);
+  ctx.fillStyle = "rgba(240,220,160,0.35)"; ctx.strokeStyle = "#a80"; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.rect(view.X(0), view.Y(paper.h), view.X(paper.w) - view.X(0), view.Y(0) - view.Y(paper.h));
+  ctx.fill(); ctx.stroke();
+  active().punchRes.forEach((pr, k) => {
+    for (const [ox, oy] of pr.points) {
+      const X = view.X(ox), Y = view.Y(oy);
+      if (pr.op.mode === "hole") {
+        ctx.strokeStyle = "#c22"; ctx.fillStyle = "#c22"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(X, Y, 6, 0, 7); ctx.stroke();
+        ctx.beginPath(); ctx.arc(X, Y, 1.8, 0, 7); ctx.fill();
+      } else {
+        ctx.strokeStyle = "#16c"; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(X - 5, Y - 5); ctx.lineTo(X + 5, Y + 5);
+        ctx.moveTo(X - 5, Y + 5); ctx.lineTo(X + 5, Y - 5);
+        ctx.stroke();
+      }
+      if (k === hiPunch) {
+        ctx.strokeStyle = "#e80"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(X, Y, 11, 0, 7); ctx.stroke();
+      }
+    }
+  });
+}
+
+function fmtPts(pts) {
+  return pts.map(p => "(" + fmt(p[0]) + ", " + fmt(p[1]) + ")").join(" ");
+}
+
+function renderMarks() {
+  const el = document.getElementById("markList");
+  const prs = active().punchRes;
+  if (!prs.length) { el.innerHTML = '<div class="hint">还没有打孔或点印。</div>'; return; }
+  el.innerHTML = "<b>落点（◎ 孔，× 印子，点行可高亮）：</b>";
+  prs.forEach((pr, k) => {
+    const d = document.createElement("div");
+    d.className = "markRow" + (k === hiPunch ? " hi" : "");
+    d.textContent = (pr.op.mode === "hole" ? "◎" : "×") +
+      " 第" + (pr.opIdx + 1) + "步 " + (pr.op.mode === "hole" ? "打孔" : "点印") +
+      " → " + (pr.points.length ? fmtPts(pr.points) : "（落空，没纸）") +
+      " ｜当时 " + pr.layers + " 层";
+    d.onclick = () => { hiPunch = hiPunch === k ? -1 : k; renderAll(); };
+    el.appendChild(d);
+  });
+}
+
+function sideDesc(op) {
+  if (op.axis === "x") return op.side === "hi" ? "右侧(x>c)折过来" : "左侧(x<c)折过来";
+  return op.side === "hi" ? "上侧(y>c)折过来" : "下侧(y<c)折过来";
+}
+
+function renderHistory() {
+  const el = document.getElementById("histList");
+  el.innerHTML = "";
+  if (!ops.length) { el.innerHTML = '<div class="hint">还没有任何操作。</div>'; return; }
+  ops.forEach((op, i) => {
+    const row = document.createElement("div");
+    row.className = "histRow " + (op.type === "fold" ? "fold" : "");
+    let txt;
+    if (op.type === "fold")
+      txt = "第" + (i + 1) + "步：折 " + (op.axis === "x" ? "竖线 x=" : "横线 y=") + fmt(op.c) +
+            "，" + sideDesc(op) + "，" + (op.place === "top" ? "向里(压最上)" : "向外(垫最下)");
+    else
+      txt = "第" + (i + 1) + "步：" + (op.mode === "hole" ? "◎打孔" : "×点印") +
+            " @(" + fmt(op.x) + ", " + fmt(op.y) + ")";
+    row.textContent = txt + " ";
+    if (op.type === "fold") {
+      const b = document.createElement("button");
+      b.textContent = "试改折线";
+      b.onclick = () => openTrialEditor(row, i);
+      row.appendChild(b);
+    }
+    const del = document.createElement("button");
+    del.textContent = "删除";
+    del.onclick = () => { ops.splice(i, 1); trial = null; hiPunch = -1; refresh(); };
+    row.appendChild(del);
+    el.appendChild(row);
+  });
+}
+
+// ---------- 试改折线（先试算，可撤回） ----------
+function openTrialEditor(row, idx) {
+  document.querySelectorAll(".trialEditor").forEach(e => e.remove());
+  const ed = document.createElement("div");
+  ed.className = "trialEditor diff";
+  const op = ops[idx];
+  ed.innerHTML = "把 c=" + fmt(op.c) + " 改为 <input type='number' step='0.5' id='trialC' value='" + op.c + "'> ";
+  const bTry = document.createElement("button"); bTry.textContent = "试算";
+  const bOk = document.createElement("button"); bOk.textContent = "应用修改";
+  const bNo = document.createElement("button"); bNo.textContent = "撤回";
+  const report = document.createElement("div");
+  ed.append(bTry, bOk, bNo, report);
+  row.appendChild(ed);
+
+  const doTrial = () => {
+    const c = parseFloat(document.getElementById("trialC").value);
+    if (isNaN(c)) return null;
+    const alt = ops.map((o, i) => i === idx ? { ...o, c } : o);
+    return { idx, c, replay: replay(alt) };
+  };
+  bTry.onclick = () => {
+    const t = doTrial();
+    if (!t) return;
+    trial = t;
+    renderAll();
+    report.innerHTML = "<b>试算结果（展开图已切换，撤回即恢复）：</b><br>" + diffReport(t.replay);
+  };
+  bOk.onclick = () => {
+    const t = doTrial();
+    if (!t) return;
+    ops[idx] = { ...ops[idx], c: t.c };
+    trial = null; hiPunch = -1;
+    refresh();
+  };
+  bNo.onclick = () => { trial = null; refresh(); };
+}
+
+function samePts(a, b) {
+  if (a.length !== b.length) return false;
+  const sa = new Set(a.map(ptKey));
+  return b.every(p => sa.has(ptKey(p)));
+}
+
+function diffReport(altReplay) {
+  const rows = [];
+  const N = base.punchRes.length;
+  if (!N) return "还没有打过孔，无影响。";
+  for (let k = 0; k < N; k++) {
+    const b0 = base.punchRes[k], a0 = altReplay.punchRes[k];
+    const head = "第" + (b0.opIdx + 1) + "步" + (b0.op.mode === "hole" ? "◎" : "×") +
+                 " @(" + fmt(b0.op.x) + ", " + fmt(b0.op.y) + ")：";
+    if (b0.opIdx <= trial.idx) { rows.push(head + "在改动之前，不受影响。"); continue; }
+    const moved = !samePts(b0.points, a0.points);
+    const layChg = b0.layers !== a0.layers;
+    if (!moved && !layChg) rows.push(head + "不变（仍 " + b0.layers + " 层）。");
+    else rows.push(head +
+      (moved ? " <span class='chg'>落点变化</span> " + fmtPts(b0.points) + " → " + fmtPts(a0.points) : " 落点不变") +
+      (layChg ? "；<span class='chg'>层数 " + b0.layers + " → " + a0.layers + "</span>" : "；层数仍 " + b0.layers));
+  }
+  return rows.join("<br>");
+}
+
+// ---------- 交互 ----------
+function refresh() {
+  base = replay(ops);
+  renderAll();
+}
+function renderAll() {
+  document.getElementById("trialBanner").textContent =
+    trial ? "（试算中：第" + (trial.idx + 1) + "步折线 c→" + fmt(trial.c) + "，撤回后恢复）" : "";
+  renderFold(); renderOpen(); renderMarks(); renderHistory();
+  updateSelInfo();
+}
+
+function updateSelInfo() {
+  const el = document.getElementById("selInfo");
+  if (!sel) { el.textContent = "尚未选点"; return; }
+  const n = layerCountAt(active().pieces, sel.x, sel.y);
+  el.textContent = "当前点 (" + fmt(sel.x) + ", " + fmt(sel.y) + ")：下面有 " + n + " 层" +
+                   (n ? "" : "（这里没纸）");
+}
+
+cvFold.addEventListener("click", e => {
+  const r = cvFold.getBoundingClientRect();
+  const v = cvFold._view;
+  sel = {
+    x: r6(v.invX((e.clientX - r.left) * cvFold.width / r.width)),
+    y: r6(v.invY((e.clientY - r.top) * cvFold.height / r.height))
+  };
+  renderFold(); updateSelInfo();
+});
+
+cvOpen.addEventListener("click", e => {
+  const r = cvOpen.getBoundingClientRect();
+  const v = cvOpen._view;
+  const x = v.invX((e.clientX - r.left) * cvOpen.width / r.width);
+  const y = v.invY((e.clientY - r.top) * cvOpen.height / r.height);
+  let best = -1, bd = 1e9;
+  active().punchRes.forEach((pr, k) => {
+    for (const [ox, oy] of pr.points) {
+      const d = Math.hypot(ox - x, oy - y);
+      if (d < bd) { bd = d; best = k; }
+    }
+  });
+  if (best >= 0 && bd < 0.5) { hiPunch = hiPunch === best ? -1 : best; renderAll(); }
+});
+
+function addPunch(mode) {
+  if (!sel) { alert("先在左边叠层图上点一个位置。"); return; }
+  if (layerCountAt(active().pieces, sel.x, sel.y) === 0) { alert("这个位置没有纸。"); return; }
+  if (trial) { alert("试算中，请先应用或撤回试改。"); return; }
+  ops.push({ type: "punch", x: sel.x, y: sel.y, mode });
+  refresh();
+}
+
+document.getElementById("btnHole").onclick = () => addPunch("hole");
+document.getElementById("btnMark").onclick = () => addPunch("mark");
+
+document.getElementById("btnFold").onclick = () => {
+  if (trial) { alert("试算中，请先应用或撤回试改。"); return; }
+  const c = parseFloat(document.getElementById("fC").value);
+  if (isNaN(c)) { alert("请填写折线位置 c"); return; }
+  ops.push({
+    type: "fold",
+    axis: document.getElementById("fAxis").value,
+    c,
+    side: document.getElementById("fSide").value,
+    place: document.getElementById("fPlace").value
+  });
+  refresh();
+};
+
+function syncSideOptions() {
+  const ax = document.getElementById("fAxis").value;
+  const fs = document.getElementById("fSide");
+  fs.innerHTML = ax === "x"
+    ? '<option value="hi">右侧(x&gt;c)折过来</option><option value="lo">左侧(x&lt;c)折过来</option>'
+    : '<option value="hi">上侧(y&gt;c)折过来</option><option value="lo">下侧(y&lt;c)折过来</option>';
+}
+document.getElementById("fAxis").onchange = syncSideOptions;
+syncSideOptions();
+
+document.getElementById("btnReset").onclick = () => {
+  paper = { w: parseFloat(document.getElementById("pw").value) || 8,
+            h: parseFloat(document.getElementById("ph").value) || 4 };
+  ops = []; sel = null; trial = null; hiPunch = -1;
+  refresh();
+};
+
+document.getElementById("btnDemo1").onclick = () => {
+  paper = { w: 8, h: 4 };
+  document.getElementById("pw").value = 8; document.getElementById("ph").value = 4;
+  ops = [
+    { type: "fold", axis: "x", c: 4, side: "hi", place: "top" },
+    { type: "punch", x: 3, y: 2, mode: "hole" },
+    { type: "punch", x: 4, y: 2, mode: "hole" }
+  ];
+  sel = null; trial = null; hiPunch = -1;
+  refresh();
+};
+
+document.getElementById("btnDemo2").onclick = () => {
+  paper = { w: 8, h: 4 };
+  document.getElementById("pw").value = 8; document.getElementById("ph").value = 4;
+  ops = [
+    { type: "fold", axis: "x", c: 3, side: "hi", place: "top" }, // 偏折：没对齐中线
+    { type: "punch", x: -1, y: 2, mode: "hole" },                // 只有一层 → 一个孔
+    { type: "punch", x: 1, y: 2, mode: "hole" }                  // 两层 → 两个孔
+  ];
+  sel = null; trial = null; hiPunch = -1;
+  refresh();
+};
+
+// ---------- 自检 ----------
+function runTests() {
+  const savedPaper = { ...paper };
+  const out = [];
+  const sorted = r => r.punchRes.map(p => p.points.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  paper = { w: 8, h: 4 };
+
+  // 需求5: 0~8, x=4 右折左; x=3 打孔 → x=3,5; 折线 x=4 再打 → 只多 x=4
+  const r1 = replay([
+    { type: "fold", axis: "x", c: 4, side: "hi", place: "top" },
+    { type: "punch", x: 3, y: 2, mode: "hole" },
+    { type: "punch", x: 4, y: 2, mode: "hole" }
+  ]);
+  out.push(["内置示例 x=3 → 3和5", eq(sorted(r1)[0], [[3, 2], [5, 2]])]);
+  out.push(["折线上只算一次 → x=4", eq(sorted(r1)[1], [[4, 2]]) && r1.punchRes[1].layers === 1]);
+
+  // 需求3: 偏折 x=3，没叠上处一层一个孔；叠上处两层两个孔
+  const r2 = replay([
+    { type: "fold", axis: "x", c: 3, side: "hi", place: "top" },
+    { type: "punch", x: -1, y: 2, mode: "hole" },
+    { type: "punch", x: 1, y: 2, mode: "hole" }
+  ]);
+  out.push(["偏折单层处一个孔", eq(sorted(r2)[0], [[7, 2]]) && r2.punchRes[0].layers === 1]);
+  out.push(["偏折双层处两个孔", eq(sorted(r2)[1], [[1, 2], [5, 2]]) && r2.punchRes[1].layers === 2]);
+
+  // 需求2: 点印只落最上层（向里折后最上层来自被翻过来的右半边 → 原纸 x=5）
+  const r3 = replay([
+    { type: "fold", axis: "x", c: 4, side: "hi", place: "top" },
+    { type: "punch", x: 3, y: 2, mode: "mark" }
+  ]);
+  out.push(["点印只打最上层", eq(sorted(r3)[0], [[5, 2]]) && r3.punchRes[0].layers === 2]);
+
+  // 横折 + 向外折
+  const r4 = replay([
+    { type: "fold", axis: "y", c: 2, side: "hi", place: "bottom" },
+    { type: "punch", x: 3, y: 1, mode: "hole" }
+  ]);
+  out.push(["横折 y=2 → y=1和3", eq(sorted(r4)[0], [[3, 1], [3, 3]])]);
+
+  // 需求3: 折线上打过孔，再折后该点仍能查到
+  const r5 = replay([
+    { type: "fold", axis: "x", c: 4, side: "hi", place: "top" },
+    { type: "punch", x: 4, y: 3, mode: "hole" },
+    { type: "fold", axis: "y", c: 2, side: "hi", place: "top" },
+    { type: "punch", x: 4, y: 1, mode: "hole" }
+  ]);
+  const pts5 = sorted(r5)[1];
+  out.push(["再折后折线点仍可查", pts5.some(p => p[0] === 4 && p[1] === 3) &&
+                                 pts5.some(p => p[0] === 4 && p[1] === 1)]);
+
+  // 需求4: 试改折线 c=4→3，x=3 的孔换位置
+  const alt = replay([
+    { type: "fold", axis: "x", c: 3, side: "hi", place: "top" },
+    { type: "punch", x: 3, y: 2, mode: "hole" }
+  ]);
+  out.push(["试改折线后落点重算", eq(sorted(alt)[0], [[3, 2]])]);
+
+  paper = savedPaper;
+  return out;
+}
+
+(function boot() {
+  const res = runTests();
+  const bad = res.filter(([, ok]) => !ok);
+  const badge = document.getElementById("testBadge");
+  if (bad.length) {
+    badge.textContent = "自检失败 " + bad.length + " 项（见控制台）";
+    badge.className = "bad";
+    console.error("自检失败:", bad.map(([n]) => n));
+  } else {
+    badge.textContent = "自检通过 " + res.length + "/" + res.length;
+    badge.className = "ok";
+  }
+  refresh();
+})();
+</script>
+</body>
+</html>
