@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>试卡抽样实验室 · 放回与不放回的条件机会</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect x='5' y='9' width='26' height='34' rx='6' fill='%23fcfcfb' stroke='%231c1e26' stroke-width='2.4'/%3E%3Ccircle cx='18' cy='26' r='7' fill='%23e34948'/%3E%3Cpath d='M32 11 L40 27 L24 27 Z' fill='%232a78d6'/%3E%3C/svg%3E">
+  <script>
+    try { var t = localStorage.getItem('cardlab-theme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="page">
+
+  <header class="site-header">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="42" height="42">
+          <rect x="5" y="9" width="26" height="34" rx="6" fill="#fcfcfb" stroke="#1c1e26" stroke-width="2.4"/>
+          <circle cx="18" cy="26" r="7" fill="#e34948"/>
+          <rect x="19" y="3" width="26" height="34" rx="6" fill="#fcfcfb" stroke="#1c1e26" stroke-width="2.4" transform="rotate(10 32 20)"/>
+          <path d="M32 11 L40 27 L24 27 Z" fill="#2a78d6" transform="rotate(10 32 20)"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>试卡抽样实验室</h1>
+        <p class="tagline">颜色 × 形状试卡 · 逐笔部分信息 · 并排看清「补回抽」与「抽走一张」的差别</p>
+      </div>
+    </div>
+    <button id="theme-toggle" class="theme-toggle" type="button" data-act="theme-toggle" aria-label="切换浅色 / 深色主题" title="切换浅色 / 深色">
+      <span class="theme-icon"></span><span class="theme-label">深色</span>
+    </button>
+  </header>
+
+  <div class="key-callout" role="note">
+    <span class="callout-ico" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V18h6v-1.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2Z"/></svg>
+    </span>
+    <p><strong>同一句「第一次抽到红」，两种抽法答案不同。</strong>
+      样例牌组是 <b>2 张红圆 + 1 张蓝三角</b>：知道第一次是红色后，不放回时红圆被抽走，下一抽蓝三角的机会是 <b class="hl-wor">1/2</b>；放回时红圆补回、牌库不变，蓝色机会是 <b class="hl-wr">1/3</b>。下面左右两栏始终共用同一套试卡和同一批观察。</p>
+  </div>
+
+  <!-- ① 试卡与抽法设置 -->
+  <section class="card setup-card" aria-labelledby="h-setup">
+    <div class="setup-grid">
+      <div class="setup-col">
+        <div class="sec-head">
+          <h2 id="h-setup"><span class="step-no">1</span>摆好试卡</h2>
+          <p>一张卡同时有颜色和形状；允许放重复卡——外观相同的卡仍是两张独立的物理卡。</p>
+        </div>
+
+        <div class="preset-row">
+          <button class="btn btn-preset btn-preset-main" type="button" data-act="preset" data-preset="sample">
+            <span class="preset-title">课堂样例</span>
+            <span class="preset-sub">2 红圆 + 1 蓝三角</span>
+          </button>
+          <button class="btn btn-preset" type="button" data-act="preset" data-preset="mix">
+            <span class="preset-title">多彩多形</span>
+            <span class="preset-sub">6 张 · 4 色 6 形</span>
+          </button>
+          <button class="btn btn-preset" type="button" data-act="preset" data-preset="rainbow">
+            <span class="preset-title">六色六形</span>
+            <span class="preset-sub">12 张 · 可放重复</span>
+          </button>
+        </div>
+
+        <div id="deck-list" class="deck-list" aria-label="当前试卡清单"></div>
+
+        <div class="add-card-row">
+          <span class="add-label">添加一张：</span>
+          <select id="new-color" aria-label="新卡颜色"></select>
+          <select id="new-shape" aria-label="新卡形状"></select>
+          <button class="btn btn-primary" type="button" data-act="add-card">＋ 添加试卡</button>
+        </div>
+      </div>
+
+      <div class="setup-col setup-col-right">
+        <div class="sec-head">
+          <h2><span class="step-no">2</span>抽几张、预测哪一抽</h2>
+          <p>按第 1、2、… 抽的固定顺序模拟；观察可以落在某次抽取，也可以横跨一段抽次。</p>
+        </div>
+
+        <div class="field-block">
+          <div class="field-label">模拟抽取张数 <span class="muted">（固定顺序）</span></div>
+          <div class="stepper">
+            <button class="step-btn" type="button" data-act="k-step" data-delta="-1" aria-label="减少抽取张数">−</button>
+            <output id="k-value" class="step-value" aria-live="polite">2</output>
+            <button class="step-btn" type="button" data-act="k-step" data-delta="1" aria-label="增加抽取张数">＋</button>
+            <span class="stepper-hint">1–6 抽；不放回时张数不能超过牌库卡数</span>
+          </div>
+        </div>
+
+        <div class="field-block">
+          <div class="field-label">指定预测目标（「下一抽」是第几抽）</div>
+          <div id="target-pos" class="seg" role="group" aria-label="预测第几抽"></div>
+        </div>
+
+        <div class="field-block">
+          <div class="field-label">目标卡的属性（至少选一项）</div>
+          <div class="attr-row">
+            <select id="target-color" aria-label="目标颜色">
+              <option value="">颜色不限</option>
+            </select>
+            <select id="target-shape" aria-label="目标形状">
+              <option value="">形状不限</option>
+            </select>
+          </div>
+          <p class="field-hint" id="target-hint"></p>
+        </div>
+
+        <div class="blind-note">
+          <div class="blind-cards" aria-hidden="true">
+            <span class="back-card b1"></span><span class="back-card b2"></span><span class="back-card b3"></span>
+          </div>
+          <div>
+            <strong>抽前的摆法看不见</strong>
+            <p>试卡按抽次顺序盲摆，观察者只能依据添加的观察记录作判断。下方「仍符合观察的完整抽法」列出的，就是所有可能的隐藏摆法及其权重。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ② 观察记录 -->
+  <section class="card obs-card" aria-labelledby="h-obs">
+    <div class="sec-head">
+      <h2 id="h-obs"><span class="step-no">3</span>逐笔添加 / 撤回观察</h2>
+      <p>有人只看到某次抽到蓝色，有人看到了具体形状；也支持「两次中至少一次是三角形」「红色总共几张」这类跨步条件。记录对左右两栏同时生效。</p>
+    </div>
+
+    <div class="cond-builder">
+      <div class="cb-row">
+        <div class="cb-field">
+          <span class="cb-label">观察范围</span>
+          <div class="radio-pills">
+            <label class="pill"><input type="radio" name="cond-scope" value="pos" checked data-bind="condScope"><span>某一次抽取</span></label>
+            <label class="pill"><input type="radio" name="cond-scope" value="span" data-bind="condScope"><span>一段抽取（跨步 / 总数）</span></label>
+          </div>
+        </div>
+        <div class="cb-field cb-pos-only">
+          <span class="cb-label">观察第几抽</span>
+          <select id="cond-pos" data-bind="condPos" aria-label="观察第几抽"></select>
+        </div>
+        <div class="cb-field cb-span-only" hidden>
+          <span class="cb-label">抽次范围</span>
+          <div class="inline-selects">
+            第 <select id="cond-from" data-bind="condFrom" aria-label="起始抽次"></select>
+            到 <select id="cond-to" data-bind="condTo" aria-label="结束抽次"></select> 抽
+          </div>
+        </div>
+        <div class="cb-field cb-span-only" hidden>
+          <span class="cb-label">跨步条件类型</span>
+          <select id="cond-mode" data-bind="condMode" aria-label="跨步条件类型">
+            <option value="exists">至少一次</option>
+            <option value="count">出现总数</option>
+          </select>
+        </div>
+        <div class="cb-field cb-count-only" hidden>
+          <span class="cb-label">总数要求</span>
+          <div class="inline-selects">
+            <select id="cond-op" data-bind="condOp" aria-label="计数比较方式">
+              <option value="=">恰好</option>
+              <option value="&gt;=">至少</option>
+              <option value="&lt;=">至多</option>
+            </select>
+            <input id="cond-value" class="num-input" type="number" min="0" max="6" value="1" data-bind="condValue" aria-label="总数"> 次
+          </div>
+        </div>
+      </div>
+      <div class="cb-row cb-row-attr">
+        <div class="cb-field">
+          <span class="cb-label">看到的属性</span>
+          <div class="attr-row">
+            <select id="cond-color" data-bind="condColor" aria-label="观察到的颜色">
+              <option value="">颜色不限</option>
+            </select>
+            <select id="cond-shape" data-bind="condShape" aria-label="观察到的形状">
+              <option value="">形状不限</option>
+            </select>
+          </div>
+        </div>
+        <div class="cb-actions">
+          <button class="btn btn-primary" type="button" data-act="cond-add">＋ 添加这条观察</button>
+          <p class="field-hint">颜色、形状至少指定一项：只选颜色＝只看到颜色；只选形状＝只看到形状；都选＝看到具体卡面。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="quick-row">
+      <span class="quick-label">课堂一键笔：</span>
+      <button class="chip" type="button" data-act="quick" data-q="red1">第一次抽到红色</button>
+      <button class="chip chip-danger" type="button" data-act="quick" data-q="tri1">第一次是三角形</button>
+      <button class="chip" type="button" data-act="quick" data-q="span-tri">前两抽至少一次三角形</button>
+      <button class="chip" type="button" data-act="quick" data-q="count-red2">前两抽红色恰好 2 张</button>
+      <button class="chip chip-ghost" type="button" data-act="quick" data-q="reset">↺ 恢复课堂样例</button>
+      <button class="chip chip-ghost" type="button" data-act="quick" data-q="clear">清空全部观察</button>
+    </div>
+
+    <ul id="cond-list" class="cond-list" aria-live="polite"></ul>
+  </section>
+
+  <!-- ④ 并排结果 -->
+  <section class="results-section" aria-labelledby="h-results">
+    <div class="results-head">
+      <div class="results-title">
+        <h2 id="h-results">并排推断结果</h2>
+        <p>左栏 <b class="t-wor">不放回</b>：抽出即移走；右栏 <b class="t-wr">放回</b>：抽后补回。两栏共用牌库与观察。</p>
+      </div>
+      <div class="mc-controls">
+        <label class="mc-ctrl">核对试抽次数
+          <select id="mc-trials" data-bind="mcTrials" aria-label="蒙特卡洛试抽次数">
+            <option value="20">20</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+            <option value="500">500</option>
+            <option value="1000" selected>1000</option>
+            <option value="5000">5000</option>
+            <option value="20000">20000</option>
+          </select>
+        </label>
+        <label class="mc-ctrl">固定种子
+          <input id="mc-seed" class="num-input seed-input" type="number" value="20261203" data-bind="mcSeed" aria-label="固定随机种子">
+        </label>
+        <span class="mc-fixed-note">固定种子实际抽取仅作核对；<br>试抽次数变化不影响准确结果</span>
+      </div>
+    </div>
+
+    <div class="compare">
+      <article id="panel-without" class="mode-panel wor" aria-label="不放回抽样的推断结果"></article>
+      <article id="panel-with" class="mode-panel wr" aria-label="放回抽样的推断结果"></article>
+    </div>
+  </section>
+
+  <section class="card method-card" aria-labelledby="h-method">
+    <h2 id="h-method">数字是怎么来的</h2>
+    <div class="method-grid">
+      <div class="method-item">
+        <h3>① 物理卡是等可能原子</h3>
+        <p>两张红圆外观相同，也是两张不同的卡。不放回有 P(n,k)=n·(n−1)·… 个有序抽法；放回有 n<sup>k</sup> 个，每个序列概率相等。</p>
+      </div>
+      <div class="method-item">
+        <h3>② 观察就是过滤器</h3>
+        <p>每条记录筛选序列：单抽属性检查对应位置；「至少一次 / 总数」类跨步条件在整段上计数。幸存序列数即「仍符合观察的组合数」。</p>
+      </div>
+      <div class="method-item">
+        <h3>③ 机会＝命中 ÷ 幸存</h3>
+        <p>统计幸存序列中，预测抽次满足目标属性的数量并约分。若幸存数为 0，说明记录互相矛盾，页面会指出极小冲突的那几组记录。</p>
+      </div>
+      <div class="method-item">
+        <h3>④ 抽样只做核对</h3>
+        <p>每栏底部用固定种子生成实际抽取并套用同样的观察；种子固定则记录可复现。改变试抽次数只影响核对频率，准确分数始终由枚举给出。</p>
+      </div>
+    </div>
+    <p class="method-foot">讲解提示：条件信息改变的是「剩余可能情况的权重」。放回时牌库结构始终不变、各次抽取独立；不放回时已经抽出的卡会改变后续牌库——这就是把「补回抽」和「抽走一张」当成一回事时最容易出错的地方。</p>
+  </section>
+
+  <footer class="site-footer">
+    <span>试卡抽样实验室 · 纯静态页面、无外部依赖 · 精确枚举 + 固定种子抽样核对</span>
+  </footer>
+</div>
+<script src="js/solver.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
