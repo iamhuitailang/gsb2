@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>手轮 · 位置尺 齿隙演示板</title>
+<style>
+  /* ===== 设计令牌: dataviz 参考调色板(浅/深双模式) ===== */
+  :root {
+    color-scheme: light;
+    --page:        #f9f9f7;
+    --surface:     #fcfcfb;
+    --surface-2:   #f3f2ee;
+    --ink:         #0b0b0b;
+    --ink-2:       #52514e;
+    --muted:       #898781;
+    --grid:        #e1e0d9;
+    --baseline:    #c3c2b7;
+    --border:      rgba(11,11,11,0.10);
+    --blue:        #2a78d6;   /* 正转 / 主方案 */
+    --orange:      #eb6834;   /* 反转 / 试走方案 */
+    --good:        #0ca30c;
+    --warning:     #fab219;
+    --critical:    #d03b3b;
+    --blue-wash:   rgba(42,120,214,0.10);
+    --orange-wash: rgba(235,104,52,0.10);
+    --shadow: 0 1px 2px rgba(11,11,11,0.06), 0 4px 14px rgba(11,11,11,0.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --page:      #0d0d0d;
+      --surface:   #1a1a19;
+      --surface-2: #232321;
+      --ink:       #f0efec;
+      --ink-2:     #c3c2b7;
+      --muted:     #898781;
+      --grid:      #2c2c2a;
+      --baseline:  #383835;
+      --border:    rgba(255,255,255,0.10);
+      --blue:      #3987e5;
+      --orange:    #d95926;
+      --good:      #0ca30c;
+      --warning:   #fab219;
+      --critical:  #e66767;
+      --blue-wash:   rgba(57,135,229,0.16);
+      --orange-wash: rgba(217,89,38,0.16);
+      --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 4px 14px rgba(0,0,0,0.3);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page:      #0d0d0d;
+    --surface:   #1a1a19;
+    --surface-2: #232321;
+    --ink:       #f0efec;
+    --ink-2:     #c3c2b7;
+    --muted:     #898781;
+    --grid:      #2c2c2a;
+    --baseline:  #383835;
+    --border:    rgba(255,255,255,0.10);
+    --blue:      #3987e5;
+    --orange:    #d95926;
+    --good:      #0ca30c;
+    --warning:   #fab219;
+    --critical:  #e66767;
+    --blue-wash:   rgba(57,135,229,0.16);
+    --orange-wash: rgba(217,89,38,0.16);
+    --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 4px 14px rgba(0,0,0,0.3);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--page); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px; line-height: 1.5;
+  }
+  .app { max-width: 1180px; margin: 0 auto; padding: 20px 22px 48px; }
+
+  header.topbar {
+    display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  header.topbar h1 { font-size: 19px; margin: 0; font-weight: 650; }
+  header.topbar .sub { color: var(--ink-2); font-size: 13px; }
+  header.topbar .spacer { flex: 1; }
+
+  .grid { display: grid; gap: 14px; }
+  .grid.main { grid-template-columns: 340px 1fr 300px; align-items: start; }
+  @media (max-width: 1060px) { .grid.main { grid-template-columns: 1fr 1fr; } .col-log { grid-column: 1 / -1; } }
+  @media (max-width: 720px)  { .grid.main { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px; box-shadow: var(--shadow);
+  }
+  .card h2 {
+    font-size: 13px; font-weight: 650; margin: 0 0 12px;
+    color: var(--ink-2); letter-spacing: .02em;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card h2 .dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* ===== 读数瓦片 ===== */
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .tile {
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 12px;
+  }
+  .tile .label { font-size: 12px; color: var(--muted); }
+  .tile .value { font-size: 26px; font-weight: 650; margin-top: 2px; }
+  .tile .unit { font-size: 12px; color: var(--muted); font-weight: 400; margin-left: 2px; }
+  .tile .delta { font-size: 12px; margin-top: 2px; color: var(--ink-2); }
+  .tile .delta .up { color: var(--blue); font-weight: 600; }
+  .tile .delta .down { color: var(--orange); font-weight: 600; }
+
+  /* ===== 状态徽章 ===== */
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; padding: 4px 10px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--ink-2);
+  }
+  .badge .ico { font-weight: 700; }
+  .badge.plus   { background: var(--blue-wash); color: var(--blue); border-color: transparent; font-weight: 600; }
+  .badge.minus  { background: var(--orange-wash); color: var(--orange); border-color: transparent; font-weight: 600; }
+  .badge.float  { background: color-mix(in srgb, var(--warning) 16%, transparent); color: var(--warning); border-color: transparent; font-weight: 600; }
+  .badge.stop   { background: color-mix(in srgb, var(--critical) 14%, transparent); color: var(--critical); border-color: transparent; font-weight: 600; }
+
+  /* ===== 手轮 SVG ===== */
+  .wheel-wrap { display: flex; justify-content: center; padding: 4px 0 8px; }
+  .wheel-ticks text { fill: var(--muted); font-size: 10px; }
+  .wheel-handle { fill: var(--ink); }
+  .wheel-ring { fill: none; stroke: var(--baseline); stroke-width: 2; }
+  .wheel-hub { fill: var(--surface-2); stroke: var(--baseline); stroke-width: 2; }
+  #wheel-rotor { transform-box: fill-box; transform-origin: center; transition: transform .25s ease; }
+
+  /* ===== 行程尺 ===== */
+  .ruler { position: relative; margin: 6px 0 4px; }
+  .ruler .track {
+    position: relative; height: 18px; border-radius: 9px;
+    background: var(--surface-2); border: 1px solid var(--border); overflow: hidden;
+  }
+  .ruler .fill {
+    position: absolute; left: 0; top: 0; bottom: 0;
+    background: var(--blue); opacity: .85; border-radius: 9px 0 0 9px;
+    transition: width .25s ease;
+  }
+  .ruler .knob {
+    position: absolute; top: 50%; width: 26px; height: 26px; border-radius: 50%;
+    background: var(--surface); border: 2px solid var(--blue);
+    transform: translate(-50%, -50%);
+    box-shadow: 0 1px 4px rgba(0,0,0,.25);
+    transition: left .25s ease;
+  }
+  .ruler .ends { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .ruler .ticks { position: relative; height: 14px; margin-top: 4px; }
+  .ruler .ticks span {
+    position: absolute; top: 0; width: 1px; height: 7px; background: var(--baseline);
+    font-size: 10px; color: var(--muted);
+  }
+  .ruler .ticks span i { position: absolute; top: 9px; left: 0; transform: translateX(-50%); font-style: normal; }
+  .ruler .ticks span:first-child i, .ruler .ticks span:last-child i { visibility: hidden; }
+
+  /* ===== 齿隙槽示意 ===== */
+  .slot-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+  .slot {
+    position: relative; flex: 1; height: 30px; border-radius: 8px;
+    background: var(--surface-2); border: 1px solid var(--border);
+  }
+  .slot .wall-l, .slot .wall-r { position: absolute; top: 0; bottom: 0; width: 4px; background: var(--baseline); }
+  .slot .wall-l { left: 0; border-radius: 8px 0 0 8px; }
+  .slot .wall-r { right: 0; border-radius: 0 8px 8px 0; }
+  .slot .nut {
+    position: absolute; top: 3px; bottom: 3px; width: 14px; border-radius: 4px;
+    background: var(--ink); transition: left .25s ease;
+  }
+  .slot-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .gap-readout { font-size: 12px; color: var(--ink-2); margin-top: 8px; display: flex; justify-content: space-between; gap: 8px; }
+  .gap-readout b { font-weight: 650; color: var(--ink); }
+
+  /* ===== 控件 ===== */
+  .ctrl-group { margin-bottom: 14px; }
+  .ctrl-group:last-child { margin-bottom: 0; }
+  .ctrl-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    font: inherit; cursor: pointer; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--ink);
+    padding: 7px 12px; transition: background .15s, border-color .15s;
+  }
+  button:hover { background: var(--grid); }
+  button:active { transform: translateY(1px); }
+  button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  button.primary:hover { filter: brightness(1.08); }
+  button.rev { background: var(--orange); border-color: var(--orange); color: #fff; }
+  button.rev:hover { filter: brightness(1.08); }
+  button.ghost { background: transparent; }
+  button.danger { color: var(--critical); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.small { padding: 4px 9px; font-size: 12px; border-radius: 7px; }
+
+  .input-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input[type="number"], select {
+    font: inherit; width: 100%; padding: 7px 10px; border-radius: 8px;
+    border: 1px solid var(--baseline); background: var(--surface); color: var(--ink);
+  }
+  input[type="number"]:focus, select:focus { outline: 2px solid var(--blue); outline-offset: 0; border-color: transparent; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 12px; color: var(--muted); }
+  .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .seg { display: flex; border: 1px solid var(--baseline); border-radius: 8px; overflow: hidden; width: fit-content; }
+  .seg button { border: 0; border-radius: 0; background: var(--surface); padding: 6px 14px; }
+  .seg button.on { background: var(--blue); color: #fff; }
+
+  /* ===== 动作记录表 ===== */
+  .log-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .log-table th {
+    text-align: left; font-weight: 600; color: var(--muted); font-size: 12px;
+    padding: 6px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap;
+  }
+  .log-table td { padding: 7px 8px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+  .log-table tr.row-head { cursor: pointer; }
+  .log-table tr.row-head:hover { background: var(--surface-2); }
+  .log-table tr.row-head.active { background: var(--blue-wash); }
+  .log-table tr.row-head.alt-diff { box-shadow: inset 3px 0 0 var(--orange); }
+  .log-table tr.branch-head td { background: var(--surface-2); color: var(--muted); font-size: 12px; }
+  .log-table tr.branch-row td { color: var(--ink-2); }
+  .log-table tr.branch-row.active-branch { background: var(--orange-wash); }
+  .num { font-variant-numeric: tabular-nums; text-align: right; }
+  .dir-fwd { color: var(--blue); font-weight: 650; }
+  .dir-rev { color: var(--orange); font-weight: 650; }
+  .tag {
+    display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px;
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--ink-2);
+  }
+  .tag.free { color: var(--warning); border-color: transparent; background: color-mix(in srgb, var(--warning) 16%, transparent); }
+  .tag.stop { color: var(--critical); border-color: transparent; background: color-mix(in srgb, var(--critical) 14%, transparent); }
+  .tag.move { color: var(--good); border-color: transparent; background: color-mix(in srgb, var(--good) 14%, transparent); }
+  .delta-input { width: 76px; padding: 4px 6px; font-size: 13px; }
+
+  .log-empty { color: var(--muted); font-size: 13px; padding: 18px 4px; text-align: center; }
+  .log-foot { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+  .hint { font-size: 12px; color: var(--muted); }
+
+  /* ===== 试走方案 ===== */
+  .alt-box { border: 1px solid var(--border); border-radius: 10px; padding: 12px; background: var(--surface-2); }
+  .alt-box .alt-title { font-weight: 650; font-size: 13px; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .alt-box .alt-title .swatch { width: 10px; height: 10px; border-radius: 3px; background: var(--orange); }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; margin: 8px 0; }
+  .kv .k { color: var(--muted); }
+  .kv .v { text-align: right; font-variant-numeric: tabular-nums; }
+  .diverge-note {
+    font-size: 12px; padding: 8px 10px; border-radius: 8px; margin-top: 8px;
+    background: var(--orange-wash); color: var(--orange); font-weight: 600;
+  }
+  .same-note {
+    font-size: 12px; padding: 8px 10px; border-radius: 8px; margin-top: 8px;
+    background: color-mix(in srgb, var(--good) 12%, transparent); color: var(--good); font-weight: 600;
+  }
+
+  /* ===== 自检面板 ===== */
+  details.selftest { margin-top: 14px; }
+  details.selftest summary { cursor: pointer; font-size: 13px; color: var(--ink-2); }
+  .st-item { font-size: 12px; padding: 3px 0; display: flex; gap: 8px; font-variant-numeric: tabular-nums; }
+  .st-item .st-pass { color: var(--good); font-weight: 700; }
+  .st-item .st-fail { color: var(--critical); font-weight: 700; }
+  .st-detail { color: var(--muted); }
+
+  /* ===== 模态框 ===== */
+  .modal-mask {
+    position: fixed; inset: 0; background: rgba(0,0,0,.42);
+    display: none; align-items: center; justify-content: center; z-index: 40;
+  }
+  .modal-mask.open { display: flex; }
+  .modal {
+    background: var(--surface); border-radius: 14px; padding: 20px;
+    width: min(440px, calc(100vw - 40px)); border: 1px solid var(--border);
+    box-shadow: 0 12px 40px rgba(0,0,0,.3);
+  }
+  .modal h3 { margin: 0 0 14px; font-size: 16px; }
+  .modal .modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+    background: var(--ink); color: var(--surface); padding: 9px 18px;
+    border-radius: 999px; font-size: 13px; opacity: 0; pointer-events: none;
+    transition: opacity .2s; z-index: 60;
+  }
+  .toast.show { opacity: .95; }
+
+  .flash { animation: flash .5s ease; }
+  @keyframes flash { 0% { background: var(--blue-wash); } 100% { background: transparent; } }
+  .flash-rev { animation: flashrev .5s ease; }
+  @keyframes flashrev { 0% { background: var(--orange-wash); } 100% { background: transparent; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <h1>手轮 · 位置尺 齿隙演示板</h1>
+    <span class="sub">空程(背隙)简化模型 · 单位: 格</span>
+    <span class="spacer"></span>
+    <button class="small ghost" id="btn-theme" type="button">切换深浅色</button>
+    <button class="small ghost" id="btn-sample" type="button">载入第 5 条样例</button>
+  </header>
+
+  <div class="grid main">
+    <!-- ========== 左列: 手轮 + 输入 ========== -->
+    <div class="card" id="col-wheel">
+      <h2><span class="dot" style="background:var(--blue)"></span>手轮</h2>
+
+      <div class="tiles">
+        <div class="tile">
+          <div class="label">手轮读数(尝试累计)</div>
+          <div class="value" id="val-H">0<span class="unit"> 格</span></div>
+          <div class="delta" id="val-H-delta"></div>
+        </div>
+        <div class="tile">
+          <div class="label">滑块读数(实际位置)</div>
+          <div class="value" id="val-s">0<span class="unit"> 格</span></div>
+          <div class="delta" id="val-s-delta"></div>
+        </div>
+      </div>
+
+      <div class="badges" id="badges"></div>
+
+      <div class="wheel-wrap">
+        <svg id="wheel" width="210" height="210" viewBox="0 0 210 210" aria-label="手轮示意图">
+          <g class="wheel-ticks" id="wheel-ticks"></g>
+          <circle class="wheel-ring" cx="105" cy="105" r="86"></circle>
+          <g id="wheel-rotor">
+            <line x1="105" y1="105" x2="105" y2="28" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"></line>
+            <circle class="wheel-handle" cx="105" cy="28" r="7"></circle>
+          </g>
+          <circle class="wheel-hub" cx="105" cy="105" r="16"></circle>
+          <text x="105" y="110" text-anchor="middle" font-size="12" fill="var(--ink-2)" id="wheel-center-txt">0</text>
+        </svg>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">试转输入</div>
+        <div class="seg" id="seg-mode" role="group" aria-label="输入方式">
+          <button type="button" data-mode="whole" class="on">整段</button>
+          <button type="button" data-mode="steps">逐格(分小段)</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="btn-row">
+          <button type="button" class="primary" data-turn="1">正转 1 格</button>
+          <button type="button" class="rev" data-turn="-1">反转 1 格</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="input-row">
+          <input type="number" id="input-delta" value="5" step="1" aria-label="转动格数(带符号)">
+          <button type="button" class="primary" id="btn-apply">转动</button>
+        </div>
+        <div class="hint" style="margin-top:6px">正数正转、负数反转。逐格模式下按每格 1 步拆成多笔记录。</div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="btn-row">
+          <button type="button" class="small ghost" id="btn-undo">撤销上一笔</button>
+          <button type="button" class="small ghost" id="btn-zero">调整零点…</button>
+          <button type="button" class="small ghost danger" id="btn-reset">全部重置</button>
+        </div>
+      </div>
+
+      <details class="selftest">
+        <summary id="selftest-summary">引擎物理规则自检</summary>
+        <div id="selftest-box" style="margin-top:8px"></div>
+      </details>
+    </div>
+
+    <!-- ========== 中列: 位置尺 + 齿隙槽 + 记录表 ========== -->
+    <div class="card col-log">
+      <h2><span class="dot" style="background:var(--good)"></span>位置尺与行程</h2>
+
+      <div class="tiles">
+        <div class="tile">
+          <div class="label">距正程止挡还剩</div>
+          <div class="value" id="val-rem-plus">–<span class="unit"> 格</span></div>
+        </div>
+        <div class="tile">
+          <div class="label">距零点(反程止挡)还剩</div>
+          <div class="value" id="val-rem-minus">–<span class="unit"> 格</span></div>
+        </div>
+      </div>
+
+      <div class="ruler" id="ruler">
+        <div class="track">
+          <div class="fill" id="ruler-fill"></div>
+          <div class="knob" id="ruler-knob" title="滑块"></div>
+        </div>
+        <div class="ticks" id="ruler-ticks"></div>
+        <div class="ends"><span>0 (零点)</span><span id="ruler-end-label">20</span></div>
+      </div>
+
+      <div class="slot-row">
+        <span class="slot-label">齿隙槽<br>(螺母位置)</span>
+        <div class="slot" id="slot">
+          <span class="wall-l" title="反转壁"></span>
+          <span class="wall-r" title="正转壁"></span>
+          <span class="nut" id="slot-nut"></span>
+        </div>
+      </div>
+      <div class="gap-readout">
+        <span>距反转壁间隙: <b id="gap-left">0</b> 格</span>
+        <span>距正转壁间隙: <b id="gap-right">0</b> 格</span>
+      </div>
+
+      <h2 style="margin-top:22px"><span class="dot" style="background:var(--ink-2)"></span>动作记录 <span class="hint" style="font-weight:400">点任一步回到该步继续 · 点格数可改 · 改后从该笔重算</span></h2>
+      <div style="overflow-x:auto">
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th>#</th><th>方向</th><th>尝试(格)</th><th>空程</th><th>实移</th><th>止挡</th>
+              <th class="num">手轮 H</th><th class="num">滑块 s</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="log-body"></tbody>
+        </table>
+      </div>
+      <div class="log-foot">
+        <span class="hint" id="head-hint"></span>
+      </div>
+
+      <div id="branch-area" style="margin-top:16px"></div>
+    </div>
+
+    <!-- ========== 右列: 参数 + 试走方案 ========== -->
+    <div class="card">
+      <h2><span class="dot" style="background:var(--orange)"></span>参数与试走方案</h2>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">当前机构参数</div>
+        <div class="field-grid">
+          <div class="field"><label>空程 b (格)</label><input type="number" id="param-b" min="0" max="99" step="1"></div>
+          <div class="field"><label>总行程 T (格)</label><input type="number" id="param-t" min="1" max="999" step="1"></div>
+        </div>
+        <div class="btn-row" style="margin-top:8px">
+          <button type="button" class="small" id="btn-apply-params">应用并重算</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">已知起点(随时可改, 动作按相对位移重放)</div>
+        <div class="field-grid">
+          <div class="field"><label>起点滑块 s₀</label><input type="number" id="init-s" min="0" step="1"></div>
+          <div class="field"><label>起点手轮 H₀</label><input type="number" id="init-h" step="1"></div>
+        </div>
+        <div class="field" style="margin-top:8px">
+          <label>起点齿隙状态</label>
+          <select id="init-gap">
+            <option value="+">已贴正转壁(向前贴合)</option>
+            <option value="-">已贴反转壁</option>
+            <option value="mid">悬在齿隙中间</option>
+          </select>
+        </div>
+        <div class="btn-row" style="margin-top:8px">
+          <button type="button" class="small" id="btn-apply-init">应用起点</button>
+        </div>
+      </div>
+
+      <div class="alt-box">
+        <div class="alt-title"><span class="swatch"></span>临时空程试走(不改当前方案)</div>
+        <div class="field-grid">
+          <div class="field"><label>试走空程 b′</label><input type="number" id="alt-b" min="0" max="99" step="1"></div>
+          <div class="field"><label>试走行程 T′</label><input type="number" id="alt-t" min="1" max="999" step="1"></div>
+        </div>
+        <div class="btn-row" style="margin-top:8px">
+          <button type="button" class="small" id="btn-alt-run">试走整条动作</button>
+          <button type="button" class="small ghost" id="btn-alt-adopt">采纳为当前参数</button>
+        </div>
+        <div id="alt-result"></div>
+      </div>
+
+      <div class="ctrl-group" style="margin-top:14px">
+        <div class="ctrl-label">存档</div>
+        <div class="btn-row">
+          <button type="button" class="small ghost" id="btn-export">导出 JSON</button>
+          <button type="button" class="small ghost" id="btn-import">导入 JSON</button>
+          <input type="file" id="file-import" accept="application/json,.json" hidden>
+        </div>
+        <div class="hint" style="margin-top:6px">每次改动自动存入浏览器, 重开页面恢复当前位置与齿隙剩余状态。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 零点调整模态框 -->
+<div class="modal-mask" id="modal-zero">
+  <div class="modal">
+    <h3>调整零点(只改显示, 不动相对位移)</h3>
+    <div class="field-grid">
+      <div class="field"><label>手轮显示偏移 ΔH</label><input type="number" id="zero-dh" step="1"></div>
+      <div class="field"><label>滑块显示偏移 Δs</label><input type="number" id="zero-ds" step="1"></div>
+    </div>
+    <div class="hint" style="margin-top:10px">
+      显示值 = 物理值 + 偏移。已有动作的每一格位移含义不变, 仅刻度整体平移。
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="small ghost" id="btn-zero-here">把当前读数设为 0</button>
+      <button type="button" class="small ghost" id="zero-cancel">取消</button>
+      <button type="button" class="small primary" id="zero-ok">应用</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
