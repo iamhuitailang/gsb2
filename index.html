@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>折页校样 · 展开/阅读双视图</title>
+<style>
+  :root {
+    --ink: #26221c; --paper: #f5f2ea; --card: #fffdf8; --line: #d8d2c4;
+    --accent: #b3352c; --accent-soft: #f6e3e1; --ok: #2a7d4f; --warn: #b35c00;
+    --muted: #8a8272;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+         background: var(--paper); color: var(--ink); font-size: 14px; }
+  header { padding: 12px 20px 8px; border-bottom: 2px solid var(--ink); }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: 1px; }
+  header .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+
+  #toolbar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center;
+             padding: 8px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
+  .grp { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .grp > .lbl { color: var(--muted); font-size: 12px; }
+  button, select { font: inherit; }
+  button { background: #fff; border: 1px solid var(--line); border-radius: 4px;
+           padding: 4px 10px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--ink); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.active { background: var(--ink); color: #fff; }
+  select { padding: 3px 6px; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+
+  #hint { min-height: 26px; padding: 4px 20px; font-size: 13px; color: var(--accent);
+          background: var(--accent-soft); border-bottom: 1px solid var(--line); display: none; }
+  #hint.show { display: block; }
+
+  #validation { padding: 6px 20px; border-bottom: 1px solid var(--line); background: #fbf9f3; font-size: 13px; }
+  #validation .chip { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 10px;
+                      border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  #validation .chip.bad { border-color: var(--warn); color: var(--warn); }
+  #validation .chip.ok { border-color: var(--ok); color: var(--ok); }
+  #validation ul { margin: 6px 0 2px; padding-left: 18px; }
+  #validation li { margin: 2px 0; }
+  #validation a { color: var(--accent); cursor: pointer; text-decoration: underline; }
+
+  main { display: grid; gap: 14px; padding: 14px 20px 60px; }
+  main.view-both { grid-template-columns: 1.2fr 1fr 260px; }
+  main.view-imp  { grid-template-columns: 1fr 260px; }
+  main.view-read { grid-template-columns: 1fr 260px; }
+  main.view-imp #readView { display: none; }
+  main.view-read #impView { display: none; }
+
+  section h2 { font-size: 14px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
+
+  .sheet-card { background: var(--card); border: 1px solid var(--line); border-radius: 6px;
+                padding: 10px 12px; margin-bottom: 12px; }
+  .sheet-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .sheet-head .name { font-weight: 700; }
+  .sheet-head .side-now { font-size: 12px; color: var(--accent); }
+  .side-toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .side-toggle button { border: 0; border-radius: 0; padding: 2px 10px; }
+  .side-toggle button.active { background: var(--ink); color: #fff; }
+  .mirror-note { font-size: 11px; color: var(--muted); }
+
+  .cells { display: grid; gap: 8px; }
+  .cell { position: relative; border: 1px solid var(--line); border-radius: 4px; background: #fff;
+          min-height: 84px; padding: 10px 8px 6px; cursor: pointer; overflow: hidden; }
+  .cell .cbar { position: absolute; top: 0; left: 0; right: 0; height: 7px; }
+  .cell .pnum { font-size: 24px; font-weight: 700; line-height: 1.6; }
+  .cell .meta { font-size: 11px; color: var(--muted); }
+  .cell .noteflag { position: absolute; right: 6px; top: 10px; font-size: 12px; }
+  .cell.blank { border-style: dashed; color: var(--muted); background: #faf8f2; }
+  .cell.blank .pnum { font-size: 15px; font-weight: 400; }
+  .cell.dup { outline: 2px solid var(--warn); }
+  .cell.selected { outline: 3px solid var(--accent); }
+  .cell.targetable { border-style: dashed; border-color: var(--accent); }
+  .cell.targetable:hover { background: var(--accent-soft); }
+
+  #reading { display: flex; flex-wrap: wrap; gap: 8px; }
+  .rcard { position: relative; width: 86px; border: 1px solid var(--line); border-radius: 4px;
+           background: #fff; padding: 12px 6px 4px; text-align: center; cursor: pointer; overflow: hidden; }
+  .rcard .cbar { position: absolute; top: 0; left: 0; right: 0; height: 6px; }
+  .rcard .pos { font-size: 10px; color: var(--muted); }
+  .rcard .pnum { font-size: 20px; font-weight: 700; }
+  .rcard .loc { font-size: 10px; color: var(--muted); min-height: 24px; }
+  .rcard .noteflag { position: absolute; right: 4px; top: 8px; font-size: 11px; }
+  .rcard.blank { border-style: dashed; background: #faf8f2; color: var(--muted); }
+  .rcard.blank .pnum { font-size: 13px; font-weight: 400; }
+  .rcard.dup { outline: 2px solid var(--warn); }
+  .rcard.selected { outline: 3px solid var(--accent); }
+  .rcard.targetable { border-style: dashed; border-color: var(--accent); }
+  .rcard.targetable:hover { background: var(--accent-soft); }
+
+  @keyframes flashBg { 0%,100% { background: #fff; } 30% { background: #ffe9a8; } }
+  .flash { animation: flashBg 1.2s ease 2; }
+
+  #inspector { background: var(--card); border: 1px solid var(--line); border-radius: 6px;
+               padding: 12px; align-self: start; position: sticky; top: 10px; }
+  #inspector h3 { margin: 0 0 8px; font-size: 14px; }
+  #inspector .row { margin-bottom: 10px; }
+  #inspector label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+  #inspector input[type=text], #inspector textarea { width: 100%; font: inherit; padding: 4px 6px;
+               border: 1px solid var(--line); border-radius: 4px; }
+  #inspector textarea { min-height: 56px; resize: vertical; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 5px; }
+  .swatch { width: 22px; height: 22px; border-radius: 4px; cursor: pointer; border: 2px solid transparent; }
+  .swatch.cur { border-color: var(--ink); }
+  #inspector .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+  #inspector .empty { color: var(--muted); font-size: 13px; }
+
+  dialog { border: 1px solid var(--line); border-radius: 8px; padding: 16px 20px; max-width: 720px;
+           background: var(--card); }
+  dialog::backdrop { background: rgba(0,0,0,.25); }
+  dialog h3 { margin-top: 0; }
+  dialog .dlg-btns { display: flex; gap: 8px; margin-top: 14px; justify-content: flex-end; }
+  dialog .err { color: var(--accent); min-height: 18px; font-size: 13px; margin-top: 6px; }
+  .seq { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+  .seq .tok { min-width: 30px; text-align: center; padding: 3px 5px; border: 1px solid var(--line);
+              border-radius: 3px; background: #fff; font-size: 12px; }
+  .seq .tok.moved { background: #fff3c4; border-color: var(--warn); font-weight: 700; }
+  .seq .tok.blank { border-style: dashed; color: var(--muted); }
+  .pagelist { max-height: 200px; overflow: auto; border: 1px solid var(--line); border-radius: 4px;
+              padding: 6px 10px; background: #fff; }
+  .pagelist label { display: inline-flex; gap: 4px; align-items: center; margin: 3px 10px 3px 0; }
+
+  table.check { border-collapse: collapse; width: 100%; font-size: 12px; margin-top: 8px; }
+  table.check th, table.check td { border: 1px solid var(--line); padding: 3px 6px; text-align: left; }
+  table.check tr.cur td { background: #fff3c4; }
+  .stepper { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
+  .stepper .big { font-size: 22px; font-weight: 700; }
+
+  #toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%);
+           background: var(--ink); color: #fff; padding: 8px 18px; border-radius: 20px;
+           font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 99; }
+  #toast.show { opacity: .95; }
+  #toast.err { background: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>折页校样 · 展开顺序 / 成册页序 双视图演示</h1>
+  <div class="sub">每页顶部的彩色条是该页的色标记号;备注随页走。点击页面选中,可在两种视图间来回定位。</div>
+</header>
+
+<div id="toolbar">
+  <span class="grp"><span class="lbl">样例</span>
+    <button data-sample="a">8页成册(1纸·每面4格)</button>
+    <button data-sample="b">12页(3纸·每面2格)</button>
+    <button data-sample="c">6页+2空白位</button>
+  </span>
+  <span class="grp"><span class="lbl">装订边</span>
+    <select id="selBinding"><option value="L">左装订</option><option value="R">右装订</option></select>
+  </span>
+  <span class="grp"><span class="lbl">折叠方向</span><select id="selFolds"></select></span>
+  <span class="grp"><span class="lbl">每面格数</span><select id="selLayout"></select></span>
+  <span class="grp">
+    <button id="btnInsertBlank">插入空白页…</button>
+    <button id="btnBatch">批量调整…</button>
+    <button id="btnAddSheet">加一张纸</button>
+  </span>
+  <span class="grp">
+    <button id="btnUndo">⟲ 撤销</button><button id="btnRedo">⟳ 重做</button>
+  </span>
+  <span class="grp">
+    <button id="btnExport" class="primary">逐页核对 · 导出</button>
+    <button id="btnImport">导入校验…</button>
+    <input type="file" id="fileImport" accept=".json" hidden>
+  </span>
+  <span class="grp"><span class="lbl">视图</span>
+    <button data-view="both" class="active">并排</button><button data-view="imp">仅展开</button><button data-view="read">仅阅读</button>
+  </span>
+</div>
+
+<div id="hint"></div>
+<div id="validation"></div>
+
+<main id="main" class="view-both">
+  <section id="impView">
+    <h2>展开视图 — 每张纸每面印了哪几页</h2>
+    <div id="sheets"></div>
+  </section>
+  <section id="readView">
+    <h2>阅读视图 — 成册后的翻页顺序</h2>
+    <div id="reading"></div>
+  </section>
+  <aside id="inspector"></aside>
+</main>
+
+<dialog id="blankDlg">
+  <h3>插入空白页</h3>
+  <div>插入为阅读顺序的第 <input type="number" id="blankPos" min="1" style="width:70px"> 位(其后的页顺延;槽位不够会自动加纸)</div>
+  <div class="err" id="blankErr"></div>
+  <div class="dlg-btns">
+    <button id="blankCancel">取消</button>
+    <button id="blankOk" class="primary">插入</button>
+  </div>
+</dialog>
+
+<dialog id="batchDlg">
+  <h3>批量调整页序</h3>
+  <div style="font-size:12px;color:var(--muted)">勾选要一起移动的页(保持它们之间的相对顺序),再指定落位。</div>
+  <div class="pagelist" id="batchList"></div>
+  <div style="margin-top:8px">移动到第 <input type="number" id="batchPos" min="1" style="width:70px"> 位之前
+    <span style="font-size:12px;color:var(--muted)">(按移出所选页之后的序列计位)</span></div>
+  <div class="dlg-btns" style="justify-content:flex-start"><button id="batchPreview">预 览</button></div>
+  <div id="batchPreviewArea"></div>
+  <div class="err" id="batchErr"></div>
+  <div class="dlg-btns">
+    <button id="batchCancel">取消</button>
+    <button id="batchOk" class="primary" disabled>确认应用</button>
+  </div>
+</dialog>
+
+<dialog id="exportDlg" style="width:640px">
+  <h3>导出前逐页核对</h3>
+  <div class="stepper">
+    <button id="expPrev">← 上一位</button>
+    <div class="big" id="expCur"></div>
+    <button id="expNext">下一位 →</button>
+  </div>
+  <div id="expDetail" style="font-size:13px"></div>
+  <div style="max-height:220px;overflow:auto"><table class="check" id="expTable"></table></div>
+  <div class="dlg-btns">
+    <button id="expClose">关闭</button>
+    <button id="expGo" class="primary">核对无误 · 导出 JSON</button>
+  </div>
+</dialog>
+
+<div id="toast"></div>
+
+<script src="imposition.js"></script>
+<script>
+'use strict';
+/* ------------------------------------------------ 应用状态(撤销/重做) */
+let history = [];      // [{label, state}]
+let hIdx = -1;
+let docName = '';
+let sel = null;        // 选中的页面 id
+let moveArmed = false; // 移动模式:点击目标槽位完成移动/交换
+let sheetSide = [];    // 每张纸当前显示 'F' | 'B'
+let viewMode = 'both';
+let validationOpen = false;
+let pendingFlash = null; // {pid} 或 {slot},渲染后滚动定位
+
+const $ = (s) => document.querySelector(s);
+const doc = () => history[hIdx].state;
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function commit(label, newState) {
+  history = history.slice(0, hIdx + 1);
+  history.push({ label, state: newState });
+  hIdx++;
+  render();
+}
+
+function tryOp(label, fn) {
+  try { commit(label, fn()); }
+  catch (e) { toast(e.message, true); }
+}
+
+function toast(msg, isErr) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.className = 'show' + (isErr ? ' err' : '');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { el.className = ''; }, 2600);
+}
+
+/* ------------------------------------------------ 样例 */
+function loadSample(key) {
+  let state, name;
+  if (key === 'a') {
+    name = '样例A · 8页成册';
+    state = IMP.createState({
+      labels: ['1','2','3','4','5','6','7','8'], layoutKey: '2x2', folds: 'vL_hT', binding: 'L',
+      notes: { '1': '封面,注意出血', '5': '色标对位检查' },
+    });
+  } else if (key === 'b') {
+    name = '样例B · 12页三张纸';
+    state = IMP.createState({
+      labels: [...Array(12)].map((_, i) => String(i + 1)), layoutKey: '1x2', folds: 'vL', binding: 'L',
+      notes: { '7': '折痕附近留白' },
+    });
+  } else {
+    name = '样例C · 6页+2空白位';
+    state = IMP.createState({
+      labels: ['1','2',null,'3','4','5',null,'6'], layoutKey: '2x2', folds: 'vL_hT', binding: 'L',
+      notes: { '4': '空白位之后接彩页' },
+    });
+  }
+  docName = name;
+  history = [{ label: '载入' + name, state }];
+  hIdx = 0;
+  sel = null; moveArmed = false;
+  sheetSide = state.sheets.map(() => 'F');
+  render();
+}
+
+/* ------------------------------------------------ 渲染 */
+function pageById(pid) { return doc().pages.find((p) => p.id === pid); }
+
+function dupPidSet() {
+  const v = IMP.validate(doc());
+  const s = new Set();
+  v.duplicates.forEach((d) => d.pages.forEach((p) => s.add(p.pid)));
+  return s;
+}
+
+function render() {
+  const d = doc();
+  // 工具栏
+  $('#selBinding').value = d.binding;
+  const fl = $('#selFolds');
+  fl.innerHTML = '';
+  for (const [k, p] of Object.entries(IMP.FOLD_PRESETS)) {
+    if (!p.layouts.includes(d.layoutKey)) continue;
+    const o = document.createElement('option');
+    o.value = k; o.textContent = p.label;
+    fl.appendChild(o);
+  }
+  fl.value = d.folds;
+  const ly = $('#selLayout');
+  if (!ly.options.length) {
+    for (const [k, v] of Object.entries(IMP.LAYOUTS)) {
+      const o = document.createElement('option');
+      o.value = k; o.textContent = v.label;
+      ly.appendChild(o);
+    }
+  }
+  ly.value = d.layoutKey;
+  $('#btnUndo').disabled = hIdx <= 0;
+  $('#btnRedo').disabled = hIdx >= history.length - 1;
+  $('#btnUndo').title = hIdx > 0 ? '撤销:' + history[hIdx].label : '';
+  $('#btnRedo').title = hIdx < history.length - 1 ? '重做:' + history[hIdx + 1].label : '';
+  document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === viewMode));
+  $('#main').className = 'view-' + viewMode;
+
+  renderValidation();
+  renderSheets();
+  renderReading();
+  renderInspector();
+  renderHint();
+
+  if (pendingFlash) {
+    const f = pendingFlash; pendingFlash = null;
+    requestAnimationFrame(() => {
+      const slot = f.pid ? (IMP.findPageSlot(doc(), f.pid) || {}).slot : f.slot;
+      if (!slot) return;
+      const hosts = viewMode === 'read' ? ['#reading', '#sheets']
+                  : viewMode === 'imp' ? ['#sheets', '#reading'] : ['#sheets', '#reading'];
+      for (const h of hosts) {
+        const el = document.querySelector(`${h} [data-slot="${slot}"]`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.classList.add('flash');
+          break;
+        }
+      }
+    });
+  }
+}
+
+function renderHint() {
+  const h = $('#hint');
+  if (moveArmed && sel) {
+    const p = pageById(sel);
+    h.textContent = `移动模式:已选第 ${p.label} 页 —— 点击展开视图中的格子或阅读视图中的位置完成移动/交换,按 Esc 取消。`;
+    h.classList.add('show');
+  } else {
+    h.classList.remove('show');
+  }
+}
+
+function renderValidation() {
+  const d = doc();
+  const v = IMP.validate(d);
+  const cap = IMP.computeReading(d).length;
+  const el = $('#validation');
+  const parts = [];
+  parts.push(`<span class="chip ${v.blanks.length ? 'bad' : 'ok'}" data-kind="blank">空白位 ${v.blanks.length} 处</span>`);
+  parts.push(`<span class="chip ${v.duplicates.length ? 'bad' : 'ok'}" data-kind="dup">重复页码 ${v.duplicates.length} 处</span>`);
+  parts.push(`<span class="chip">共 ${d.sheets.length} 纸 / ${cap} 槽 / ${d.pages.length} 页</span>`);
+  let html = parts.join('');
+  if (validationOpen) {
+    html += '<ul>';
+    v.blanks.forEach((b, i) => {
+      html += `<li>空白位:阅读第 ${b.pos} 位(${b.desc})
+        <a data-locate-slot="${b.slot}">定位</a>
+        <a data-remove-blank="${b.pos}">删除此空白</a></li>`;
+    });
+    v.duplicates.forEach((dup) => {
+      html += `<li>页码「${esc(dup.label)}」出现 ${dup.pages.length} 次:` +
+        dup.pages.map((p) => `<a data-locate-pid="${p.pid}">第${p.pos}位(${p.desc})</a>`).join('、') + '</li>';
+    });
+    if (!v.blanks.length && !v.duplicates.length) html += '<li style="color:var(--ok)">版面与页序一致,无空白位、无重复页码。</li>';
+    html += '</ul>';
+  }
+  el.innerHTML = html;
+  el.querySelectorAll('.chip[data-kind]').forEach((c) =>
+    c.addEventListener('click', () => { validationOpen = !validationOpen; render(); }));
+  el.querySelectorAll('[data-locate-slot]').forEach((a) => a.addEventListener('click', () => locateSlot(a.dataset.locateSlot)));
+  el.querySelectorAll('[data-locate-pid]').forEach((a) => a.addEventListener('click', () => locatePage(a.dataset.locatePid)));
+  el.querySelectorAll('[data-remove-blank]').forEach((a) => a.addEventListener('click', () => {
+    tryOp('删除空白页', () => IMP.opRemoveBlank(doc(), +a.dataset.removeBlank));
+  }));
+}
+
+function cellHtml(slot, pid, pos, dups) {
+  const p = pid ? pageById(pid) : null;
+  const cls = ['cell'];
+  if (!p) cls.push('blank');
+  if (p && dups.has(pid)) cls.push('dup');
+  if (p && pid === sel) cls.push('selected');
+  if (moveArmed) cls.push('targetable');
+  const inner = p
+    ? `<div class="cbar" style="background:${p.color}"></div>
+       <div class="pnum">${esc(p.label)}</div>
+       <div class="meta">读#${pos}</div>
+       ${p.note ? '<div class="noteflag" title="' + esc(p.note) + '">📎</div>' : ''}`
+    : `<div class="pnum">空白</div><div class="meta">读#${pos}</div>`;
+  return `<div class="${cls.join(' ')}" data-slot="${slot}" data-pid="${pid || ''}">${inner}</div>`;
+}
+
+function renderSheets() {
+  const d = doc();
+  const layout = IMP.LAYOUTS[d.layoutKey];
+  const reading = IMP.computeReading(d);
+  const posOf = {};
+  reading.forEach((r) => { posOf[r.slot] = r.pos; });
+  const dups = dupPidSet();
+  const host = $('#sheets');
+  host.innerHTML = '';
+  d.sheets.forEach((sheet, si) => {
+    const side = sheetSide[si] || 'F';
+    const card = document.createElement('div');
+    card.className = 'sheet-card';
+    const g = side === 'F' ? sheet.front : sheet.back;
+    let cells = '';
+    for (let r = 0; r < layout.rows; r++) {
+      for (let c = 0; c < layout.cols; c++) {
+        const slot = `s${si}:${side}:${r}:${c}`;
+        cells += cellHtml(slot, g[r][c], posOf[slot], dups);
+      }
+    }
+    card.innerHTML = `
+      <div class="sheet-head">
+        <span class="name">纸 ${si + 1}</span>
+        <span class="side-toggle">
+          <button data-side="F" class="${side === 'F' ? 'active' : ''}">正面</button>
+          <button data-side="B" class="${side === 'B' ? 'active' : ''}">背面</button>
+        </span>
+        <span class="side-now">当前:${side === 'F' ? '正面' : '背面'}</span>
+        ${side === 'B' ? '<span class="mirror-note">(从背面看,左右与正面互为镜像)</span>' : ''}
+      </div>
+      <div class="cells" style="grid-template-columns:repeat(${layout.cols},1fr)">${cells}</div>`;
+    card.querySelectorAll('.side-toggle button').forEach((b) => b.addEventListener('click', () => {
+      sheetSide[si] = b.dataset.side; render();
+    }));
+    host.appendChild(card);
+  });
+  host.querySelectorAll('.cell').forEach((el) => el.addEventListener('click', () => onSlotClick(el.dataset.slot, el.dataset.pid || null)));
+}
+
+function renderReading() {
+  const d = doc();
+  const reading = IMP.computeReading(d);
+  const dups = dupPidSet();
+  const host = $('#reading');
+  host.innerHTML = '';
+  reading.forEach((r) => {
+    const pid = IMP.getSlot(d, r.slot);
+    const p = pid ? pageById(pid) : null;
+    const card = document.createElement('div');
+    const cls = ['rcard'];
+    if (!p) cls.push('blank');
+    if (p && dups.has(pid)) cls.push('dup');
+    if (p && pid === sel) cls.push('selected');
+    if (moveArmed) cls.push('targetable');
+    card.className = cls.join(' ');
+    card.dataset.slot = r.slot;
+    card.dataset.pid = pid || '';
+    card.innerHTML = p
+      ? `<div class="cbar" style="background:${p.color}"></div>
+         <div class="pos">第 ${r.pos} 位</div>
+         <div class="pnum">${esc(p.label)}</div>
+         <div class="loc">${IMP.slotDesc(d, r.slot)}</div>
+         ${p.note ? '<div class="noteflag" title="' + esc(p.note) + '">📎</div>' : ''}`
+      : `<div class="pos">第 ${r.pos} 位</div><div class="pnum">空白</div><div class="loc">${IMP.slotDesc(d, r.slot)}</div>`;
+    card.addEventListener('click', () => onSlotClick(r.slot, pid));
+    host.appendChild(card);
+  });
+}
+
+function renderInspector() {
+  const el = $('#inspector');
+  if (!sel) {
+    el.innerHTML = `<h3>页面检查</h3><div class="empty">点击展开视图或阅读视图中的页面即可选中;选中后可改页码/色标/备注,或发起移动。</div>`;
+    return;
+  }
+  const p = pageById(sel);
+  if (!p) { sel = null; render(); return; }
+  const loc = IMP.findPageSlot(doc(), sel);
+  const swatches = IMP.PALETTE.map((c) =>
+    `<div class="swatch ${c === p.color ? 'cur' : ''}" data-color="${c}" style="background:${c}"></div>`).join('');
+  el.innerHTML = `
+    <h3>页面检查 · 第 ${esc(p.label)} 页</h3>
+    <div class="row"><label>页码(可改;与别的页重复会在上方给出位置)</label>
+      <input type="text" id="inspLabel" value="${esc(p.label)}"></div>
+    <div class="row"><label>色标记号</label><div class="swatches">${swatches}</div></div>
+    <div class="row"><label>备注(随页走)</label>
+      <textarea id="inspNote" placeholder="校样备注…">${esc(p.note || '')}</textarea></div>
+    <div class="row"><label>当前位置</label>
+      <div style="font-size:13px">阅读第 ${loc ? loc.pos : '?'} 位 · ${loc ? IMP.slotDesc(doc(), loc.slot) : '未落版'}</div></div>
+    <div class="btns">
+      <button id="inspMove" class="primary">${moveArmed ? '取消移动' : '移动 / 交换…'}</button>
+      <button id="inspGoRead">在阅读视图定位</button>
+      <button id="inspGoImp">在展开视图定位</button>
+      <button id="inspDesel">取消选中</button>
+    </div>`;
+  $('#inspLabel').addEventListener('change', (e) =>
+    tryOp('改页码', () => IMP.opUpdatePage(doc(), sel, { label: e.target.value })));
+  $('#inspNote').addEventListener('change', (e) =>
+    tryOp('改备注', () => IMP.opUpdatePage(doc(), sel, { note: e.target.value })));
+  el.querySelectorAll('.swatch').forEach((s) => s.addEventListener('click', () =>
+    tryOp('改色标', () => IMP.opUpdatePage(doc(), sel, { color: s.dataset.color }))));
+  $('#inspMove').addEventListener('click', () => { moveArmed = !moveArmed; render(); });
+  $('#inspDesel').addEventListener('click', () => { sel = null; moveArmed = false; render(); });
+  $('#inspGoRead').addEventListener('click', () => locatePage(sel, 'read'));
+  $('#inspGoImp').addEventListener('click', () => locatePage(sel, 'imp'));
+}
+
+/* ------------------------------------------------ 交互 */
+function onSlotClick(slot, pid) {
+  if (moveArmed && sel) {
+    tryOp('移动页面', () => IMP.opMovePage(doc(), sel, slot));
+    moveArmed = false;
+    render();
+    return;
+  }
+  if (pid) {
+    sel = (sel === pid) ? null : pid;
+    render();
+  } else {
+    toast(`空白槽位:${IMP.slotDesc(doc(), slot)}。选中某页后点「移动/交换」可落到这里。`);
+  }
+}
+
+function locatePage(pid, prefer) {
+  sel = pid;
+  const loc = IMP.findPageSlot(doc(), pid);
+  if (!loc) { toast('该页未落版', true); return; }
+  const { si, face } = IMP.parseSlot(loc.slot);
+  if (prefer === 'imp' || sheetSide[si] !== face) sheetSide[si] = face;
+  pendingFlash = { pid };
+  render();
+  // 若指定了视图,再滚一次对应视图里的元素
+  if (prefer) {
+    requestAnimationFrame(() => {
+      const host = prefer === 'read' ? '#reading' : '#sheets';
+      const el = document.querySelector(`${host} [data-slot="${loc.slot}"]`);
+      if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('flash'); }
+    });
+  }
+}
+
+function locateSlot(slot) {
+  const { si, face } = IMP.parseSlot(slot);
+  sheetSide[si] = face;
+  pendingFlash = { slot };
+  render();
+}
+
+/* ------------------------------------------------ 工具栏事件 */
+document.querySelectorAll('[data-sample]').forEach((b) =>
+  b.addEventListener('click', () => loadSample(b.dataset.sample)));
+document.querySelectorAll('[data-view]').forEach((b) =>
+  b.addEventListener('click', () => { viewMode = b.dataset.view; render(); }));
+
+$('#selBinding').addEventListener('change', (e) =>
+  tryOp('改装订边', () => IMP.opSetBinding(doc(), e.target.value)));
+$('#selFolds').addEventListener('change', (e) =>
+  tryOp('改折叠方向', () => IMP.opSetFolds(doc(), e.target.value)));
+$('#selLayout').addEventListener('change', (e) =>
+  tryOp('改每面格数', () => IMP.opSetLayout(doc(), e.target.value)));
+$('#btnAddSheet').addEventListener('click', () => tryOp('加一张纸', () => IMP.opAddSheet(doc())));
+
+$('#btnUndo').addEventListener('click', () => { if (hIdx > 0) { hIdx--; sel = null; moveArmed = false; render(); } });
+$('#btnRedo').addEventListener('click', () => { if (hIdx < history.length - 1) { hIdx++; sel = null; moveArmed = false; render(); } });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && moveArmed) { moveArmed = false; render(); return; }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    if (e.shiftKey) $('#btnRedo').click(); else $('#btnUndo').click();
+  }
+});
+
+/* ------------------------------------------------ 插入空白页 */
+$('#btnInsertBlank').addEventListener('click', () => {
+  const cap = IMP.computeReading(doc()).length;
+  $('#blankPos').max = cap + 1;
+  $('#blankPos').value = cap + 1;
+  $('#blankErr').textContent = '';
+  $('#blankDlg').showModal();
+});
+$('#blankCancel').addEventListener('click', () => $('#blankDlg').close());
+$('#blankOk').addEventListener('click', () => {
+  try {
+    commit('插入空白页', IMP.opInsertBlank(doc(), +$('#blankPos').value));
+    $('#blankDlg').close();
+  } catch (e) { $('#blankErr').textContent = e.message; }
+});
+
+/* ------------------------------------------------ 批量调整(先预览) */
+let batchPreviewState = null;
+$('#btnBatch').addEventListener('click', () => {
+  const d = doc();
+  const reading = IMP.computeReading(d);
+  $('#batchList').innerHTML = reading.map((r) => {
+    const pid = IMP.getSlot(d, r.slot);
+    if (!pid) return `<label style="color:var(--muted)"><input type="checkbox" disabled> 第${r.pos}位 · 空白</label>`;
+    const p = pageById(pid);
+    return `<label><input type="checkbox" value="${pid}"> 第${r.pos}位 · 第${esc(p.label)}页</label>`;
+  }).join('');
+  $('#batchPos').value = 1;
+  $('#batchPreviewArea').innerHTML = '';
+  $('#batchErr').textContent = '';
+  $('#batchOk').disabled = true;
+  batchPreviewState = null;
+  $('#batchDlg').showModal();
+});
+function seqTokens(d, highlightPids) {
+  return IMP.computeReading(d).map((r) => {
+    const pid = IMP.getSlot(d, r.slot);
+    if (!pid) return '<span class="tok blank">空白</span>';
+    const p = d.pages.find((x) => x.id === pid);
+    const hl = highlightPids && highlightPids.includes(pid) ? ' moved' : '';
+    return `<span class="tok${hl}">${esc(p.label)}</span>`;
+  }).join('');
+}
+$('#batchPreview').addEventListener('click', () => {
+  const pids = [...$('#batchList').querySelectorAll('input:checked')].map((c) => c.value);
+  $('#batchErr').textContent = '';
+  $('#batchOk').disabled = true;
+  batchPreviewState = null;
+  try {
+    const next = IMP.opBatchMove(doc(), pids, +$('#batchPos').value);
+    batchPreviewState = next;
+    $('#batchPreviewArea').innerHTML = `
+      <div style="margin-top:8px;font-size:12px;color:var(--muted)">调整前 → 调整后(黄底为被移动的页):</div>
+      <div class="seq">${seqTokens(doc(), pids)}</div>
+      <div class="seq">${seqTokens(next, pids)}</div>`;
+    $('#batchOk').disabled = false;
+  } catch (e) {
+    $('#batchPreviewArea').innerHTML = '';
+    $('#batchErr').textContent = '预览失败:' + e.message + '(未做任何改动)';
+  }
+});
+$('#batchOk').addEventListener('click', () => {
+  if (batchPreviewState) { commit('批量调整', batchPreviewState); $('#batchDlg').close(); }
+});
+$('#batchCancel').addEventListener('click', () => $('#batchDlg').close());
+
+/* ------------------------------------------------ 导出:逐页核对 */
+let expIdx = 0;
+function renderExport() {
+  const d = doc();
+  const reading = IMP.computeReading(d);
+  expIdx = Math.max(0, Math.min(expIdx, reading.length - 1));
+  const r = reading[expIdx];
+  const pid = IMP.getSlot(d, r.slot);
+  const p = pid ? pageById(pid) : null;
+  $('#expCur').textContent = `第 ${r.pos} / ${reading.length} 位`;
+  $('#expDetail').innerHTML = p
+    ? `页面:<b>第 ${esc(p.label)} 页</b> · 色标 <span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:${p.color};vertical-align:-2px"></span>
+       · 版面位置:${IMP.slotDesc(d, r.slot)}<br>备注:${p.note ? esc(p.note) : '<span style="color:var(--muted)">(无)</span>'}`
+    : `空白位 · 版面位置:${IMP.slotDesc(d, r.slot)}`;
+  $('#expTable').innerHTML = '<tr><th>读序</th><th>页码</th><th>版面位置</th><th>备注</th></tr>' +
+    reading.map((rr, i) => {
+      const pp = IMP.getSlot(d, rr.slot);
+      const pg = pp ? pageById(pp) : null;
+      return `<tr class="${i === expIdx ? 'cur' : ''}"><td>${rr.pos}</td><td>${pg ? esc(pg.label) : '空白'}</td>
+        <td>${IMP.slotDesc(d, rr.slot)}</td><td>${pg && pg.note ? esc(pg.note) : ''}</td></tr>`;
+    }).join('');
+}
+$('#btnExport').addEventListener('click', () => { expIdx = 0; renderExport(); $('#exportDlg').showModal(); });
+$('#expPrev').addEventListener('click', () => { expIdx--; renderExport(); });
+$('#expNext').addEventListener('click', () => { expIdx++; renderExport(); });
+$('#expClose').addEventListener('click', () => $('#exportDlg').close());
+$('#expGo').addEventListener('click', () => {
+  const doc_ = IMP.exportDoc(doc(), docName);
+  const blob = new Blob([JSON.stringify(doc_, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = docName.replace(/[\\/:*?"<>|]/g, '_') + '.foldproof.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  $('#exportDlg').close();
+  toast('已导出 ' + a.download);
+});
+
+/* ------------------------------------------------ 导入校验 */
+$('#btnImport').addEventListener('click', () => $('#fileImport').click());
+$('#fileImport').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const r = IMP.importDoc(JSON.parse(reader.result));
+      if (r.match) {
+        docName = (JSON.parse(reader.result).name) || f.name;
+        history = [{ label: '导入 ' + docName, state: r.state }];
+        hIdx = 0; sel = null; moveArmed = false;
+        sheetSide = r.state.sheets.map(() => 'F');
+        render();
+        toast(`导入成功,重读校验通过:${r.reading.length} 个阅读位全部对上`);
+      } else {
+        const go = confirm(`重读校验未完全对上:\n${r.mismatches.slice(0, 5).join('\n')}\n\n仍要载入该文件吗?`);
+        if (go) {
+          history = [{ label: '导入(有差异) ' + f.name, state: r.state }];
+          hIdx = 0; sel = null; moveArmed = false;
+          sheetSide = r.state.sheets.map(() => 'F');
+          render();
+        }
+      }
+    } catch (err) { toast('导入失败:' + err.message, true); }
+  };
+  reader.readAsText(f);
+});
+
+/* ------------------------------------------------ 启动 */
+loadSample('a');
+</script>
+</body>
+</html>
