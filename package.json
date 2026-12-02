@@ -1,0 +1,12 @@
+{
+  "name": "tank-scale-sim",
+  "version": "1.0.0",
+  "private": true,
+  "description": "水槽连通小室刻度加水模拟（纯静态网页 + 可独立测试的规则求解器）",
+  "scripts": {
+    "test": "node --test test/solver.test.js",
+    "smoke": "node scripts/browser-smoke.mjs",
+    "serve": "python3 -m http.server 8000"
+  },
+  "license": "MIT"
+}

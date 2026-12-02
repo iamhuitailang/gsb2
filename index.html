@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>水槽连通器 · 刻度加水推演</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='4' y='7' width='32' height='29' rx='5' fill='%23e0f2fe' stroke='%230369a1' stroke-width='2.5'/%3E%3Cpath d='M6 24h28v7a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z' fill='%230284c7'/%3E%3Cpath d='M12 15h16' stroke='%23d97706' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="page">
+    <header class="site-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" width="40" height="40">
+            <rect x="3" y="10" width="11" height="24" rx="2" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+            <rect x="26" y="10" width="11" height="24" rx="2" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+            <path d="M3 26 h11 v8 a2 2 0 0 1-2 2 H5 a2 2 0 0 1-2-2 z" fill="#0284c7"/>
+            <path d="M26 20 h11 v14 a2 2 0 0 1-2 2 h-7 a2 2 0 0 1-2-2 z" fill="#0284c7"/>
+            <path d="M14 14 h12" stroke="#d97706" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="20" cy="30" r="2.4" fill="#0369a1"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>水槽连通器 · 刻度加水推演</h1>
+          <p class="tagline">一排连通小室：隔板可设底孔、溢流高度或完全隔开。输入体积，直接看水面到达哪几条刻度、水从哪个口转移，每笔操作可撤回、总量可核对。</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-acceptance" class="btn btn-accent" type="button">▶ 运行题 5 验收</button>
+        <button id="btn-reset" class="btn btn-ghost" type="button">重置教具</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="card stage-card">
+        <div class="card-head">
+          <h2>装置剖面与当前水位</h2>
+          <div class="legend" aria-label="图例">
+            <span class="legend-item"><i class="sw sw-water" aria-hidden="true"></i>水体</span>
+            <span class="legend-item"><i class="sw sw-hole" aria-hidden="true"></i>底孔</span>
+            <span class="legend-item"><i class="sw sw-overflow" aria-hidden="true"></i>溢流堰</span>
+            <span class="legend-item"><i class="sw sw-wall" aria-hidden="true"></i>隔板</span>
+            <span class="legend-hint">点击小室选加水目标，点击隔板可编辑</span>
+          </div>
+        </div>
+        <div id="tank-stage" class="tank-stage"></div>
+        <div id="readouts" class="readouts" aria-live="polite"></div>
+      </section>
+
+      <aside class="side-col">
+        <section class="card">
+          <h2>加水 / 取水</h2>
+          <div class="form-grid">
+            <label class="field" for="target-select">目标小室
+              <select id="target-select"></select>
+            </label>
+            <label class="field" for="amount-input">体积（单位）
+              <input id="amount-input" type="number" min="0" step="any" value="9" inputmode="decimal">
+            </label>
+          </div>
+          <div class="btn-row">
+            <button id="btn-add" class="btn btn-primary" type="button">＋ 加水</button>
+            <button id="btn-remove" class="btn btn-outline" type="button">－ 取水</button>
+          </div>
+          <div class="quick-row" id="quick-amounts">
+            <span class="quick-label">快捷体积</span>
+            <button type="button" class="chip" data-amt="1">1</button>
+            <button type="button" class="chip" data-amt="2">2</button>
+            <button type="button" class="chip" data-amt="3">3</button>
+            <button type="button" class="chip" data-amt="9">9</button>
+            <button type="button" class="chip" data-amt="10">10</button>
+          </div>
+          <p class="form-msg" id="form-msg" role="status"></p>
+          <p class="hint">换算关系：体积 = 宽度 × 水面格数。例如宽 2 的室水面升高 1 格需要 2 单位水。</p>
+        </section>
+
+        <section class="card">
+          <h2>隔板设置</h2>
+          <div id="edge-editor" class="editor-list"></div>
+        </section>
+
+        <section class="card">
+          <h2>小室参数</h2>
+          <div id="chamber-editor" class="editor-list"></div>
+          <button id="btn-add-chamber" class="btn btn-ghost btn-block" type="button">＋ 添加小室</button>
+          <p class="hint">宽度取整数比例（1–5），最高刻度 2–12 格；修改后各室水量保留，按新尺度重新读数。</p>
+        </section>
+
+        <section class="card">
+          <h2>操作历史</h2>
+          <div class="btn-row">
+            <button id="btn-undo" class="btn btn-outline" type="button" disabled>↶ 撤回上一笔</button>
+            <button id="btn-redo" class="btn btn-outline" type="button" disabled>↷ 重做</button>
+          </div>
+          <ol id="history-list" class="history-list"></ol>
+          <p class="hint">快捷键：Ctrl/⌘ + Z 撤回，Ctrl/⌘ + Shift + Z 重做。</p>
+        </section>
+      </aside>
+
+      <section class="card report-card">
+        <div class="card-head">
+          <h2>本笔转移与总量核对</h2>
+          <span id="report-title" class="report-title"></span>
+        </div>
+        <div id="report-body"></div>
+      </section>
+
+      <section class="card verify-card" id="verify-card">
+        <div class="card-head">
+          <h2>题 5 验收 · 规则自检</h2>
+          <div class="btn-row">
+            <button id="btn-acceptance2" class="btn btn-accent" type="button">自动走一遍题 5</button>
+            <button id="btn-selfcheck" class="btn btn-outline" type="button">重新自检</button>
+          </div>
+        </div>
+        <div id="acceptance-result" class="acceptance-result"></div>
+        <details class="selfcheck-details">
+          <summary>内置规则自检（固定场景 + 120 组随机操作；与 <code>test/solver.test.js</code> 同源）</summary>
+          <div id="selfcheck-result"></div>
+        </details>
+      </section>
+
+      <section class="card rules-card">
+        <h2>采用的简化规则</h2>
+        <ul class="rules-list">
+          <li><b>读数换算：</b>每室体积 = 宽度 × 水面高度（格），刻度每格对应 1 个高度单位；宽度按比例画在剖面图上。</li>
+          <li><b>底孔相通：</b>被底孔连起来的小室平衡后处于同一水平刻度，总水量按各室宽度加权分配，宽室分到更多体积。</li>
+          <li><b>溢流隔板：</b>水面超过堰顶高度才过水到相邻室；若水量不足以让两侧在堰线以上等高，越流侧最终停在堰线，另一侧水位可以低于堰线，两边不再强行等高。</li>
+          <li><b>隔开与重开：</b>改成完全隔开后各室保留当时水量；以后重新打开底孔或溢流，用两边留下的水量一起重新求平衡。</li>
+          <li><b>取水与超刻度：</b>从所选室取水后全装置重新平衡；水面超过某室最高刻度的部分视为从室顶排出，单独计入核对。</li>
+          <li><b>撤回：</b>每一笔加水、取水或隔板/参数改动前都保存完整快照，撤回后各室读数与隔板配置恢复到该笔之前。</li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>纯静态页面 · 无外部依赖 · 规则引擎见 <code>solver.js</code>，单测见 <code>test/solver.test.js</code>（<code>npm test</code>）</span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="alert"></div>
+
+  <script src="solver.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
