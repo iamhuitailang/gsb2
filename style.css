@@ -1,0 +1,141 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  color: #2b2b2b;
+  background: #f5f3ee;
+}
+header {
+  padding: 12px 20px;
+  background: #3d3a34;
+  color: #f5f3ee;
+}
+header h1 { font-size: 18px; margin: 0 0 8px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.toolbar .sep { width: 1px; height: 20px; background: #6b675e; margin: 0 4px; }
+button {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 10px;
+  border: 1px solid #b8b2a6;
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+}
+button:hover { background: #efe9dd; }
+button.danger { color: #a33; border-color: #d9a3a3; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+header button { background: #57534a; color: #f5f3ee; border-color: #6b675e; }
+header button:hover { background: #6b675e; }
+
+main {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 16px;
+  padding: 16px 20px;
+  align-items: start;
+}
+aside section { margin-bottom: 16px; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+.card {
+  background: #fff;
+  border: 1px solid #ddd6c9;
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.hint { font-size: 12px; color: #8a8378; margin: 6px 0 0; }
+.row { display: flex; gap: 6px; margin: 6px 0; }
+input[type="text"], input[type="number"], select {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 6px;
+  border: 1px solid #c9c2b4;
+  border-radius: 4px;
+  width: 100%;
+  min-width: 0;
+}
+input:disabled, select:disabled { background: #f0ede6; color: #999; }
+
+/* 事件与证词列表 */
+.item {
+  background: #fff;
+  border: 1px solid #ddd6c9;
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.item.excluded { opacity: 0.55; background: #f4f1ea; }
+.item .head { display: flex; align-items: center; gap: 6px; }
+.item .head .name { font-weight: 600; flex: 1; }
+.item .derived { margin-top: 4px; color: #4a6a8a; }
+.item .derived .unknown { color: #a89f8f; }
+.item .flags { display: flex; gap: 12px; margin-top: 4px; font-size: 12px; color: #6b675e; }
+.item .flags label { display: flex; gap: 3px; align-items: center; cursor: pointer; }
+.item .mini { font-size: 12px; padding: 1px 6px; }
+.badge {
+  display: inline-block;
+  font-size: 11px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: #e8e2d4;
+  color: #6b675e;
+}
+.badge.excluded { background: #ead9c8; color: #96620f; }
+.implied { font-size: 12px; color: #7a6f5c; margin-top: 2px; }
+
+/* 冲突面板 */
+#conflict-panel .conflict {
+  background: #fdf0ee;
+  border: 1px solid #e0a89f;
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.conflict h3 { margin: 0 0 6px; font-size: 14px; color: #a03a2c; }
+.conflict ol { margin: 6px 0; padding-left: 20px; font-size: 13px; }
+.conflict .verdict { font-size: 13px; color: #a03a2c; font-weight: 600; }
+.conflict .step-actions { margin-left: 6px; }
+
+/* 时间轴 */
+#timeline svg { display: block; width: 100%; height: auto; }
+.axis text { font-size: 10px; fill: #8a8378; }
+.axis line { stroke: #d8d2c4; }
+.bar { fill: #7fa3c7; stroke: #5b7f9f; }
+.bar.point { fill: #4a6a8a; }
+.bar-open { fill: #cfd8e2; stroke: #aab6c2; stroke-dasharray: 4 3; }
+.endpoint { fill: #fff; stroke: #4a6a8a; stroke-width: 2; cursor: pointer; }
+.endpoint:hover { fill: #ffd97a; }
+.row-label { font-size: 12px; fill: #2b2b2b; }
+.row-note { font-size: 11px; fill: #a89f8f; font-style: italic; }
+@keyframes flash { 0% { background: #fff3c4; } 100% { background: transparent; } }
+tr.changed, .flash { animation: flash 1.6s ease-out; }
+
+/* 歧义面板 */
+#ambiguity-panel .card { border-color: #d9c9a3; background: #fdf8ec; }
+#ambiguity-panel ul { margin: 4px 0; padding-left: 20px; font-size: 13px; }
+
+/* 出处面板 */
+#provenance ol { margin: 6px 0; padding-left: 20px; font-size: 13px; }
+#provenance .value { font-weight: 600; color: #4a6a8a; }
+
+#toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #3d3a34;
+  color: #f5f3ee;
+  padding: 8px 16px;
+  border-radius: 5px;
+  font-size: 13px;
+  opacity: 0;
+  transition: opacity 0.25s;
+  pointer-events: none;
+}
+#toast.show { opacity: 1; }
+
+@media (max-width: 900px) {
+  main { grid-template-columns: 1fr; }
+}

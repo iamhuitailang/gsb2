@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>口述史时间轴整理</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>口述史时间轴整理</h1>
+  <div class="toolbar">
+    <button id="btn-sample">载入内置示例</button>
+    <button id="btn-lock-a" title="把示例中的 A 锁定为 12 年, 演示间隔与 C 上界的冲突">演示: 锁定 A=12 年</button>
+    <span class="sep"></span>
+    <button id="btn-save-a">存为草稿甲</button>
+    <button id="btn-load-a">读草稿甲</button>
+    <button id="btn-save-b">存为草稿乙</button>
+    <button id="btn-load-b">读草稿乙</button>
+    <span class="sep"></span>
+    <button id="btn-export">导出本次结果</button>
+    <button id="btn-clear" class="danger">清空</button>
+  </div>
+</header>
+<main>
+  <aside>
+    <section>
+      <h2>事件</h2>
+      <form id="event-form" class="card">
+        <input id="ev-name" type="text" placeholder="事件名称" required>
+        <div class="row">
+          <input id="ev-min" type="number" placeholder="最早年份(可空)">
+          <input id="ev-max" type="number" placeholder="最晚年份(可空)">
+        </div>
+        <button type="submit">添加事件</button>
+        <p class="hint">年份留空表示该端未知; 直接填写的年份视为一条直接记录, 推算不会改动它。</p>
+      </form>
+      <div id="event-list"></div>
+    </section>
+    <section>
+      <h2>证词(前后关系)</h2>
+      <form id="rel-form" class="card">
+        <input id="rel-text" type="text" placeholder="证词原文/出处, 如: 乙回忆搬家在除夕后" required>
+        <div class="row">
+          <select id="rel-from" required></select>
+          <select id="rel-to" required></select>
+          <input id="rel-gap" type="number" value="1" step="1" required title="至少相隔年数, 负数表示更早">
+        </div>
+        <p class="hint" id="rel-hint"></p>
+        <button type="submit">添加证词</button>
+      </form>
+      <div id="rel-list"></div>
+    </section>
+  </aside>
+  <section id="main-panel">
+    <div id="conflict-panel"></div>
+    <section class="card">
+      <h2>时间轴</h2>
+      <div id="timeline"></div>
+      <p class="hint">区间两端未知时用箭头表示延伸; 点击端点圆点可查看该端年份由哪些说法撑住。推算发生变化的行会短暂高亮。</p>
+    </section>
+    <div id="ambiguity-panel"></div>
+    <section class="card">
+      <h2>出处</h2>
+      <div id="provenance"><p class="hint">点击时间轴上某个区间的端点, 查看撑住该端年份的说法链。</p></div>
+    </section>
+  </section>
+</main>
+<div id="toast"></div>
+<script src="solver.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
