@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>叠层盲槽 · 定位销探入教具</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f7;
+    --surface: #fcfcfb;
+    --surface-2: #f3f2ee;
+    --ink: #0b0b0b;
+    --ink-2: #52514e;
+    --muted: #898781;
+    --hairline: #e1e0d9;
+    --border: rgba(11,11,11,.10);
+    --pin1: #2a78d6;
+    --pin1-wash: rgba(42,120,214,.14);
+    --pin2: #eb6834;
+    --pin2-wash: rgba(235,104,52,.14);
+    --solid: #d9d7d0;
+    --solid-stroke: #b9b7af;
+    --pocket-top: #cde2fb;
+    --pocket-top-stroke: #86b6ef;
+    --pocket-bot: #f7ddcb;
+    --pocket-bot-stroke: #e8a17c;
+    --good: #0ca30c;
+    --warn: #b97e00;
+    --crit: #d03b3b;
+    --shadow: 0 1px 2px rgba(11,11,11,.06), 0 4px 14px rgba(11,11,11,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --page: #0d0d0d;
+      --surface: #1a1a19;
+      --surface-2: #222220;
+      --ink: #f0efec;
+      --ink-2: #c3c2b7;
+      --muted: #898781;
+      --hairline: #2c2c2a;
+      --border: rgba(255,255,255,.10);
+      --pin1: #3987e5;
+      --pin1-wash: rgba(57,135,229,.22);
+      --pin2: #d95926;
+      --pin2-wash: rgba(217,89,38,.22);
+      --solid: #34342f;
+      --solid-stroke: #4a4a44;
+      --pocket-top: rgba(57,135,229,.28);
+      --pocket-top-stroke: #3987e5;
+      --pocket-bot: rgba(217,89,38,.26);
+      --pocket-bot-stroke: #d95926;
+      --good: #2fbf2f;
+      --warn: #fab219;
+      --crit: #e66767;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 14px rgba(0,0,0,.3);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0d0d0d;
+    --surface: #1a1a19;
+    --surface-2: #222220;
+    --ink: #f0efec;
+    --ink-2: #c3c2b7;
+    --muted: #898781;
+    --hairline: #2c2c2a;
+    --border: rgba(255,255,255,.10);
+    --pin1: #3987e5;
+    --pin1-wash: rgba(57,135,229,.22);
+    --pin2: #d95926;
+    --pin2-wash: rgba(217,89,38,.22);
+    --solid: #34342f;
+    --solid-stroke: #4a4a44;
+    --pocket-top: rgba(57,135,229,.28);
+    --pocket-top-stroke: #3987e5;
+    --pocket-bot: rgba(217,89,38,.26);
+    --pocket-bot-stroke: #d95926;
+    --good: #2fbf2f;
+    --warn: #fab219;
+    --crit: #e66767;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 14px rgba(0,0,0,.3);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--page);
+    color: var(--ink);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  header.app {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 12px 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--hairline);
+    position: sticky; top: 0; z-index: 20;
+  }
+  header.app h1 { font-size: 16px; margin: 0; font-weight: 650; }
+  header.app .sub { color: var(--muted); font-size: 12px; }
+  header .spacer { flex: 1; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(300px, 360px) minmax(380px, 1fr) minmax(400px, 1.1fr);
+    gap: 16px;
+    padding: 16px 20px 40px;
+    max-width: 1680px; margin: 0 auto;
+    align-items: start;
+  }
+  @media (max-width: 1180px) { .layout { grid-template-columns: 1fr 1fr; } .col-sec { grid-column: 1 / -1; } }
+  @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } .col-sec { grid-column: auto; } }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow);
+  }
+  .card h2 {
+    font-size: 13px; font-weight: 650; margin: 0 0 10px;
+    color: var(--ink); display: flex; align-items: center; gap: 8px;
+  }
+  .card h2 .hint { font-weight: 400; color: var(--muted); font-size: 12px; }
+  .card h3 { font-size: 12.5px; margin: 12px 0 6px; color: var(--ink-2); font-weight: 600; }
+
+  button, select, input {
+    font: inherit; color: var(--ink);
+  }
+  button {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 5px 10px;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--pin1); border-color: var(--pin1); color: #fff; }
+  button.primary:hover { filter: brightness(1.07); }
+  button.tiny { padding: 2px 7px; font-size: 12px; border-radius: 6px; }
+  button[aria-pressed="true"] { outline: 2px solid var(--pin1); outline-offset: -2px; }
+  input[type="number"], input[type="text"], select {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 7px;
+    width: 100%;
+  }
+  label.fld { display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 8px; }
+  label.fld input, label.fld select { margin-top: 3px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row.tight { gap: 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+  .plate-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .plate-tabs button { padding: 4px 10px; font-size: 12.5px; }
+  .plate-tabs button.active { background: var(--pin1); border-color: var(--pin1); color: #fff; }
+
+  .paint-pal { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; }
+  .paint-pal button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px; font-size: 11.5px; }
+  .sw { width: 22px; height: 16px; border-radius: 4px; border: 1px solid var(--border); }
+  .sw.solid { background: var(--solid); }
+  .sw.hole { background: var(--surface); border-style: dashed; }
+  .sw.ptop { background: var(--pocket-top); border-color: var(--pocket-top-stroke); }
+  .sw.pbot { background: var(--pocket-bot); border-color: var(--pocket-bot-stroke); }
+
+  .mini-grid { display: grid; gap: 2px; touch-action: none; user-select: none; }
+  .mini-grid .cell {
+    aspect-ratio: 1; border-radius: 3px; border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; color: var(--ink-2); cursor: crosshair; min-width: 26px;
+  }
+  .mini-grid .cell.solid { background: var(--solid); }
+  .mini-grid .cell.hole { background: var(--surface); border-style: dashed; }
+  .mini-grid .cell.ptop { background: var(--pocket-top); }
+  .mini-grid .cell.pbot { background: var(--pocket-bot); }
+
+  .stack-row {
+    border: 1px solid var(--hairline); border-radius: 8px;
+    padding: 8px; margin-bottom: 8px; background: var(--surface-2);
+  }
+  .stack-row .top { display: flex; align-items: center; gap: 8px; }
+  .stack-row .idx {
+    width: 22px; height: 22px; border-radius: 50%; flex: none;
+    background: var(--solid); color: var(--ink);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 650;
+  }
+  .stack-row .name { flex: 1; font-weight: 600; font-size: 13px; }
+  .stack-row .meta { color: var(--muted); font-size: 11.5px; margin-top: 4px; }
+  .flip-badge { font-size: 11px; padding: 2px 7px; border-radius: 99px; border: 1px solid var(--border); }
+  .flip-badge.flip { background: var(--pocket-bot); }
+
+  svg { display: block; max-width: 100%; height: auto; }
+  .svg-wrap { overflow-x: auto; }
+  .plan-cell { stroke: var(--hairline); stroke-width: 1; }
+  .plan-label { font-size: 10px; fill: var(--ink-2); text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+  .axis-label { font-size: 11px; fill: var(--muted); }
+  .tick-label { font-size: 10px; fill: var(--muted); text-anchor: end; dominant-baseline: middle; }
+  .layer-tag { font-size: 11px; fill: var(--ink-2); dominant-baseline: middle; }
+
+  .seg-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .chip {
+    font-size: 12px; padding: 3px 9px; border-radius: 99px;
+    background: var(--surface-2); border: 1px solid var(--hairline);
+    color: var(--ink-2);
+  }
+  .chip b { color: var(--ink); }
+
+  .result {
+    border: 1px solid var(--hairline); border-radius: 9px;
+    padding: 10px 12px; margin-bottom: 10px; background: var(--surface-2);
+  }
+  .result .rhead { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+  .result .pname { font-weight: 650; font-size: 13px; flex: 1; }
+  .pill { font-size: 11.5px; padding: 2px 9px; border-radius: 99px; font-weight: 600; }
+  .pill.through { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+  .pill.wall { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+  .pill.stop { background: color-mix(in srgb, var(--crit) 15%, transparent); color: var(--crit); }
+  .result .big { font-size: 30px; font-weight: 650; margin: 4px 0 2px; }
+  .result .big small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  .result .why { font-size: 12.5px; color: var(--ink-2); }
+  .result .why b { color: var(--ink); }
+  .kv { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .kv b { color: var(--ink-2); font-weight: 600; }
+
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11.5px; color: var(--ink-2); margin-top: 8px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--border); display: inline-block; }
+
+  table.t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.t th, table.t td { padding: 6px 8px; border-bottom: 1px solid var(--hairline); text-align: left; }
+  table.t th { color: var(--muted); font-weight: 600; font-size: 11.5px; }
+  table.t td.num, table.t th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .delta-up { color: var(--good); font-weight: 650; }
+  .delta-down { color: var(--crit); font-weight: 650; }
+  .delta-flat { color: var(--muted); }
+
+  .saved-row { border: 1px solid var(--hairline); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: var(--surface-2); }
+  .saved-row .sname { font-weight: 600; font-size: 12.5px; }
+  .saved-row .sdate { color: var(--muted); font-size: 11px; }
+  details.help { font-size: 12.5px; color: var(--ink-2); }
+  details.help summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+  details.help ul { margin: 8px 0 0; padding-left: 18px; }
+  details.help li { margin-bottom: 4px; }
+  .msg { font-size: 12px; margin-top: 6px; }
+  .msg.err { color: var(--crit); }
+  .msg.ok { color: var(--good); }
+  .muted { color: var(--muted); }
+  .mono { font-variant-numeric: tabular-nums; }
+  .entry-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+  .entry-toggle button { border: 0; border-radius: 0; background: var(--surface); }
+  .entry-toggle button[aria-pressed="true"] { background: var(--pin1); color: #fff; outline: none; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header class="app">
+  <h1>叠层盲槽 · 定位销探入教具</h1>
+  <span class="sub">固定厚度薄板 ｜ 通孔 / 两面盲槽 ｜ 换层位 · 翻面 · 双销试插</span>
+  <span class="spacer"></span>
+  <button id="btnSample" class="tiny">载入固定样例</button>
+  <button id="btnExport" class="tiny">导出方案</button>
+  <button id="btnImport" class="tiny">导入方案</button>
+  <input type="file" id="fileImport" accept="application/json,.json" class="hidden">
+  <button id="btnTheme" class="tiny" aria-label="切换明暗主题">🌓</button>
+</header>
+
+<main class="layout">
+
+  <!-- ============ 左列：板件 + 叠层 ============ -->
+  <div class="col-left">
+    <section class="card">
+      <h2>① 板件编辑 <span class="hint">槽的朝向记录在板件自身上，翻面不丢</span></h2>
+      <div class="plate-tabs" id="plateTabs"></div>
+      <div class="grid2">
+        <label class="fld">板名
+          <input type="text" id="plateName">
+        </label>
+        <label class="fld">板厚（格）
+          <input type="number" id="plateThick" min="1" max="20" step="1">
+        </label>
+      </div>
+      <h3>涂刷工具</h3>
+      <div class="paint-pal" id="paintPal">
+        <button data-tool="S"><span class="sw solid"></span>实体</button>
+        <button data-tool="H"><span class="sw hole"></span>通孔</button>
+        <button data-tool="PT"><span class="sw ptop"></span>顶面盲槽 ▲</button>
+        <button data-tool="PB"><span class="sw pbot"></span>底面盲槽 ▼</button>
+      </div>
+      <div class="grid2">
+        <label class="fld">盲槽深度（格）
+          <input type="number" id="pocketDepth" min="1" step="1" value="2">
+        </label>
+        <label class="fld">&nbsp;
+          <button id="btnClearSolid" class="tiny" style="width:100%">全部填实</button>
+        </label>
+      </div>
+      <div class="svg-wrap"><div class="mini-grid" id="editorGrid"></div></div>
+      <div class="row" style="margin-top:10px">
+        <button id="btnNewPlate" class="tiny">＋ 新建板件</button>
+        <button id="btnDelPlate" class="tiny">删除当前板</button>
+      </div>
+      <h3>全局网格（格）</h3>
+      <div class="grid2">
+        <label class="fld">宽 X
+          <input type="number" id="gridW" min="2" max="16" step="1">
+        </label>
+        <label class="fld">高 Y
+          <input type="number" id="gridH" min="2" max="16" step="1">
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>② 叠层设置 <span class="hint">自上而下排序</span></h2>
+      <div id="stackList"></div>
+      <div class="row">
+        <select id="addPlateSel"></select>
+        <button id="btnAddLayer" class="tiny">加到最底层</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ 中列：平面图 ============ -->
+  <div class="col-plan">
+    <section class="card">
+      <h2>③ 平面图选位 <span class="hint">点格子放探针中心，可微调至分数坐标</span></h2>
+      <div class="row" style="margin-bottom:8px">
+        <label class="fld" style="margin:0; flex:1">观察叠层中的第几层
+          <select id="planLayerSel"></select>
+        </label>
+        <span class="flip-badge" id="planFlipBadge">正向</span>
+      </div>
+      <div class="svg-wrap" id="planSvgWrap"></div>
+      <div class="legend">
+        <span><i style="background:var(--solid)"></i>实体</span>
+        <span><i style="background:var(--surface);border-style:dashed"></i>通孔</span>
+        <span><i style="background:var(--pocket-top)"></i>顶槽 ▲（数字=深/格）</span>
+        <span><i style="background:var(--pocket-bot)"></i>底槽 ▼</span>
+        <span><i style="background:var(--pin1-wash);border-color:var(--pin1)"></i>细销</span>
+        <span><i style="background:var(--pin2-wash);border-color:var(--pin2)"></i>粗销</span>
+        <span><i style="background:var(--crit)"></i>挡住的侧壁</span>
+      </div>
+      <h3>探针中心（格，左上为原点）</h3>
+      <div class="grid3">
+        <label class="fld">X
+          <input type="number" id="probeX" step="0.1">
+        </label>
+        <label class="fld">Y
+          <input type="number" id="probeY" step="0.1">
+        </label>
+        <div class="row tight">
+          <button class="tiny" data-nudge="x-">X−</button>
+          <button class="tiny" data-nudge="x+">X＋</button>
+          <button class="tiny" data-nudge="y-">Y−</button>
+          <button class="tiny" data-nudge="y+">Y＋</button>
+        </div>
+      </div>
+      <h3>两根试插销</h3>
+      <div class="grid2">
+        <label class="fld">细销直径（格）
+          <input type="number" id="pin1D" min="0.1" step="0.1">
+        </label>
+        <label class="fld">粗销直径（格）
+          <input type="number" id="pin2D" min="0.1" step="0.1">
+        </label>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ 右列：剖面 + 结果 + 方案 ============ -->
+  <div class="col-sec">
+    <section class="card">
+      <h2>④ 剖面图 <span class="hint">空段贯通自动合并，实板隔开则分开</span></h2>
+      <div class="row" style="margin-bottom:8px">
+        <span>探入方向</span>
+        <div class="entry-toggle" id="entryToggle">
+          <button data-entry="top" aria-pressed="true">从顶面 ▼</button>
+          <button data-entry="bottom" aria-pressed="false">从底面 ▲</button>
+        </div>
+        <span style="flex:1"></span>
+        <span>剖面</span>
+        <div class="entry-toggle" id="axisToggle">
+          <button data-axis="y" aria-pressed="true">沿 Y 切</button>
+          <button data-axis="x" aria-pressed="false">沿 X 切</button>
+        </div>
+      </div>
+      <div class="svg-wrap" id="sectionSvgWrap"></div>
+      <div id="segList"></div>
+    </section>
+
+    <section class="card">
+      <h2>⑤ 试插结果</h2>
+      <div id="results"></div>
+    </section>
+
+    <section class="card">
+      <h2>⑥ 对照方案 <span class="hint">存下当前摆法，改层序/翻面后比同一位置深度</span></h2>
+      <div class="row">
+        <input type="text" id="schemeName" placeholder="方案名称，如：下板正向">
+        <button id="btnSaveScheme" class="tiny primary">保存当前摆法</button>
+      </div>
+      <div id="savedList" style="margin-top:10px"></div>
+      <div id="compareWrap" class="hidden">
+        <h3>与「<span id="compareTitle"></span>」对照（同一探针位置）</h3>
+        <table class="t">
+          <thead><tr><th>销</th><th class="num">原方案深度</th><th class="num">当前深度</th><th class="num">差值</th></tr></thead>
+          <tbody id="compareBody"></tbody>
+        </table>
+        <div class="kv" id="compareNote"></div>
+      </div>
+      <div class="msg" id="ioMsg"></div>
+    </section>
+
+    <section class="card">
+      <details class="help">
+        <summary>教具说明与固定样例答案</summary>
+        <ul>
+          <li>所有长度以<b>格</b>为单位；板厚固定，通孔贯通整块，盲槽只开在指定面、深度小于板厚。</li>
+          <li><b>翻面</b>：板旋转 180°，槽仍属于原来的加工面——顶槽翻到几何朝下，底槽翻到几何朝上，平面坐标同步旋转。</li>
+          <li>销中心落在槽内、但销边缘压住实体格时，按<b>侧壁挡住</b>报告，并指出是哪一侧壁；未插通时同时给出可进入深度与剩余厚度。</li>
+          <li><b>固定样例</b>：上板厚 4 格带 4×4 通孔；下板厚 6 格，朝上盲槽深 2 格（2×2，槽口比通孔小）。细销（直径 1 格）从顶面插：下板正向时可进入 <b>6 格</b>停在槽底；把下板翻面后槽口朝下，从顶面只能进入 <b>4 格</b>停在下板顶面。</li>
+          <li>粗销（直径 2.8 格）能穿过上板大孔，但边缘压到下板盲槽侧壁，在深度 4 格处被四条侧壁挡住——用于演示「中心在槽内、边缘压墙」的侧壁判定；探针用 X/Y 微调可让它只压单侧壁。</li>
+          <li>全部状态自动保存在浏览器；导出 JSON 可在另一浏览器打开，剖面方向与探针位置一并恢复。</li>
+        </ul>
+      </details>
+    </section>
+  </div>
+</main>
+
+<script>
+/* ============================================================
+ * 纯几何引擎（无 DOM 依赖，可被 node 抽取测试）
+ * ============================================================ */
+/* ENGINE_BEGIN */
+"use strict";
+
+const EPS = 1e-9;
+
+function cellKey(cx, cy) { return cx + "," + cy; }
+function fmt(n) {
+  if (Math.abs(n - Math.round(n)) < 1e-9) return String(Math.round(n));
+  return String(parseFloat(n.toFixed(2)));
+}
+
+/* 单元格取值：'S' 实体 | 'H' 通孔 | {face:'top'|'bottom', depth:n} */
+function getCell(plate, cx, cy) {
+  if (cx < 0 || cy < 0 || cx >= plate.W || cy >= plate.H) return "S";
+  const v = plate.cells[cellKey(cx, cy)];
+  return v === undefined ? "S" : v;
+}
+
+/* 翻面后的等效单元格：180° 旋转，坐标镜像，加工面 top<->bottom 对调，深度不变 */
+function effectiveCell(plate, flipped, cx, cy) {
+  let x = cx, y = cy;
+  if (flipped) { x = plate.W - 1 - cx; y = plate.H - 1 - cy; }
+  const v = getCell(plate, x, y);
+  if (v === "S" || v === "H") return v;
+  return { face: flipped ? (v.face === "top" ? "bottom" : "top") : v.face, depth: v.depth };
+}
+
+/* 层局部 z∈[0,t] 内，该格的自由区间（自上而下的 z） */
+function cellFreeIntervals(plate, flipped, cx, cy) {
+  const v = effectiveCell(plate, flipped, cx, cy);
+  const t = plate.thickness;
+  if (v === "S") return [];
+  if (v === "H") return [[0, t]];
+  const d = Math.min(v.depth, t);
+  if (v.face === "top") return d <= 0 ? [] : [[0, d]];
+  return d <= 0 ? [] : [[t - d, t]];
+}
+
+function buildLayers(stack, plates) {
+  const layers = [];
+  let z = 0;
+  stack.forEach((seat, idx) => {
+    const plate = plates[seat.plateId];
+    if (!plate) return;
+    const z0 = z, z1 = z + plate.thickness;
+    layers.push({ idx, seat, plate, flipped: !!seat.flipped, z0, z1 });
+    z = z1;
+  });
+  return { layers, totalH: z };
+}
+
+/* 与圆盘（探针截面）相交的所有格 */
+function overlappedCells(px, py, r, W, H) {
+  const x0 = Math.max(0, Math.floor(px - r));
+  const x1 = Math.min(W - 1, Math.ceil(px + r) - 1);
+  const y0 = Math.max(0, Math.floor(py - r));
+  const y1 = Math.min(H - 1, Math.ceil(py + r) - 1);
+  const out = [];
+  for (let cy = y0; cy <= y1; cy++) {
+    for (let cx = x0; cx <= x1; cx++) {
+      if (diskRectOverlap(px, py, r, cx, cy, cx + 1, cy + 1)) out.push([cx, cy]);
+    }
+  }
+  return out;
+}
+
+function diskRectOverlap(px, py, r, x0, y0, x1, y1) {
+  const dx = Math.max(x0 - px, 0, px - x1);
+  const dy = Math.max(y0 - py, 0, py - y1);
+  return dx * dx + dy * dy <= r * r + EPS;
+}
+
+function mergeIntervals(list) {
+  if (!list.length) return [];
+  const a = list.map(v => [...v]).sort((p, q) => p[0] - q[0]);
+  const out = [a[0]];
+  for (let i = 1; i < a.length; i++) {
+    const last = out[out.length - 1];
+    if (a[i][0] <= last[1] + EPS) last[1] = Math.max(last[1], a[i][1]);
+    else out.push(a[i]);
+  }
+  return out;
+}
+
+/* 圆盘在某一层内的自由区间（层局部 z），所有相交格取交集后合并 */
+function diskFreeInLayer(px, py, r, layer) {
+  const cells = overlappedCells(px, py, r, layer.plate.W, layer.plate.H);
+  if (!cells.length) return [];
+  let common = null;
+  for (const [cx, cy] of cells) {
+    const iv = cellFreeIntervals(layer.plate, layer.flipped, cx, cy);
+    if (!iv.length) return [];
+    if (common === null) { common = iv.map(v => [...v]); continue; }
+    const next = [];
+    for (const c of common) {
+      for (const d of iv) {
+        const lo = Math.max(c[0], d[0]), hi = Math.min(c[1], d[1]);
+        if (hi > lo + EPS) next.push([lo, hi]);
+      }
+    }
+    common = mergeIntervals(next);
+    if (!common.length) return [];
+  }
+  return mergeIntervals(common || []);
+}
+
+const DIR_NAME = { left: "左侧壁", right: "右侧壁", top: "上侧壁", bottom: "下侧壁" };
+
+/* 圆盘被实体格挡住时，判定压到的是哪条边（取贯入量最大的边，可多条并列） */
+function wallDirections(px, py, r, layer) {
+  const cells = overlappedCells(px, py, r, layer.plate.W, layer.plate.H);
+  const pen = { left: 0, right: 0, top: 0, bottom: 0 };
+  for (const [cx, cy] of cells) {
+    const v = effectiveCell(layer.plate, layer.flipped, cx, cy);
+    if (v !== "S") continue; /* 该高度上只有实体格参与侧壁判定 */
+    const x0 = cx, x1 = cx + 1, y0 = cy, y1 = cy + 1;
+    if (px < x0) pen.right  = Math.max(pen.right,  (px + r) - x0); /* 实体在右 → 销右边受压 */
+    if (px > x1) pen.left   = Math.max(pen.left,   x1 - (px - r));
+    if (py < y0) pen.bottom = Math.max(pen.bottom, (py + r) - y0);
+    if (py > y1) pen.top    = Math.max(pen.top,    y1 - (py - r));
+  }
+  const max = Math.max(pen.left, pen.right, pen.top, pen.bottom);
+  if (max <= EPS) return [];
+  return Object.keys(pen).filter(k => pen[k] >= max - EPS);
+}
+
+/* 单点（r=0 中心线）在某格的自由区间，换算成全局 z */
+function pointColumnIntervals(layer, alongAxis, column) {
+  const ivs = [];
+  const n = alongAxis === "y" ? layer.plate.H : layer.plate.W;
+  for (let k = 0; k < n; k++) {
+    const cx = alongAxis === "y" ? column : k;
+    const cy = alongAxis === "y" ? k : column;
+    for (const [a, b] of cellFreeIntervals(layer.plate, layer.flipped, cx, cy)) {
+      ivs.push([a + layer.z0, b + layer.z0, k]);
+    }
+  }
+  return ivs;
+}
+
+/* 中心线上贯通整叠的空段：层间接缝处贴通则合并，被实板隔开则分开 */
+function centerLineSegments(state) {
+  const { layers, totalH } = buildLayers(state.stack, state.plates);
+  const cx = Math.floor(state.probe.x), cy = Math.floor(state.probe.y);
+  const fx = state.probe.x - cx, fy = state.probe.y - cy;
+  if (fx > EPS || fy > EPS) {
+    /* 分数坐标：中心线可能穿格边，取相邻格自由区间的交集 */
+    const cxs = [cx].concat(fx > EPS ? [cx + 1] : []);
+    const cys = [cy].concat(fy > EPS ? [cy + 1] : []);
+    let common = null;
+    for (const a of cxs) for (const b of cys) {
+      let ivs = [];
+      for (const L of layers) {
+        for (const [u, v] of cellFreeIntervals(L.plate, L.flipped, a, b)) ivs.push([u + L.z0, v + L.z0]);
+      }
+      common = common === null ? ivs : intersectIntervalSets(common, ivs);
+    }
+    return labelSegments(mergeIntervals(common || []), layers);
+  }
+  let ivs = [];
+  for (const L of layers) {
+    for (const [u, v] of cellFreeIntervals(L.plate, L.flipped, cx, cy)) ivs.push([u + L.z0, v + L.z0]);
+  }
+  return labelSegments(mergeIntervals(ivs), layers);
+}
+
+function intersectIntervalSets(A, B) {
+  const out = [];
+  for (const a of A) for (const b of B) {
+    const lo = Math.max(a[0], b[0]), hi = Math.min(a[1], b[1]);
+    if (hi > lo + EPS) out.push([lo, hi]);
+  }
+  return mergeIntervals(out);
+}
+
+function labelSegments(merged, layers) {
+  return merged.map(([z0, z1]) => {
+    const touched = layers.filter(L => z1 > L.z0 + EPS && z0 < L.z1 - EPS).map(L => L.idx);
+    return { z0, z1, len: z1 - z0, layers: touched, mergedAcross: touched.length > 1 };
+  });
+}
+
+/* 单根销的探入仿真 */
+function simulatePin(state, pin, entry) {
+  const { layers, totalH } = buildLayers(state.stack, state.plates);
+  const r = pin.diameter / 2;
+  const { x: px, y: py } = state.probe;
+  const topDown = entry === "top";
+  const order = topDown ? layers : [...layers].reverse();
+  let frontier = topDown ? 0 : totalH;       /* 已到达的最深 z（全局，自顶计量） */
+  let stop = null;
+
+  for (const L of order) {
+    const ivs = diskFreeInLayer(px, py, r, L).map(v => [v[0] + L.z0, v[1] + L.z0]);
+    const hit = ivs.find(v => frontier >= v[0] - EPS && frontier <= v[1] + EPS);
+    if (!hit) {
+      /* 该层入口处圆盘无自由空间：面挡住 还是 侧壁挡住？ */
+      const ccx = Math.min(L.plate.W - 1, Math.max(0, Math.floor(px)));
+      const ccy = Math.min(L.plate.H - 1, Math.max(0, Math.floor(py)));
+      const centerV = effectiveCell(L.plate, L.flipped, ccx, ccy);
+      const dirs = wallDirections(px, py, r, L);
+      if (centerV !== "S" && dirs.length) {
+        stop = { kind: "WALL", z: frontier, layer: L, dirs };
+      } else {
+        stop = { kind: "FACE", z: frontier, layer: L };
+      }
+      break;
+    }
+    const farEnd = topDown ? hit[1] : hit[0];
+    const layerFar = topDown ? L.z1 : L.z0;
+    frontier = farEnd;
+    if (Math.abs(farEnd - layerFar) > EPS) {
+      stop = { kind: "POCKET_BOTTOM", z: farEnd, layer: L }; /* 区间在层内结束 = 槽底 */
+      break;
+    }
+  }
+
+  const segments = centerLineSegments(state);
+  if (!stop) {
+    return {
+      status: "THROUGH", pin, entry, totalH,
+      depth: totalH, remaining: 0, stopZ: null, stopLayer: null, dirs: [], segments
+    };
+  }
+  const depth = topDown ? stop.z : totalH - stop.z;
+  return {
+    status: stop.kind, pin, entry, totalH,
+    depth, remaining: totalH - depth,
+    stopZ: stop.z, stopLayer: stop.layer, dirs: stop.dirs || [], segments
+  };
+}
+
+function computeAll(state) {
+  const built = buildLayers(state.stack, state.plates);
+  const pins = state.pins.map(p => simulatePin(state, p, state.entry));
+  return { ...built, pins, segments: centerLineSegments(state) };
+}
+
+/* 剖面渲染数据：沿指定轴切，每列（每个格）给出全局 z 自由区间 */
+function sectionModel(state, axis) {
+  const { layers, totalH } = buildLayers(state.stack, state.plates);
+  const W = state.gridW, H = state.gridH;
+  const cols = axis === "y" ? W : H;
+  const columns = [];
+  for (let c = 0; c < cols; c++) {
+    let ivs = [];
+    for (const L of layers) ivs = ivs.concat(pointColumnIntervals(L, axis, c));
+    columns.push({ index: c, intervals: mergeIntervals(ivs) });
+  }
+  return { layers, totalH, columns, axis, W, H };
+}
+
+/* 固定样例：上板厚4带4×4通孔；下板厚6，朝上2×2盲槽深2（槽比孔小，用于侧壁判定演示） */
+function makeSampleState() {
+  const W = 6, H = 6;
+  const hole = {}, pocket = {};
+  for (let y = 1; y <= 4; y++) for (let x = 1; x <= 4; x++) hole[cellKey(x, y)] = "H";
+  for (let y = 2; y <= 3; y++) for (let x = 2; x <= 3; x++) pocket[cellKey(x, y)] = { face: "top", depth: 2 };
+  return {
+    version: 1,
+    gridW: W, gridH: H,
+    plates: {
+      P1: { id: "P1", name: "上板·通孔板", thickness: 4, W, H, cells: hole },
+      P2: { id: "P2", name: "下板·盲槽板", thickness: 6, W, H, cells: pocket }
+    },
+    stack: [ { plateId: "P1", flipped: false }, { plateId: "P2", flipped: false } ],
+    probe: { x: 3, y: 3 },
+    entry: "top",
+    pins: [ { name: "细销", diameter: 1.0 }, { name: "粗销", diameter: 2.8 } ],
+    saved: [],
+    view: { planLayer: 0, sectionAxis: "y", tool: "PT", pocketDepth: 2, editorPlate: "P1", compareId: null }
+  };
+}
+
+function validateImport(obj) {
+  if (!obj || typeof obj !== "object") throw new Error("文件内容不是有效对象");
+  if (!obj.plates || !obj.stack || !obj.probe || !obj.pins) throw new Error("缺少必需字段");
+  if (typeof obj.gridW !== "number" || typeof obj.gridH !== "number") throw new Error("网格尺寸缺失");
+  for (const p of Object.values(obj.plates)) {
+    if (typeof p.thickness !== "number" || typeof p.W !== "number" || typeof p.H !== "number")
+      throw new Error("板件数据不完整");
+  }
+  return true;
+}
+
+const ENGINE = {
+  EPS, cellKey, fmt, getCell, effectiveCell, cellFreeIntervals, buildLayers,
+  overlappedCells, diskRectOverlap, mergeIntervals, diskFreeInLayer,
+  wallDirections, centerLineSegments, simulatePin, computeAll, sectionModel,
+  makeSampleState, validateImport, DIR_NAME
+};
+if (typeof module !== "undefined") module.exports = ENGINE;
+
+/* ENGINE_END */
+
+/* ============================================================
+ * 应用层：状态 + 渲染 + 交互
+ * ============================================================ */
+const STORE_KEY = "pin-stack-teacher-v1";
+let state = loadState();
+let paintDrag = null;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const obj = JSON.parse(raw);
+      validateImport(obj);
+      normalizeState(obj);
+      return obj;
+    }
+  } catch (e) { console.warn("本地状态读取失败，载入样例", e); }
+  return makeSampleState();
+}
+/* 补齐历史版本可能缺失的字段，避免渲染中断 */
+function normalizeState(obj) {
+  obj.saved = Array.isArray(obj.saved) ? obj.saved : [];
+  obj.view = Object.assign(
+    { planLayer: 0, sectionAxis: "y", tool: "PT", pocketDepth: 2, editorPlate: Object.keys(obj.plates)[0], compareId: null },
+    obj.view || {}
+  );
+  if (!obj.plates[obj.view.editorPlate]) obj.view.editorPlate = Object.keys(obj.plates)[0];
+}
+function saveState() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+function commit() { saveState(); render(); }
+
+const $ = id => document.getElementById(id);
+
+/* ---------- 板件编辑 ---------- */
+function renderPlateTabs() {
+  const wrap = $("plateTabs");
+  wrap.innerHTML = "";
+  Object.values(state.plates).forEach(p => {
+    const b = document.createElement("button");
+    b.textContent = p.name;
+    b.className = p.id === state.view.editorPlate ? "active" : "";
+    b.onclick = () => { state.view.editorPlate = p.id; commit(); };
+    wrap.appendChild(b);
+  });
+}
+function currentPlate() { return state.plates[state.view.editorPlate]; }
+
+function renderEditor() {
+  renderPlateTabs();
+  const p = currentPlate();
+  if (!p) { $("editorGrid").innerHTML = "<p class='muted'>请先新建板件</p>"; return; }
+  $("plateName").value = p.name;
+  $("plateThick").value = p.thickness;
+  $("pocketDepth").value = state.view.pocketDepth;
+  $("gridW").value = state.gridW;
+  $("gridH").value = state.gridH;
+  document.querySelectorAll("#paintPal button").forEach(b =>
+    b.setAttribute("aria-pressed", b.dataset.tool === state.view.tool ? "true" : "false"));
+
+  const grid = $("editorGrid");
+  grid.style.gridTemplateColumns = `repeat(${p.W}, minmax(26px, 1fr))`;
+  grid.innerHTML = "";
+  for (let cy = 0; cy < p.H; cy++) {
+    for (let cx = 0; cx < p.W; cx++) {
+      const v = getCell(p, cx, cy);
+      const d = document.createElement("div");
+      d.className = "cell " + cellClass(v);
+      d.textContent = cellLabel(v);
+      d.title = `(${cx},${cy}) ` + cellTitle(v);
+      const paint = () => applyPaint(p, cx, cy);
+      d.addEventListener("mousedown", e => { e.preventDefault(); paintDrag = state.view.tool; paint(); });
+      d.addEventListener("mouseenter", () => { if (paintDrag) { state.view.tool = paintDrag; paint(); } });
+      grid.appendChild(d);
+    }
+  }
+  window.addEventListener("mouseup", () => { paintDrag = null; }, { once: true });
+}
+function cellClass(v) {
+  if (v === "S") return "solid";
+  if (v === "H") return "hole";
+  return v.face === "top" ? "ptop" : "pbot";
+}
+function cellLabel(v) {
+  if (v === "S") return "";
+  if (v === "H") return "通";
+  return (v.face === "top" ? "▲" : "▼") + v.depth;
+}
+function cellTitle(v) {
+  if (v === "S") return "实体";
+  if (v === "H") return "通孔";
+  return (v.face === "top" ? "顶面盲槽 深" : "底面盲槽 深") + v.depth + " 格";
+}
+function applyPaint(plate, cx, cy) {
+  const tool = state.view.tool;
+  const k = cellKey(cx, cy);
+  if (tool === "S") delete plate.cells[k];
+  else if (tool === "H") plate.cells[k] = "H";
+  else {
+    const d = Math.max(1, Math.min(state.view.pocketDepth, plate.thickness - 1));
+    plate.cells[k] = { face: tool === "PT" ? "top" : "bottom", depth: d };
+  }
+  commit();
+}
+
+/* ---------- 叠层列表 ---------- */
+function renderStack() {
+  const list = $("stackList");
+  list.innerHTML = "";
+  state.stack.forEach((seat, i) => {
+    const p = state.plates[seat.plateId];
+    if (!p) return;
+    const row = document.createElement("div");
+    row.className = "stack-row";
+    row.innerHTML = `
+      <div class="top">
+        <span class="idx">${i + 1}</span>
+        <span class="name"></span>
+        <span class="flip-badge ${seat.flipped ? "flip" : ""}">${seat.flipped ? "已翻面" : "正向"}</span>
+      </div>
+      <div class="meta">厚 ${p.thickness} 格 · 全局 z ${fmt(zOfLayer(i))}–${fmt(zOfLayer(i) + p.thickness)}</div>
+      <div class="row tight" style="margin-top:6px"></div>`;
+    row.querySelector(".name").textContent = p.name;
+    const btns = row.querySelector(".row.tight");
+    const mk = (txt, fn, dis) => {
+      const b = document.createElement("button");
+      b.className = "tiny"; b.textContent = txt; b.disabled = !!dis; b.onclick = fn;
+      btns.appendChild(b);
+    };
+    mk("↑", () => moveLayer(i, -1), i === 0);
+    mk("↓", () => moveLayer(i, 1), i === state.stack.length - 1);
+    mk(seat.flipped ? "翻回正面" : "翻面", () => { seat.flipped = !seat.flipped; commit(); });
+    mk("移除", () => { state.stack.splice(i, 1); state.view.planLayer = 0; commit(); });
+    list.appendChild(row);
+  });
+
+  const sel = $("addPlateSel");
+  sel.innerHTML = "";
+  Object.values(state.plates).forEach(p => {
+    const o = document.createElement("option");
+    o.value = p.id; o.textContent = `${p.name}（厚${p.thickness}）`;
+    sel.appendChild(o);
+  });
+  const layerSel = $("planLayerSel");
+  layerSel.innerHTML = "";
+  state.stack.forEach((seat, i) => {
+    const p = state.plates[seat.plateId];
+    const o = document.createElement("option");
+    o.value = i; o.textContent = `第 ${i + 1} 层 · ${p ? p.name : "?"}`;
+    layerSel.appendChild(o);
+  });
+  layerSel.value = Math.min(state.view.planLayer, Math.max(0, state.stack.length - 1));
+  state.view.planLayer = +layerSel.value;
+  const seatNow = state.stack[state.view.planLayer];
+  $("planFlipBadge").textContent = seatNow && seatNow.flipped ? "该层已翻面（坐标已旋转）" : "正向";
+  $("planFlipBadge").className = "flip-badge" + (seatNow && seatNow.flipped ? " flip" : "");
+}
+function zOfLayer(i) {
+  let z = 0;
+  for (let k = 0; k < i; k++) {
+    const p = state.plates[state.stack[k].plateId];
+    if (p) z += p.thickness;
+  }
+  return z;
+}
+function moveLayer(i, dir) {
+  const j = i + dir;
+  if (j < 0 || j >= state.stack.length) return;
+  [state.stack[i], state.stack[j]] = [state.stack[j], state.stack[i]];
+  commit();
+}
+
+/* ---------- 平面图 SVG ---------- */
+function renderPlan() {
+  const W = state.gridW, H = state.gridH;
+  const cell = 58, padL = 34, padT = 26, padR = 14, padB = 26;
+  const svgW = padL + W * cell + padR, svgH = padT + H * cell + padB;
+  const layerIdx = Math.min(state.view.planLayer, Math.max(0, state.stack.length - 1));
+  const seat = state.stack[layerIdx];
+  const layer = seat ? buildLayers(state.stack, state.plates).layers[layerIdx] : null;
+
+  let s = `<svg viewBox="0 0 ${svgW} ${svgH}" role="img" aria-label="平面图">`;
+  for (let i = 0; i <= W; i++) {
+    s += `<line x1="${padL + i * cell}" y1="${padT}" x2="${padL + i * cell}" y2="${padT + H * cell}" stroke="var(--hairline)"/>`;
+  }
+  for (let j = 0; j <= H; j++) {
+    s += `<line x1="${padL}" y1="${padT + j * cell}" x2="${padL + W * cell}" y2="${padT + j * cell}" stroke="var(--hairline)"/>`;
+  }
+  for (let cy = 0; cy < H; cy++) {
+    for (let cx = 0; cx < W; cx++) {
+      const v = layer ? effectiveCell(layer.plate, layer.flipped, cx, cy) : "S";
+      const cls = cellClass(v);
+      const fill = cls === "solid" ? "var(--solid)" : cls === "hole" ? "var(--surface)"
+        : cls === "ptop" ? "var(--pocket-top)" : "var(--pocket-bot)";
+      const stroke = cls === "ptop" ? "var(--pocket-top-stroke)" : cls === "pbot" ? "var(--pocket-bot-stroke)" : "var(--solid-stroke)";
+      const x = padL + cx * cell, y = padT + cy * cell;
+      s += `<rect class="plan-cell" data-cx="${cx}" data-cy="${cy}" x="${x}" y="${y}" width="${cell}" height="${cell}" fill="${fill}" stroke="${stroke}" style="cursor:crosshair"/>`;
+      const label = cellLabel(v);
+      if (label) s += `<text class="plan-label" x="${x + cell / 2}" y="${y + cell / 2}">${label}</text>`;
+    }
+  }
+  /* 轴标 */
+  for (let i = 0; i < W; i++) s += `<text class="axis-label" x="${padL + (i + .5) * cell}" y="${padT - 8}" text-anchor="middle">${i}</text>`;
+  for (let j = 0; j < H; j++) s += `<text class="axis-label" x="${padL - 8}" y="${padT + (j + .5) * cell}" text-anchor="end" dominant-baseline="middle">${j}</text>`;
+
+  /* 销圆与中心 */
+  const px = padL + state.probe.x * cell, py = padT + state.probe.y * cell;
+  const all = computeAll(state);
+  state.pins.forEach((pin, pi) => {
+    const r = pin.diameter / 2 * cell;
+    const color = pi === 0 ? "var(--pin1)" : "var(--pin2)";
+    const wash = pi === 0 ? "var(--pin1-wash)" : "var(--pin2-wash)";
+    s += `<circle cx="${px}" cy="${py}" r="${r}" fill="${wash}" stroke="${color}" stroke-width="2"/>`;
+    const res = all.pins[pi];
+    if (res && res.dirs.length) {
+      for (const d of res.dirs) {
+        const ang = { left: 180, right: 0, top: 270, bottom: 90 }[d] * Math.PI / 180;
+        const tx = px + Math.cos(ang) * r, ty = py + Math.sin(ang) * r;
+        s += `<line x1="${tx - 7 * Math.cos(ang)}" y1="${ty - 7 * Math.sin(ang)}" x2="${tx + 7 * Math.cos(ang)}" y2="${ty + 7 * Math.sin(ang)}" stroke="var(--crit)" stroke-width="4" stroke-linecap="round"/>`;
+      }
+    }
+  });
+  s += `<line x1="${px - 9}" y1="${py}" x2="${px + 9}" y2="${py}" stroke="var(--ink)" stroke-width="1.5"/>`;
+  s += `<line x1="${px}" y1="${py - 9}" x2="${px}" y2="${py + 9}" stroke="var(--ink)" stroke-width="1.5"/>`;
+  s += `</svg>`;
+  const wrap = $("planSvgWrap");
+  wrap.innerHTML = s;
+  wrap.querySelector("svg").addEventListener("click", onPlanClick);
+}
+function onPlanClick(e) {
+  const svg = e.currentTarget;
+  const rect = svg.getBoundingClientRect();
+  const vb = svg.viewBox.baseVal;
+  const sx = vb.width / rect.width;
+  const cell = 58, padL = 34, padT = 26;
+  const gx = (e.clientX - rect.left) * sx - padL;
+  const gy = (e.clientY - rect.top) * sx - padT;
+  const cx = Math.max(0, Math.min(state.gridW - 1, Math.floor(gx / cell)));
+  const cy = Math.max(0, Math.min(state.gridH - 1, Math.floor(gy / cell)));
+  state.probe.x = cx + 0.5; state.probe.y = cy + 0.5;
+  commit();
+}
+
+/* ---------- 剖面图 SVG ---------- */
+function renderSection() {
+  const model = sectionModel(state, state.view.sectionAxis);
+  const { totalH, layers, columns, axis } = model;
+  const padL = 52, padR = 110, padT = 44, padB = 30;
+  const pxUnit = Math.max(18, Math.min(30, 300 / totalH));
+  const colW = 64;
+  const svgW = padL + columns.length * colW + padR;
+  const svgH = padT + totalH * pxUnit + padB;
+  const zy = z => padT + z * pxUnit;
+  const colX = c => padL + c * colW;
+  const n = columns.length;
+  const tCoord = axis === "y" ? state.probe.y : state.probe.x;
+
+  let s = `<svg viewBox="0 0 ${svgW} ${svgH}" role="img" aria-label="剖面图">`;
+  /* 层带 */
+  for (const L of layers) {
+    const y = zy(L.z0), h = (L.z1 - L.z0) * pxUnit;
+    s += `<rect x="${padL}" y="${y}" width="${n * colW}" height="${h}" fill="var(--solid)" stroke="var(--solid-stroke)"/>`;
+    s += `<text class="layer-tag" x="${padL + n * colW + 8}" y="${y + h / 2}">第${L.idx + 1}层 ${escapeText(L.plate.name)}${L.flipped ? "（翻）" : ""}</text>`;
+    s += `<line x1="${padL}" y1="${y}" x2="${padL + n * colW}" y2="${y}" stroke="var(--hairline)"/>`;
+  }
+  s += `<line x1="${padL}" y1="${zy(totalH)}" x2="${padL + n * colW}" y2="${zy(totalH)}" stroke="var(--hairline)"/>`;
+  /* 空区间（每列） */
+  columns.forEach((col, c) => {
+    for (const [a, b] of col.intervals) {
+      s += `<rect x="${colX(c) + 1}" y="${zy(a)}" width="${colW - 2}" height="${(b - a) * pxUnit}" fill="var(--surface)"/>`;
+    }
+  });
+  /* 列分隔与坐标 */
+  for (let c = 0; c <= n; c++) {
+    s += `<line x1="${colX(c)}" y1="${padT}" x2="${colX(c)}" y2="${padT + totalH * pxUnit}" stroke="var(--hairline)"/>`;
+  }
+  columns.forEach((col, c) => {
+    s += `<text class="axis-label" x="${colX(c) + colW / 2}" y="${padT - 9}" text-anchor="middle">${axis}=${col.index}</text>`;
+  });
+  /* z 尺 */
+  for (let z = 0; z <= totalH; z++) {
+    s += `<text class="tick-label" x="${padL - 7}" y="${zy(z)}">${z}</text>`;
+    s += `<line x1="${padL - 3}" y1="${zy(z)}" x2="${padL}" y2="${zy(z)}" stroke="var(--muted)"/>`;
+  }
+  s += `<text class="axis-label" x="${padL - 30}" y="${padT + totalH * pxUnit / 2}" transform="rotate(-90 ${padL - 30} ${padT + totalH * pxUnit / 2})" text-anchor="middle">深度 z（格，自顶面）</text>`;
+
+  /* 探针中心竖线 */
+  const tx = padL + tCoord * colW;
+  s += `<line x1="${tx}" y1="${padT - 4}" x2="${tx}" y2="${padT + totalH * pxUnit + 4}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="3 3" opacity=".55"/>`;
+
+  /* 两根销 */
+  const all = computeAll(state);
+  all.pins.forEach((res, pi) => {
+    const pin = state.pins[pi];
+    const w = pin.diameter * colW;
+    const x = tx - w / 2 + (pi === 0 ? -3 : 3);
+    const color = pi === 0 ? "var(--pin1)" : "var(--pin2)";
+    const wash = pi === 0 ? "var(--pin1-wash)" : "var(--pin2-wash)";
+    const topZ = state.entry === "top" ? 0 : totalH - res.depth;
+    const botZ = state.entry === "top" ? res.depth : totalH;
+    const y = zy(topZ), h = (botZ - topZ) * pxUnit;
+    s += `<rect x="${x}" y="${y}" width="${w}" height="${Math.max(h, 2)}" rx="3" fill="${wash}" stroke="${color}" stroke-width="2"/>`;
+    /* 停住标记 */
+    if (res.status !== "THROUGH") {
+      const sy = state.entry === "top" ? zy(res.depth) : zy(totalH - res.depth);
+      s += `<line x1="${x - 4}" y1="${sy}" x2="${x + w + 4}" y2="${sy}" stroke="${color}" stroke-width="2" stroke-dasharray="5 4"/>`;
+      s += `<text class="axis-label" x="${x + w / 2}" y="${sy - 5 - pi * 13}" text-anchor="middle" fill="${color}" style="font-weight:650">${escapeText(pin.name)} 停于 ${fmt(res.depth)} 格</text>`;
+      if (res.dirs.length) {
+        for (const d of res.dirs) {
+          const edgeX = d === "left" ? x : d === "right" ? x + w : tx + (pi === 0 ? -3 : 3);
+          s += `<line x1="${edgeX}" y1="${sy - 9}" x2="${edgeX}" y2="${sy + 9}" stroke="var(--crit)" stroke-width="4" stroke-linecap="round"/>`;
+        }
+      }
+    } else {
+      s += `<text class="axis-label" x="${x + w / 2}" y="${padT - 9 + pi * 12}" text-anchor="middle" fill="${color}" style="font-weight:650">${escapeText(pin.name)} 插通 ${fmt(totalH)} 格</text>`;
+    }
+  });
+  /* 方向箭头 */
+  const ax = padL + n * colW + 8, ay1 = padT + 6, ay2 = padT + totalH * pxUnit - 6;
+  if (state.entry === "top") {
+    s += `<line x1="${ax + 26}" y1="${ay1}" x2="${ax + 26}" y2="${ay2}" stroke="var(--muted)" marker-end="url(#arrDown)"/>`;
+  } else {
+    s += `<line x1="${ax + 26}" y1="${ay2}" x2="${ax + 26}" y2="${ay1}" stroke="var(--muted)" marker-end="url(#arrUp)"/>`;
+  }
+  s += `<defs>
+    <marker id="arrDown" markerWidth="9" markerHeight="9" refX="4.5" refY="7" orient="auto"><path d="M0,0 L9,0 L4.5,8 z" fill="var(--muted)"/></marker>
+    <marker id="arrUp" markerWidth="9" markerHeight="9" refX="4.5" refY="2" orient="auto"><path d="M0,9 L9,9 L4.5,1 z" fill="var(--muted)"/></marker>
+  </defs>`;
+  s += `</svg>`;
+  $("sectionSvgWrap").innerHTML = s;
+
+  /* 空段列表（中心线） */
+  const seg = all.segments;
+  let html = `<div class="kv" style="margin-top:6px">探针中心线上的空段（${state.entry === "top" ? "自顶面" : "自底面"}）：</div><div class="seg-chips">`;
+  if (!seg.length) html += `<span class="chip">中心位置无任何空段（实体）</span>`;
+  seg.forEach((g, i) => {
+    const span = g.mergedAcross ? ` · 贯通第 ${g.layers.map(k => k + 1).join("、")} 层，已合并`
+      : ` · 第 ${g.layers.map(k => k + 1).join("、")} 层内`;
+    html += `<span class="chip">空段${["①","②","③","④","⑤","⑥"][i] || (i+1)} <b>z=${fmt(g.z0)}–${fmt(g.z1)}</b>，长 <b>${fmt(g.len)}</b> 格${span}</span>`;
+  });
+  html += `</div>`;
+  $("segList").innerHTML = html;
+}
+
+/* ---------- 结果卡片 ---------- */
+function renderResults() {
+  const all = computeAll(state);
+  const wrap = $("results");
+  wrap.innerHTML = "";
+  all.pins.forEach((res, pi) => {
+    const pin = state.pins[pi];
+    const color = pi === 0 ? "var(--pin1)" : "var(--pin2)";
+    const card = document.createElement("div");
+    card.className = "result";
+    let pill, why;
+    const L = res.stopLayer;
+    const layerName = L ? `第 ${L.idx + 1} 层 ${L.plate.name}` : "";
+    if (res.status === "THROUGH") {
+      pill = `<span class="pill through">✓ 插通</span>`;
+      why = `从${res.entry === "top" ? "顶" : "底"}面贯穿全部 ${all.layers.length} 层，可进入 <b>${fmt(res.totalH)}</b> 格。`;
+    } else if (res.status === "WALL") {
+      const dirs = res.dirs.map(d => DIR_NAME[d]).join("、");
+      pill = `<span class="pill wall">▲ 侧壁挡住</span>`;
+      why = `中心在槽内，但销边缘压住实体：<b>${layerName} 的${dirs}</b>（深度 ${fmt(res.stopZ)} 格处）。`;
+    } else if (res.status === "POCKET_BOTTOM") {
+      pill = `<span class="pill stop">■ 槽底挡住</span>`;
+      why = `<b>${layerName} 的盲槽槽底</b>挡住（深度 ${fmt(res.stopZ)} 格处），槽深用尽。`;
+    } else {
+      pill = `<span class="pill stop">■ 板面挡住</span>`;
+      why = `<b>${layerName} 的${res.entry === "top" ? "顶" : "底"}面</b>即为实体，销无法进入该层。`;
+    }
+    card.innerHTML = `
+      <div class="rhead"><span class="dot" style="background:${color}"></span><span class="pname"></span>${pill}</div>
+      <div class="big mono">${fmt(res.depth)} <small>格可进入</small></div>
+      <div class="why"></div>
+      <div class="kv">直径 <b>${fmt(pin.diameter)}</b> 格 · 方向 <b>${res.entry === "top" ? "顶面探入" : "底面探入"}</b>${res.status === "THROUGH" ? "" : ` · 未插通，距对面还剩 <b>${fmt(res.remaining)}</b> 格 · 总叠厚 <b>${fmt(res.totalH)}</b> 格`}</div>`;
+    card.querySelector(".pname").textContent = pin.name;
+    card.querySelector(".why").innerHTML = why;
+    wrap.appendChild(card);
+  });
+}
+
+/* ---------- 对照方案 ---------- */
+function renderSaved() {
+  const wrap = $("savedList");
+  wrap.innerHTML = "";
+  if (!state.saved.length) {
+    wrap.innerHTML = "<p class='muted' style='font-size:12px'>还没有保存方案。</p>";
+  }
+  state.saved.forEach(sc => {
+    const row = document.createElement("div");
+    row.className = "saved-row";
+    row.innerHTML = `<div class="row"><span class="sname"></span><span style="flex:1"></span><span class="sdate"></span></div>
+      <div class="kv" style="margin-top:4px"></div>
+      <div class="row tight" style="margin-top:6px"></div>`;
+    row.querySelector(".sname").textContent = sc.name;
+    row.querySelector(".sdate").textContent = new Date(sc.date).toLocaleString("zh-CN", { hour12: false });
+    row.querySelector(".kv").textContent =
+      `${sc.data.stack.length} 层 · 探针(${fmt(sc.data.probe.x)}, ${fmt(sc.data.probe.y)}) · ${sc.data.entry === "top" ? "顶面" : "底面"}探入`;
+    const btns = row.querySelector(".row.tight");
+    const b1 = document.createElement("button");
+    b1.className = "tiny"; b1.textContent = "设为对照";
+    b1.onclick = () => { state.view.compareId = sc.id; commit(); };
+    const b2 = document.createElement("button");
+    b2.className = "tiny"; b2.textContent = "恢复此摆法";
+    b2.onclick = () => { restoreScheme(sc); };
+    const b3 = document.createElement("button");
+    b3.className = "tiny"; b3.textContent = "删除";
+    b3.onclick = () => {
+      state.saved = state.saved.filter(v => v.id !== sc.id);
+      if (state.view.compareId === sc.id) state.view.compareId = null;
+      commit();
+    };
+    btns.append(b1, b2, b3);
+    wrap.appendChild(row);
+  });
+  renderCompare();
+}
+function renderCompare() {
+  const box = $("compareWrap");
+  const sc = state.saved.find(v => v.id === state.view.compareId);
+  if (!sc) { box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  $("compareTitle").textContent = sc.name;
+  const body = $("compareBody");
+  body.innerHTML = "";
+  state.pins.forEach((pin, pi) => {
+    const oldPin = sc.data.pins[pi] || sc.data.pins.find(p => p.name === pin.name) || pin;
+    const oldRes = simulatePin(sc.data, oldPin, sc.data.entry);
+    const nowRes = simulatePin(state, pin, state.entry);
+    const d = nowRes.depth - oldRes.depth;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><span class="dot" style="display:inline-block;background:${pi === 0 ? "var(--pin1)" : "var(--pin2)"};margin-right:6px"></span><span class="pname"></span></td>
+      <td class="num mono">${fmt(oldRes.depth)} 格</td>
+      <td class="num mono">${fmt(nowRes.depth)} 格</td>
+      <td class="num mono ${d > EPS ? "delta-up" : d < -EPS ? "delta-down" : "delta-flat"}">${d > EPS ? "+" : ""}${fmt(d)}</td>`;
+    tr.querySelector(".pname").textContent = pin.name;
+    body.appendChild(tr);
+  });
+  const samePos = Math.abs(sc.data.probe.x - state.probe.x) < EPS && Math.abs(sc.data.probe.y - state.probe.y) < EPS;
+  const sameEntry = sc.data.entry === state.entry;
+  $("compareNote").innerHTML = samePos && sameEntry
+    ? "探针位置与探入方向一致，差值仅来自层序/翻面变化。"
+    : `注意：原方案位置 (${fmt(sc.data.probe.x)}, ${fmt(sc.data.probe.y)})、${sc.data.entry === "top" ? "顶面" : "底面"}探入；当前为 (${fmt(state.probe.x)}, ${fmt(state.probe.y)})、${state.entry === "top" ? "顶面" : "底面"}探入。`;
+}
+function restoreScheme(sc) {
+  const d = JSON.parse(JSON.stringify(sc.data));
+  d.saved = state.saved;
+  d.view = Object.assign({}, state.view, { planLayer: 0, sectionAxis: d.view ? d.view.sectionAxis : state.view.sectionAxis, compareId: state.view.compareId });
+  state = d;
+  commit();
+}
+
+/* ---------- 总渲染 ---------- */
+function render() {
+  renderEditor();
+  renderStack();
+  renderPlan();
+  renderSection();
+  renderResults();
+  renderSaved();
+  /* 同步输入控件 */
+  $("probeX").value = fmt(state.probe.x);
+  $("probeY").value = fmt(state.probe.y);
+  $("pin1D").value = fmt(state.pins[0].diameter);
+  $("pin2D").value = fmt(state.pins[1].diameter);
+  document.querySelectorAll("#entryToggle button").forEach(b =>
+    b.setAttribute("aria-pressed", b.dataset.entry === state.entry ? "true" : "false"));
+  document.querySelectorAll("#axisToggle button").forEach(b =>
+    b.setAttribute("aria-pressed", b.dataset.axis === state.view.sectionAxis ? "true" : "false"));
+}
+function escapeText(t) {
+  return String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+/* ---------- 事件 ---------- */
+$("plateName").addEventListener("change", e => { const p = currentPlate(); if (p) { p.name = e.target.value || p.name; commit(); } });
+$("plateThick").addEventListener("change", e => {
+  const p = currentPlate(); if (!p) return;
+  p.thickness = Math.max(1, Math.min(20, +e.target.value || 1));
+  for (const k of Object.keys(p.cells)) {
+    const v = p.cells[k];
+    if (typeof v === "object") v.depth = Math.min(v.depth, p.thickness - 1);
+  }
+  commit();
+});
+$("pocketDepth").addEventListener("change", e => { state.view.pocketDepth = Math.max(1, +e.target.value || 1); commit(); });
+$("paintPal").addEventListener("click", e => {
+  const b = e.target.closest("button[data-tool]");
+  if (b) { state.view.tool = b.dataset.tool; commit(); }
+});
+$("btnClearSolid").addEventListener("click", () => { const p = currentPlate(); if (p) { p.cells = {}; commit(); } });
+$("btnNewPlate").addEventListener("click", () => {
+  const id = "P" + Date.now().toString(36);
+  state.plates[id] = { id, name: "新板 " + (Object.keys(state.plates).length + 1), thickness: 3, W: state.gridW, H: state.gridH, cells: {} };
+  state.view.editorPlate = id;
+  commit();
+});
+$("btnDelPlate").addEventListener("click", () => {
+  const id = state.view.editorPlate;
+  if (Object.keys(state.plates).length <= 1) { flash("至少保留一块板", true); return; }
+  delete state.plates[id];
+  state.stack = state.stack.filter(s => s.plateId !== id);
+  state.view.editorPlate = Object.keys(state.plates)[0];
+  commit();
+});
+$("gridW").addEventListener("change", e => resizeGrid(+e.target.value, true));
+$("gridH").addEventListener("change", e => resizeGrid(+e.target.value, false));
+function resizeGrid(val, isW) {
+  const n = Math.max(2, Math.min(16, Math.round(val) || 6));
+  if (isW) state.gridW = n; else state.gridH = n;
+  for (const p of Object.values(state.plates)) {
+    if (isW) p.W = n; else p.H = n;
+    for (const k of Object.keys(p.cells)) {
+      const [cx, cy] = k.split(",").map(Number);
+      if (cx >= n || cy >= n) delete p.cells[k];
+    }
+  }
+  state.probe.x = Math.min(state.probe.x, n - 0.5);
+  state.probe.y = Math.min(state.probe.y, (isW ? state.gridH : n) - 0.5);
+  commit();
+}
+$("btnAddLayer").addEventListener("click", () => {
+  const id = $("addPlateSel").value;
+  if (!id) return;
+  state.stack.push({ plateId: id, flipped: false });
+  commit();
+});
+$("planLayerSel").addEventListener("change", e => { state.view.planLayer = +e.target.value; commit(); });
+$("probeX").addEventListener("change", e => setProbe("x", +e.target.value));
+$("probeY").addEventListener("change", e => setProbe("y", +e.target.value));
+function setProbe(axis, val) {
+  const max = (axis === "x" ? state.gridW : state.gridH) - 0.5;
+  state.probe[axis] = Math.max(0.5, Math.min(max, val));
+  commit();
+}
+document.querySelectorAll("[data-nudge]").forEach(b => b.addEventListener("click", () => {
+  const [a, d] = b.dataset.nudge.split("-");
+  const step = 0.1, max = (a === "x" ? state.gridW : state.gridH) - 0.5;
+  state.probe[a] = Math.max(0.5, Math.min(max, state.probe[a] + (d === "+" ? step : -step)));
+  state.probe[a] = Math.round(state.probe[a] * 10) / 10;
+  commit();
+}));
+$("pin1D").addEventListener("change", e => { state.pins[0].diameter = Math.max(0.1, +e.target.value || 0.1); commit(); });
+$("pin2D").addEventListener("change", e => { state.pins[1].diameter = Math.max(0.1, +e.target.value || 0.1); commit(); });
+$("entryToggle").addEventListener("click", e => {
+  const b = e.target.closest("button[data-entry]");
+  if (b) { state.entry = b.dataset.entry; commit(); }
+});
+$("axisToggle").addEventListener("click", e => {
+  const b = e.target.closest("button[data-axis]");
+  if (b) { state.view.sectionAxis = b.dataset.axis; commit(); }
+});
+$("btnSaveScheme").addEventListener("click", () => {
+  const name = $("schemeName").value.trim() || ("方案 " + (state.saved.length + 1));
+  state.saved.push({ id: "S" + Date.now().toString(36), name, date: Date.now(), data: JSON.parse(JSON.stringify(state)) });
+  $("schemeName").value = "";
+  flash("已保存对照方案", false);
+  commit();
+});
+$("btnSample").addEventListener("click", () => {
+  const saved = state.saved;
+  state = makeSampleState();
+  state.saved = saved;
+  commit();
+  flash("已载入固定样例", false);
+});
+$("btnExport").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "叠层销方案-" + new Date().toISOString().slice(0, 10) + ".json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+$("btnImport").addEventListener("click", () => $("fileImport").click());
+$("fileImport").addEventListener("change", e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const obj = JSON.parse(reader.result);
+      validateImport(obj);
+      normalizeState(obj);
+      state = obj;
+      commit();
+      flash(`导入成功：剖面方向（${obj.view.sectionAxis === "y" ? "沿Y" : "沿X"}）与探针位置 (${fmt(obj.probe.x)}, ${fmt(obj.probe.y)}) 已恢复`, false);
+    } catch (err) {
+      flash("导入失败：" + err.message, true);
+    }
+  };
+  reader.readAsText(f);
+  e.target.value = "";
+});
+$("btnTheme").addEventListener("click", () => {
+  const root = document.documentElement;
+  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+});
+function flash(txt, isErr) {
+  const m = $("ioMsg");
+  m.className = "msg " + (isErr ? "err" : "ok");
+  m.textContent = txt;
+  setTimeout(() => { m.textContent = ""; }, 4000);
+}
+
+render();
+</script>
+</body>
+</html>
