@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>绘画教室 · 双指手势演练台</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>绘画教室 · 双指手势演练台</h1>
+    <p class="hint">
+      触控板/触屏：两根手指直接操作。普通电脑：<b>左键＝手指 1</b>、<b>右键＝手指 2</b>（按住 Shift 移动也归右手）。
+      手指角色在<b>落下时</b>按起手区域决定，之后只认指针身份，交叉移动不换角色。
+    </p>
+  </header>
+
+  <main class="layout">
+    <!-- 左：画板 -->
+    <section class="stage-wrap">
+      <div class="stage-toolbar">
+        <button id="btn-zoom-in" type="button">放大 +</button>
+        <button id="btn-zoom-out" type="button">缩小 −</button>
+        <span class="zoom-readout">缩放 <b id="zoom-value">1.00</b></span>
+        <span class="rec-dot" id="rec-dot" hidden></span>
+        <span class="rec-label" id="rec-label" hidden>录制中</span>
+        <button id="btn-reset" class="right" type="button">全部重置</button>
+      </div>
+      <div id="board" class="board" aria-label="绘画教室画板">
+        <!-- 画纸 -->
+        <div id="paper" class="paper">
+          <div class="grip grip-left" data-side="left"></div>
+          <div class="grip grip-right" data-side="right"></div>
+          <div class="paper-label">画纸（捏住两侧纸边可拖动）</div>
+          <div class="grid"></div>
+        </div>
+        <!-- 参考点由 JS 渲染 -->
+        <div id="ref-layer" class="ref-layer"></div>
+        <!-- 手指标记由 JS 渲染 -->
+        <div id="finger-layer" class="finger-layer"></div>
+        <div class="board-zones">
+          <span class="zone-tag zone-grip">纸边＝捏纸角色</span>
+          <span class="zone-tag zone-ref">圆点＝参考点角色</span>
+          <span class="zone-tag zone-idle">空白＝空闲角色</span>
+        </div>
+      </div>
+      <p class="stage-foot">页面外松开、窗口失焦都会结束当前动作；浏览器抛出的 pointercancel 走“系统取消”语义。</p>
+    </section>
+
+    <!-- 右：状态与记录 -->
+    <aside class="side">
+      <section class="card">
+        <h2>当前手指</h2>
+        <div id="finger-status" class="finger-status"></div>
+        <div class="paper-status">
+          画纸平移 <b id="paper-tx">0, 0</b> · 已确认平移 <b id="paper-committed">0, 0</b>
+          <span id="paper-bounce" class="badge badge-warn" hidden>回弹中</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>参考点纸面位置</h2>
+        <table class="ref-table">
+          <thead><tr><th>点</th><th>当前纸面坐标</th><th>纸上位移</th></tr></thead>
+          <tbody id="ref-tbody"></tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <h2>内置演练脚本</h2>
+        <div class="btn-grid">
+          <button id="btn-demo-normal" type="button">脚本 A：捏纸平移20 → 拖点10 → 先松捏纸手</button>
+          <button id="btn-demo-cancel" type="button">脚本 B：最后一笔换成系统取消</button>
+          <button id="btn-demo-cross" type="button">脚本 C：两指快速交叉（身份不换）</button>
+        </div>
+        <div class="replay-controls">
+          <button id="btn-replay" type="button" disabled>回放我刚录的事件</button>
+          <label class="speed">速度
+            <select id="replay-speed">
+              <option value="1.6">快</option>
+              <option value="1" selected>标准</option>
+              <option value="0.5">慢</option>
+            </select>
+          </label>
+        </div>
+        <div id="verify-box" class="verify" hidden>
+          <span id="verify-icon" class="verify-icon"></span>
+          <span id="verify-text"></span>
+        </div>
+      </section>
+
+      <section class="card log-card">
+        <h2>事件记录 <button id="btn-clear-log" class="mini" type="button">清空</button></h2>
+        <div id="event-log" class="event-log" aria-live="polite"></div>
+      </section>
+    </aside>
+  </main>
+
+  <script src="js/model.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
