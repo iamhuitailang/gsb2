@@ -1,0 +1,103 @@
+{
+  "format": "theme-debugger",
+  "version": 1,
+  "exportedAt": "2026-12-04T00:00:00.000Z",
+  "meta": {
+    "baseTheme": "light",
+    "note": "示例覆盖层: 可在调试页点「导入」验证引用类型与解析快照。亮色下全部达标; 同一组覆盖在暗色/高对比下会产生对比度提醒, 用于演示跨主题核对"
+  },
+  "layers": [
+    {
+      "id": "sample-layer-brand",
+      "name": "品牌色覆盖",
+      "entries": {
+        "accent.primary": { "type": "literal", "value": "#0e5f2e" },
+        "accent.primaryHover": { "type": "literal", "value": "#0a4722" },
+        "link.text": { "type": "ref", "value": "accent.primary" },
+        "text.onPrimary": { "type": "literal", "value": "#ffffff" }
+      }
+    },
+    {
+      "id": "sample-layer-text",
+      "name": "文字层级微调",
+      "entries": {
+        "text.muted": { "type": "literal", "value": "#3d4a5c" },
+        "form.helper": { "type": "ref", "value": "text.muted" }
+      }
+    }
+  ],
+  "resolvedSnapshot": {
+    "light": {
+      "colors": {
+        "text.strong": "#0b1220",
+        "text.main": "#1f2937",
+        "text.muted": "#3d4a5c",
+        "text.placeholder": "#667085",
+        "surface.base": "#ffffff",
+        "surface.raised": "#f7f8fa",
+        "surface.input": "#ffffff",
+        "border.default": "#d0d5dd",
+        "border.strong": "#475467",
+        "accent.primary": "#0e5f2e",
+        "accent.primaryHover": "#0a4722",
+        "text.onPrimary": "#ffffff",
+        "link.text": "#0e5f2e",
+        "alert.info.text": "#175cd3",
+        "alert.warning.text": "#b54708",
+        "alert.danger.text": "#b42318",
+        "form.helper": "#3d4a5c",
+        "form.error": "#b42318"
+      },
+      "errors": 0,
+      "warnings": 0
+    },
+    "dark": {
+      "colors": {
+        "text.strong": "#f5f7fa",
+        "text.main": "#e4e7ec",
+        "text.muted": "#3d4a5c",
+        "text.placeholder": "#9aa4b2",
+        "surface.base": "#0b1220",
+        "surface.raised": "#161c28",
+        "surface.input": "#141b27",
+        "border.default": "#344054",
+        "border.strong": "#98a2b3",
+        "accent.primary": "#0e5f2e",
+        "accent.primaryHover": "#0a4722",
+        "text.onPrimary": "#ffffff",
+        "link.text": "#0e5f2e",
+        "alert.info.text": "#84adff",
+        "alert.warning.text": "#f79009",
+        "alert.danger.text": "#f97066",
+        "form.helper": "#3d4a5c",
+        "form.error": "#f97066"
+      },
+      "errors": 0,
+      "warnings": 3
+    },
+    "high-contrast": {
+      "colors": {
+        "text.strong": "#ffffff",
+        "text.main": "#ffffff",
+        "text.muted": "#3d4a5c",
+        "text.placeholder": "#ffffff",
+        "surface.base": "#000000",
+        "surface.raised": "#000000",
+        "surface.input": "#000000",
+        "border.default": "#ffffff",
+        "border.strong": "#ffffff",
+        "accent.primary": "#0e5f2e",
+        "accent.primaryHover": "#0a4722",
+        "text.onPrimary": "#ffffff",
+        "link.text": "#0e5f2e",
+        "alert.info.text": "#80d8ff",
+        "alert.warning.text": "#ffe14d",
+        "alert.danger.text": "#ff8a8a",
+        "form.helper": "#3d4a5c",
+        "form.error": "#ff8a8a"
+      },
+      "errors": 0,
+      "warnings": 3
+    }
+  }
+}

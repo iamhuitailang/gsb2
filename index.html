@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>演示稿主题调试页</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="app-bar">
+    <div class="app-title">
+      <h1>演示稿主题调试页</h1>
+      <p>同一组页头 · 提示框 · 表单, 双主题对照预览</p>
+    </div>
+    <div class="app-actions">
+      <label class="field-inline">
+        基础主题
+        <select id="base-theme-select"></select>
+      </label>
+      <button id="btn-undo" class="btn" title="撤销(仅本次会话)">↶ 撤销</button>
+      <button id="btn-redo" class="btn" title="重做(仅本次会话)">↷ 重做</button>
+      <button id="btn-save-draft" class="btn">保存草稿</button>
+      <button id="btn-drafts" class="btn">草稿箱 <span id="draft-count" class="pill">0</span></button>
+      <button id="btn-export" class="btn btn-primary">导出有效主题</button>
+      <button id="btn-import" class="btn">导入</button>
+      <input type="file" id="import-file" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="debug" role="tab">主题调试</button>
+    <button class="tab" data-tab="sample" role="tab">同色不同角色样例</button>
+    <button class="tab" data-tab="roundtrip" role="tab">导出 / 重载核对</button>
+  </nav>
+
+  <!-- ============ Tab 1: 主题调试 ============ -->
+  <main id="tab-debug" class="tab-panel active">
+    <div class="layout">
+      <!-- 左: 角色与覆盖层 -->
+      <aside class="panel panel-left">
+        <div class="panel-head">
+          <h2>语义角色与覆盖层</h2>
+          <button id="btn-add-layer" class="btn btn-small">＋ 新建覆盖层</button>
+        </div>
+        <div id="layer-list" class="layer-list"></div>
+
+        <div class="panel-subhead">角色清单（点击行编辑最上层覆盖）</div>
+        <div id="role-list" class="role-list"></div>
+      </aside>
+
+      <!-- 中: 双主题对照预览 -->
+      <section class="panel panel-center">
+        <div class="compare-head">
+          <div class="compare-cell">
+            <span class="compare-tag tag-baseline">对照组（锁定版本）</span>
+            <div id="baseline-meta" class="compare-meta"></div>
+          </div>
+          <div class="compare-cell">
+            <span class="compare-tag tag-working">工作区（当前编辑）</span>
+            <div id="working-meta" class="compare-meta"></div>
+          </div>
+        </div>
+        <div class="compare-grid">
+          <div id="preview-baseline" class="preview-pane"></div>
+          <div id="preview-working" class="preview-pane"></div>
+        </div>
+      </section>
+
+      <!-- 右: 问题与影响 -->
+      <aside class="panel panel-right">
+        <div class="panel-head"><h2>校验与影响定位</h2></div>
+        <div id="issue-summary" class="issue-summary"></div>
+        <div id="issue-list" class="issue-list"></div>
+        <div class="panel-subhead">对照组差异</div>
+        <div id="diff-list" class="diff-list"></div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ============ Tab 2: 同色不同角色 ============ -->
+  <main id="tab-sample" class="tab-panel">
+    <section class="sample-wrap">
+      <h2>颜色相同、角色不同</h2>
+      <p id="sample-note" class="sample-note"></p>
+      <div class="sample-controls">
+        <button id="btn-load-sample" class="btn btn-primary">载入样例覆盖层</button>
+        <button id="btn-tweak-warning" class="btn" disabled>只修改「警告提示文字」角色</button>
+        <button id="btn-clear-sample" class="btn" disabled>移除样例层</button>
+      </div>
+      <div id="sample-status" class="sample-status"></div>
+      <div class="compare-grid sample-grid">
+        <div>
+          <div class="sample-pane-title">修改前（锁定对照）</div>
+          <div id="sample-before" class="preview-pane"></div>
+        </div>
+        <div>
+          <div class="sample-pane-title">修改后（工作区）</div>
+          <div id="sample-after" class="preview-pane"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ Tab 3: 导出/重载核对 ============ -->
+  <main id="tab-roundtrip" class="tab-panel">
+    <section class="sample-wrap">
+      <h2>导出有效主题 → 重新载入 → 对照核对</h2>
+      <p class="sample-note">
+        导出文件包含三套内置主题下的完整解析快照。重新载入后逐角色、逐主题比对最终颜色，
+        全部一致才算通过。有循环或解析错误的主题无法导出为「有效主题」。
+      </p>
+      <div class="sample-controls">
+        <button id="btn-roundtrip" class="btn btn-primary">执行导出→载入→核对</button>
+        <button id="btn-download-file" class="btn">下载导出文件 (.json)</button>
+      </div>
+      <div id="roundtrip-status" class="sample-status"></div>
+      <div id="roundtrip-table" class="roundtrip-table"></div>
+    </section>
+  </main>
+
+  <!-- 角色编辑弹层 -->
+  <div id="modal-role" class="modal-mask" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="role-modal-title">
+      <h3 id="role-modal-title">编辑角色</h3>
+      <div id="role-modal-body" class="modal-body"></div>
+      <div class="modal-actions">
+        <button id="role-delete" class="btn btn-danger">删除本层覆盖</button>
+        <span class="spacer"></span>
+        <button class="btn modal-cancel">取消</button>
+        <button id="role-save" class="btn btn-primary">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 批量替换弹层 -->
+  <div id="modal-batch" class="modal-mask" hidden>
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="batch-modal-title">
+      <h3 id="batch-modal-title">批量替换覆盖层</h3>
+      <div class="modal-body">
+        <p class="hint">粘贴 JSON：键为角色名，值为 <code>"#rrggbb"</code>（直接指定）或 <code>{"type":"ref","value":"角色名"}</code>（引用）。</p>
+        <textarea id="batch-input" class="batch-input" spellcheck="false"></textarea>
+        <div id="batch-parse-msg" class="batch-msg"></div>
+        <div id="batch-preview" class="batch-preview"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn modal-cancel">取消（不进撤销栈）</button>
+        <button id="batch-apply" class="btn btn-primary" disabled>确认替换（可撤销）</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 草稿箱弹层 -->
+  <div id="modal-drafts" class="modal-mask" hidden>
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="drafts-title">
+      <h3 id="drafts-title">草稿箱（允许带提醒保存）</h3>
+      <div class="modal-body"><div id="drafts-list" class="drafts-list"></div></div>
+      <div class="modal-actions">
+        <button class="btn modal-cancel">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 轻提示 -->
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="js/tokens.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
