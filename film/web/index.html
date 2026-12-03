@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>缩微胶片接头重拍 · 本机查询控制台（虚构演示 CE-46875）</title>
+<style>
+  :root {
+    --ink: #2b2620; --muted: #7a6f60; --paper: #f7f2e8; --card: #fffdf8;
+    --line: #e3d9c6; --amber: #b07a2b; --amber-dark: #8a5a17;
+    --green: #2f7d4f; --red: #b3402f; --blue: #355c8a; --chip: #f0e6d2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+         background: var(--paper); color: var(--ink); line-height: 1.6; }
+  header { background: linear-gradient(135deg, #3a3128, #5c4a33); color: #fbf5e9;
+           padding: 22px 28px; }
+  header h1 { margin: 0 0 4px; font-size: 20px; letter-spacing: .5px; }
+  header p { margin: 0; font-size: 13px; color: #e6d9c0; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 24px 60px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+          padding: 16px 18px; margin-bottom: 18px; box-shadow: 0 1px 2px rgba(80,60,30,.05); }
+  .card h2 { font-size: 16px; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 2px solid var(--chip);
+             display: flex; align-items: center; gap: 8px; }
+  .card h2 .tag { font-size: 11px; font-weight: 400; color: var(--muted); }
+  label { font-size: 13px; color: var(--muted); display: block; margin: 8px 0 3px; }
+  input, select, textarea, button { font: inherit; color: var(--ink); }
+  input, select, textarea { width: 100%; padding: 7px 9px; border: 1px solid var(--line);
+          border-radius: 6px; background: #fff; }
+  textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+             min-height: 132px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+  .row > div { flex: 1; min-width: 120px; }
+  button { cursor: pointer; border: 1px solid var(--amber-dark); background: var(--amber);
+           color: #fff; padding: 8px 16px; border-radius: 6px; font-size: 14px; }
+  button.secondary { background: #fff; color: var(--amber-dark); }
+  button.danger { background: var(--red); border-color: #8f2f21; }
+  button.small { padding: 4px 10px; font-size: 12px; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  .chip { background: var(--chip); border: 1px solid var(--line); border-radius: 999px;
+          padding: 2px 10px; font-size: 12px; color: var(--amber-dark); }
+  .chip.green { background: #e3f2e8; border-color: #bfe0cb; color: var(--green); }
+  .chip.red { background: #fbe7e2; border-color: #f0c4ba; color: var(--red); }
+  .chip.blue { background: #e6eef8; border-color: #c3d6ec; color: var(--blue); }
+  .result { margin-top: 12px; }
+  .muted { color: var(--muted); font-size: 12.5px; }
+  .copy { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 8px 0;
+          background: #fff; }
+  .copy.preferred { border-left: 4px solid var(--green); background: #f4faf6; }
+  .copy.missing { border-left: 4px solid var(--red); background: #fdf3f1; }
+  .copy .head { display: flex; justify-content: space-between; gap: 8px; align-items: center;
+                flex-wrap: wrap; }
+  .copy .loc { font-weight: 700; font-size: 15px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+  th, td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; }
+  th { background: var(--chip); font-weight: 600; }
+  .diff { background: #fbf6ea; border: 1px dashed var(--amber); border-radius: 8px; padding: 10px 12px;
+          margin: 8px 0; font-size: 13px; }
+  .conflict-box { background: #fdf0ec; border: 1px solid #e8b4a6; border-radius: 8px; padding: 12px 14px; }
+  .conflict-box h3 { margin: 0 0 6px; color: var(--red); font-size: 15px; }
+  .batch-item, .corr-item, .cf-item { border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px;
+          margin: 7px 0; background: #fff; font-size: 13px; }
+  .status-pill { font-size: 11px; padding: 1px 8px; border-radius: 999px; }
+  .status-previewed { background: #fff3d6; color: #8a5a17; }
+  .status-confirmed { background: #e3f2e8; color: #2f7d4f; }
+  .status-conflicted { background: #fbe7e2; color: #b3402f; }
+  pre.json { background: #2f2a23; color: #f3ead8; padding: 12px; border-radius: 8px; overflow:auto;
+             font-size: 12px; max-height: 380px; }
+  .ok-line { color: var(--green); font-weight: 600; }
+  .err-line { color: var(--red); font-weight: 600; }
+  .preset-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 2px; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; padding: 10px 0 30px; }
+  a { color: var(--blue); }
+  .kbd { font-family: ui-monospace, monospace; background: var(--chip); border-radius: 4px; padding: 0 5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>缩微胶片 · 卷间接头重拍 —— 本机查询控制台</h1>
+  <p>虚构演示数据：册号 <b>CE-46875</b> ｜ 第一卷 R1 帧9 → 第3页 ｜ 第二卷 R2 帧1 → 第3页 ｜ 接口仅监听 127.0.0.1，数据存本机 SQLite</p>
+</header>
+
+<div class="wrap">
+  <div class="card">
+    <h2>服务状态 <span class="tag" id="health"></span></h2>
+    <div class="chips" id="healthChips"><span class="chip">读取中…</span></div>
+  </div>
+
+  <div class="grid">
+    <!-- 查询区 -->
+    <div>
+      <div class="card">
+        <h2>① 按册 + 页查 <span class="tag">需求 1 / 2 / 5：批次化首选顺序</span></h2>
+        <div class="row">
+          <div>
+            <label>册号</label>
+            <select id="qBook"><option value="CE-46875">CE-46875（接头重拍演示册·虚构）</option></select>
+          </div>
+          <div style="max-width:110px">
+            <label>册内页码</label>
+            <input id="qPage" type="number" value="3" min="1" max="14">
+          </div>
+          <div style="max-width:170px">
+            <label>查询批次（旧批注索引选 B1）</label>
+            <select id="qBatch"><option value="head">head（当前公布版）</option></select>
+          </div>
+          <div style="flex:0 0 auto"><button onclick="queryPage()">查询该页</button></div>
+        </div>
+        <div class="result" id="pageResult"><p class="muted">点击“查询该页”。可先查 B1 看旧批注索引首选 R1:F09，再查 head/B2 看改判后的 R2:F01。</p></div>
+      </div>
+
+      <div class="card">
+        <h2>② 按卷 + 帧查 <span class="tag">需求 1：固定帧号段，缺段保留帧位</span></h2>
+        <div class="row">
+          <div style="max-width:130px">
+            <label>卷号</label>
+            <select id="fReel"><option value="R1">R1 第一卷</option><option value="R2">R2 第二卷</option></select>
+          </div>
+          <div style="max-width:110px">
+            <label>帧号</label>
+            <input id="fFrame" type="number" value="9" min="1" max="12">
+          </div>
+          <div style="max-width:170px">
+            <label>批次</label>
+            <select id="fBatch"><option value="head">head</option><option value="B1">B1（旧批注索引版）</option><option value="B2">B2（复核改判版）</option></select>
+          </div>
+          <div style="flex:0 0 auto"><button onclick="queryFrame()">查帧</button></div>
+        </div>
+        <div class="result" id="frameResult"><p class="muted">试试 R1 / 帧 9（B1 对应第3页且可读）；R1 / 帧 5（缺段 R1-S2，帧位与旧抄找号保留）；R2 / 帧 1。</p></div>
+      </div>
+
+      <div class="card">
+        <h2>③ 缺页 / 缺帧保留记录 <span class="tag">需求 1 / 4：重启后仍可按批次复核</span></h2>
+        <div class="row">
+          <div style="max-width:170px">
+            <label>批次</label>
+            <select id="mBatch"><option value="head">head</option><option value="B1">B1</option><option value="B2">B2</option></select>
+          </div>
+          <div style="flex:0 0 auto"><button class="secondary" onclick="loadMissing()">列出缺失记录</button></div>
+        </div>
+        <div class="result" id="missingResult"></div>
+      </div>
+    </div>
+
+    <!-- 更正流程区 -->
+    <div>
+      <div class="card">
+        <h2>④ 更正：先预览受影响页，一次确认才改首选 <span class="tag">需求 3 / 4</span></h2>
+        <div class="preset-row">
+          <button class="small secondary" onclick="fillPreset('c1')">填入场景⑤更正（甲：判 R1:F09 缺→首选 R2:F01）</button>
+          <button class="small danger" onclick="fillPreset('c2')">填入冲突更正（乙：基于 B1 维持 R1 首选）</button>
+        </div>
+        <div class="row">
+          <div><label>提交人</label><input id="cSubmitter" value="归档员·甲"></div>
+          <div style="max-width:180px">
+            <label>基准批次（冲突演示选 B1）</label>
+            <select id="cBase"><option value="">当前头批次</option><option value="B1">B1</option><option value="B2">B2</option></select>
+          </div>
+        </div>
+        <label>更正事由 / 标题</label>
+        <input id="cTitle" value="补录第二卷卷首重拍（R2:F01）：R1:F09 复核判缺，第3页改首选 R2:F01">
+        <label>操作 ops（JSON）</label>
+        <textarea id="cOps"></textarea>
+        <div class="row" style="margin-top:10px">
+          <div style="flex:0 0 auto"><button onclick="createCorrection()">生成预览（不改公布版）</button></div>
+          <div style="flex:0 0 auto"><button class="danger" id="confirmBtn" disabled onclick="confirmLast()">一次确认并发布批次</button></div>
+        </div>
+        <div class="result" id="previewResult"></div>
+      </div>
+
+      <div class="card">
+        <h2>⑤ 已公布批次 <span class="tag">不可变快照，可随时按批次复核</span></h2>
+        <div id="batchList"><p class="muted">加载中…</p></div>
+      </div>
+
+      <div class="card">
+        <h2>⑥ 更正单与保留的冲突 <span class="tag">矛盾线索不抹除</span></h2>
+        <button class="small secondary" onclick="loadRecords()">刷新更正单 / 冲突</button>
+        <div id="corrList" style="margin-top:8px"></div>
+        <div id="conflictList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>接口速查（curl）</h2>
+    <pre class="json" id="curlHelp"></pre>
+  </div>
+</div>
+
+<footer>
+  本机服务 · 纯 Python 标准库 · SQLite 持久化 ｜ 一键端到端演示：<span class="kbd">python3 scripts/demo.py</span>
+  ｜ 自动化测试：<span class="kbd">python3 -m unittest discover -s tests -v</span>
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let lastCorrectionId = null;
+
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  let data = null;
+  try { data = await res.json(); } catch (e) { /* non-json */ }
+  if (!res.ok) {
+    const err = new Error((data && data.message) || ('HTTP ' + res.status));
+    err.status = res.status; err.data = data;
+    throw err;
+  }
+  return data;
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function statusChip(status) {
+  if (status === 'present') return '<span class="chip green">帧可读</span>';
+  return '<span class="chip red">帧缺失·位保留</span>';
+}
+function copyCard(c, opts) {
+  const cls = c.is_preferred ? 'preferred' : (c.frame_status === 'missing' ? 'missing' : '');
+  return `<div class="copy ${cls}">
+    <div class="head">
+      <span class="loc">${c.is_preferred ? '★ 首选' : '第 ' + c.rank + ' 候选'} ｜ ${esc(c.frame_label)}</span>
+      <span>${statusChip(c.frame_status)}</span>
+    </div>
+    <div class="muted">副本 ${esc(c.copy_id)} ｜ 旧抄找号 <b>${esc(c.legacy_code)}</b></div>
+    <div class="muted">${esc(c.index_edition)}</div>
+    <div>${esc(c.source_note)}</div>
+  </div>`;
+}
+
+async function loadHealth() {
+  try {
+    const h = await api('/api/health');
+    $('health').textContent = `db=${h.db_path}`;
+    $('healthChips').innerHTML =
+      `<span class="chip green">服务在线</span><span class="chip blue">当前头批次 ${esc(h.head_batch)}</span>` +
+      `<span class="chip">已公布 ${h.batch_count} 批</span><span class="chip">纯虚构数据</span>`;
+  } catch (e) { $('healthChips').innerHTML = '<span class="chip red">服务不可用</span>'; }
+}
+
+async function loadBatchOptions() {
+  const data = await api('/api/batches');
+  const opts = data.batches.map(b => `<option value="${b.batch_id}">${b.batch_id} · ${esc(b.label)}</option>`).join('');
+  for (const id of ['qBatch','fBatch','mBatch']) {
+    const sel = $(id);
+    const headOpt = sel.querySelector('option[value="head"]');
+    sel.innerHTML = (headOpt ? headOpt.outerHTML : '<option value="head">head（当前公布版）</option>') + opts;
+  }
+  $('batchList').innerHTML = data.batches.slice().reverse().map(b => `
+    <div class="batch-item">
+      <div><b>${esc(b.batch_id)}</b> ${b.baseline ? '<span class="chip">基线公布版</span>' : ''}
+        <span class="muted">｜ seq ${b.seq} ｜ ${esc(b.published_at)} ｜ ${esc(b.submitter)}</span></div>
+      <div>${esc(b.label)}</div>
+      <div class="muted">${esc(b.summary)}</div>
+    </div>`).join('');
+}
+
+async function queryPage() {
+  const book = $('qBook').value, page = $('qPage').value, batch = $('qBatch').value;
+  $('pageResult').innerHTML = '<p class="muted">查询中…</p>';
+  try {
+    const v = await api(`/api/books/${encodeURIComponent(book)}/pages/${encodeURIComponent(page)}?batch=${encodeURIComponent(batch)}`);
+    let html = `<div class="chips"><span class="chip blue">批次 ${esc(v.batch.batch_id)} · ${esc(v.batch.label)}</span>
+      <span class="chip">公布于 ${esc(v.batch.published_at)}</span></div>`;
+    if (!v.copies.length) html += '<p class="err-line">本批次该页没有登记副本。</p>';
+    html += v.copies.map(c => copyCard(c)).join('');
+    if (v.other_copies && v.other_copies.length)
+      html += `<p class="muted">可沿副本 id 追到另一份：${v.other_copies.map(c => `<b>${esc(c.copy_id)}</b>（${esc(c.frame_label)}）`).join('、')}</p>`;
+    if (v.frame_correspondences.length) {
+      html += `<table><tr><th>帧位</th><th>帧号段</th><th>映射页</th><th>状态</th><th>旧抄找号</th></tr>` +
+        v.frame_correspondences.map(m => `<tr><td>${esc(m.frame_label)}</td><td>${esc(m.segment_id)}</td>
+          <td>第 ${m.page} 页</td><td>${m.frame_status === 'present' ? '可读' : '缺失·保留'}</td>
+          <td>${esc(m.legacy_code || '—')}</td></tr>`).join('') + '</table>';
+    }
+    if (v.open_conflicts.length) {
+      html += '<div class="conflict-box" style="margin-top:10px"><h3>⚠ 现行未裁决冲突（保留双方线索）</h3>' +
+        v.open_conflicts.map(c => `<div>【${esc(c.conflict_id)}｜${esc(c.submitter)}】${esc(c.claim)}</div>`).join('') + '</div>';
+    }
+    $('pageResult').innerHTML = html;
+  } catch (e) { $('pageResult').innerHTML = `<p class="err-line">查询失败：${esc(e.message)}</p>`; }
+}
+
+async function queryFrame() {
+  const reel = $('fReel').value, frame = $('fFrame').value, batch = $('fBatch').value;
+  $('frameResult').innerHTML = '<p class="muted">查询中…</p>';
+  try {
+    const v = await api(`/api/reels/${encodeURIComponent(reel)}/frames/${encodeURIComponent(frame)}?batch=${encodeURIComponent(batch)}`);
+    $('frameResult').innerHTML = `
+      <div class="chips"><span class="chip blue">批次 ${esc(v.batch.batch_id)}</span>${statusChip(v.frame_status)}</div>
+      <table>
+        <tr><th>帧位</th><td><b>${esc(v.frame_label)}</b>（${esc(v.reel_label)}，固定范围 ${v.fixed_frame_range[0]}–${v.fixed_frame_range[1]}）</td></tr>
+        <tr><th>对应册页</th><td>${v.page == null ? '不对应册内页码' : `<b>第 ${v.page} 页</b>`}</td></tr>
+        <tr><th>帧号段</th><td>${v.segment ? `${esc(v.segment.segment_id)}：帧 ${v.segment.frame_start}–${v.segment.frame_end} → 页 ${v.segment.page_start} 起；${esc(v.segment.note)}` : '—'}</td></tr>
+        <tr><th>映射依据</th><td>${esc(v.mapping_basis)}</td></tr>
+        <tr><th>旧抄找编号</th><td>${esc(v.legacy_code || '—')}</td></tr>
+        <tr><th>著录副本</th><td>${(v.indexed_copy_ids || []).map(esc).join('、') || '—'}</td></tr>
+        <tr><th>说明</th><td>${esc(v.note || '')}</td></tr>
+      </table>`;
+  } catch (e) { $('frameResult').innerHTML = `<p class="err-line">查询失败：${esc(e.message)}</p>`; }
+}
+
+async function loadMissing() {
+  const batch = $('mBatch').value;
+  try {
+    const v = await api(`/api/missing?batch=${encodeURIComponent(batch)}`);
+    $('missingResult').innerHTML = v.records.length
+      ? `<table><tr><th>帧位</th><th>种类</th><th>对应页</th><th>帧号段</th><th>旧抄找号</th><th>帧位</th></tr>` +
+        v.records.map(r => `<tr><td>${esc(r.frame_label)}</td><td>${r.missing_kind === 'segment_gap' ? '整段缺段' : '单帧判缺'}</td>
+          <td>第 ${r.page} 页</td><td>${esc(r.segment_id || '—')}</td><td>${esc(r.legacy_code || '—')}</td><td>保留</td></tr>`).join('') + '</table>'
+      : '<p class="ok-line">本批次没有缺失记录。</p>';
+  } catch (e) { $('missingResult').innerHTML = `<p class="err-line">${esc(e.message)}</p>`; }
+}
+
+const PRESETS = {
+  c1: {
+    submitter: '归档员·甲', base: '',
+    title: '补录第二卷卷首重拍（R2:F01）：R1:F09 复核判缺，第3页改首选 R2:F01',
+    ops: [
+      { type: 'mark_frame_missing', reel_id: 'R1', frame: 9, reason: '卷尾接头重拍帧复核判缺（演示）' },
+      { type: 'set_preference', book_id: 'CE-46875', page: 3, order: ['CP-P3-R2F1', 'CP-P3-R1F9'] }
+    ]
+  },
+  c2: {
+    submitter: '归档员·乙', base: 'B1',
+    title: '依旧批注索引维持原判定：R1:F09 完好仍为首选，R2:F01 疑为接头重复',
+    ops: [
+      { type: 'mark_frame_missing', reel_id: 'R2', frame: 1, reason: '乙认为卷首帧疑为串页重复（矛盾线索，待裁决）' },
+      { type: 'set_preference', book_id: 'CE-46875', page: 3, order: ['CP-P3-R1F9', 'CP-P3-R2F1'] }
+    ]
+  }
+};
+function fillPreset(key) {
+  const p = PRESETS[key];
+  $('cSubmitter').value = p.submitter; $('cBase').value = p.base;
+  $('cTitle').value = p.title; $('cOps').value = JSON.stringify(p.ops, null, 2);
+  $('previewResult').innerHTML = '<p class="muted">已填入预设操作，点击“生成预览”。</p>';
+  $('confirmBtn').disabled = true; lastCorrectionId = null;
+}
+
+function renderPreview(corr) {
+  lastCorrectionId = corr.correction_id;
+  const pv = corr.preview;
+  let html = `<div class="diff"><b>预览（更正单 ${esc(corr.correction_id)}，基准 ${esc(corr.base_batch_id)}，状态 ${esc(corr.status)}）</b><br>
+    <span class="muted">以下推演不会改变任何已公布批次；确认后才会发布新批次。</span></div>`;
+  html += '<div class="chips">' + pv.op_descriptions.map(d => `<span class="chip">${esc(d)}</span>`).join('') + '</div>';
+  for (const p of pv.affected_pages) {
+    html += `<div class="diff"><b>受影响页：${esc(p.book_id)} 第 ${p.page} 页</b>`;
+    if (!p.changes.length) html += '<div class="muted">无可见差异</div>';
+    html += p.changes.map(ch => `<div>· ${esc(ch.label)}：${(ch.lines || [esc(ch.before) + ' → ' + esc(ch.after)]).map(esc).join('；')}</div>`).join('');
+    html += '</div>';
+  }
+  if (pv.frame_changes.length) {
+    html += '<div class="diff"><b>帧状态联动</b>' + pv.frame_changes.map(f => `<div>· ${esc(f.lines[0])}（对应第 ${f.page} 页）</div>`).join('') + '</div>';
+  }
+  $('previewResult').innerHTML = html;
+  $('confirmBtn').disabled = false;
+}
+
+async function createCorrection() {
+  let ops;
+  try { ops = JSON.parse($('cOps').value); } catch (e) { $('previewResult').innerHTML = `<p class="err-line">ops JSON 解析失败：${esc(e.message)}</p>`; return; }
+  const body = { submitter: $('cSubmitter').value, title: $('cTitle').value, ops };
+  if ($('cBase').value) body.base_batch_id = $('cBase').value;
+  $('previewResult').innerHTML = '<p class="muted">生成预览中…</p>';
+  try {
+    const r = await api('/api/corrections', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    renderPreview(r.correction);
+  } catch (e) {
+    $('previewResult').innerHTML = `<p class="err-line">预览被拒绝：${esc(e.message)}</p>`;
+  }
+}
+
+async function confirmLast() {
+  if (!lastCorrectionId) return;
+  $('confirmBtn').disabled = true;
+  try {
+    const r = await api(`/api/corrections/${encodeURIComponent(lastCorrectionId)}/confirm`, { method: 'POST' });
+    const b = r.batch;
+    $('previewResult').insertAdjacentHTML('afterbegin',
+      `<div class="diff" style="border-color:var(--green);background:#f1f8f3"><span class="ok-line">✔ 已一次确认并发布 ${esc(b.batch_id)}（${esc(b.label)}）</span><br>
+       <span class="muted">${esc(b.summary)}</span></div>`);
+    await Promise.all([loadHealth(), loadBatchOptions(), loadRecords()]);
+  } catch (e) {
+    if (e.status === 409 && e.data && e.data.conflict) {
+      const rep = e.data.conflict;
+      let html = `<div class="conflict-box"><h3>⛔ 确认被拒绝：后提交者看到以下页已被改过（${esc(rep.current_head)}）</h3>
+        <p>${esc(rep.message)}</p>`;
+      for (const item of rep.already_changed) {
+        html += `<div class="copy"><b>${esc(item.batch_id)}</b>（${esc(item.submitter)}，${esc(item.published_at)}）：${esc(item.summary)}<ul>`;
+        for (const p of item.pages) {
+          html += `<li><b>${esc(p.book_id)} 第 ${p.page} 页</b>：<ul>${p.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul></li>`;
+        }
+        html += '</ul></div>';
+      }
+      html += '<p class="muted">矛盾更正已作为 conflict 记录留存（见下方“保留的冲突”），双方线索均未被抹掉。</p></div>';
+      $('previewResult').innerHTML = html + $('previewResult').innerHTML;
+    } else {
+      $('previewResult').innerHTML = `<p class="err-line">确认失败：${esc(e.message)}</p>`;
+    }
+    await loadRecords();
+  } finally { $('confirmBtn').disabled = false; }
+}
+
+async function loadRecords() {
+  const [c, cf] = await Promise.all([api('/api/corrections'), api('/api/conflicts')]);
+  $('corrList').innerHTML = c.corrections.length ? c.corrections.slice().reverse().map(x => `
+    <div class="corr-item">
+      <div><b>${esc(x.correction_id)}</b> <span class="status-pill status-${esc(x.status)}">${esc(x.status)}</span>
+        <span class="muted">｜${esc(x.submitter)}｜基准 ${esc(x.base_batch_id)}${x.result_batch_id ? ' → 发布 ' + esc(x.result_batch_id) : ''}</span></div>
+      <div>${esc(x.title)}</div>
+      <div class="muted">${esc(x.created_at)}</div>
+    </div>`).join('') : '<p class="muted">尚无更正单。</p>';
+  $('conflictList').innerHTML = cf.conflicts.length ? '<h3 style="font-size:14px;margin:12px 0 4px;color:var(--red)">保留的线索冲突</h3>' +
+    cf.conflicts.map(x => `<div class="cf-item"><b>${esc(x.conflict_id)}</b> <span class="chip red">${esc(x.status)}</span>
+      <div>${esc(x.page_key)}｜提交人 ${esc(x.submitter)}｜更正单 ${esc(x.correction_id)}</div>
+      <div>主张：${esc(x.claim)}</div></div>`).join('') : '';
+}
+
+$('curlHelp').textContent =
+`# 按卷+帧（旧批次 B1）
+curl -s 'http://127.0.0.1:8765/api/reels/R1/frames/9?batch=B1' | python3 -m json.tool
+
+# 按册+页（当前版 / 旧批注索引版对照）
+curl -s 'http://127.0.0.1:8765/api/books/CE-46875/pages/3?batch=head'
+curl -s 'http://127.0.0.1:8765/api/books/CE-46875/pages/3?batch=B1'
+
+# 预览更正（不改变公布版）
+curl -s -X POST http://127.0.0.1:8765/api/corrections \\
+  -H 'Content-Type: application/json' -d '{"submitter":"归档员·甲","title":"...","base_batch_id":"B1","ops":[...]}'
+
+# 一次确认（冲突时返回 409 与已改页报告）
+curl -s -X POST http://127.0.0.1:8765/api/corrections/CR-0001/confirm`;
+
+loadHealth().then(loadBatchOptions).then(loadRecords);
+</script>
+</body>
+</html>
