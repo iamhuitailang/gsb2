@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>节拍纸带分析 — 漏记与变速对照</title>
+<style>
+  :root{
+    --c-normal:#2e7d32; --c-missing:#ef6c00; --c-ambig:#6a1b9a;
+    --c-conflict:#c62828; --c-confirmed:#1565c0; --c-undet:#757575;
+    --ink:#222; --line:#ccc; --bg:#fafafa;
+  }
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+       margin:0;padding:16px 24px 64px;color:var(--ink);background:var(--bg);font-size:14px}
+  h1{font-size:20px;margin:8px 0 4px}
+  h2{font-size:16px;margin:22px 0 8px;border-left:4px solid #456;padding-left:8px}
+  .sub{color:#666;font-size:13px;margin-bottom:12px}
+  section{background:#fff;border:1px solid var(--line);border-radius:8px;
+          padding:12px 16px;margin-bottom:14px}
+  button{cursor:pointer;border:1px solid #999;background:#fff;border-radius:5px;
+         padding:4px 10px;font-size:13px}
+  button:hover{background:#eef}
+  button.primary{background:#1565c0;border-color:#1565c0;color:#fff}
+  button.warn{background:#c62828;border-color:#c62828;color:#fff}
+  input,select{font-size:13px;padding:3px 6px;border:1px solid #bbb;border-radius:4px}
+  input[type=number]{width:76px}
+  input.t{width:80px}
+  input.note{width:180px}
+  table{border-collapse:collapse;width:100%;margin-top:6px}
+  th,td{border:1px solid #ddd;padding:5px 8px;text-align:left;vertical-align:top}
+  th{background:#f0f2f5;white-space:nowrap}
+  .badge{display:inline-block;padding:1px 8px;border-radius:10px;color:#fff;
+         font-size:12px;white-space:nowrap}
+  .b-normal{background:var(--c-normal)} .b-missing{background:var(--c-missing)}
+  .b-ambig{background:var(--c-ambig)}   .b-conflict{background:var(--c-conflict)}
+  .b-confirmed{background:var(--c-confirmed)} .b-undet{background:var(--c-undet)}
+  .row-normal{background:#f1f8f1} .row-missing{background:#fff6ec}
+  .row-ambig{background:#f8f2fb}  .row-conflict{background:#fdecec}
+  .muted{color:#888;font-size:12px}
+  .cand{display:inline-block;margin:1px 6px 1px 0;padding:1px 6px;border:1px solid #ccc;
+        border-radius:4px;background:#fff;white-space:nowrap}
+  .cand.near{border-color:var(--c-normal);color:var(--c-normal)}
+  .cand.far{color:#999;text-decoration:line-through}
+  .seg{display:inline-block;margin:2px 8px 2px 0;padding:4px 10px;border-radius:6px;
+       border:1px solid #bbb;background:#f7f7f7}
+  .seg.slow{border-color:var(--c-missing);background:#fff3e0}
+  .seg.fast{border-color:#00838f;background:#e0f7fa}
+  .seg.undet{border-color:var(--c-undet);background:#eee;border-style:dashed}
+  .seg.conflict{border-color:var(--c-conflict);background:#fdecec}
+  .chg{color:var(--c-conflict);font-weight:600}
+  .ok{color:var(--c-normal)}
+  .toolbar>*{margin-right:10px}
+  #timelineWrap{overflow-x:auto}
+  .anchorLine{stroke:#1565c0;stroke-width:2;stroke-dasharray:5 3}
+  .diff-same{color:#999}
+  fieldset{border:1px dashed #bbb;border-radius:6px;display:inline-block;
+           padding:6px 12px;margin:4px 8px 4px 0}
+  legend{font-size:12px;color:#666}
+</style>
+</head>
+<body>
+
+<h1>节拍纸带分析 — 漏记经过点 vs 真正变速</h1>
+<div class="sub">摇摆指针的经过点记在一条虚构时间纸带上。工具按「允许的拍间隔范围」推算每段间隔相当于几拍,
+区分<b>漏记的中间经过点</b>与<b>真正停顿/变速</b>;无法唯一确定时保留歧义,人工确认需写明依据。</div>
+
+<!-- ============ 1. 全局设置 ============ -->
+<section>
+  <h2>① 节拍约定与样例</h2>
+  <div class="toolbar">
+    允许的拍间隔范围:
+    <input type="number" id="beatMin" step="0.05" min="0.05"> 秒/拍 ~
+    <input type="number" id="beatMax" step="0.05" min="0.05"> 秒/拍
+    <button id="applyRange">应用范围</button>
+    <span class="muted">(样例约定:0.9 ~ 1.1 秒/拍)</span>
+  </div>
+  <div class="toolbar" style="margin-top:8px">
+    <button class="primary" id="loadSample">载入样例纸带 (0, 1, 2, 4, 5 秒)</button>
+    <button class="warn" id="sampleEdit">把 4、5 秒改为 3.3、4.6 秒</button>
+    <button id="resetAll">清空全部</button>
+    <span class="muted">样例中 2→4 秒应缺 1 个经过点;改动后后段与节拍约定冲突。</span>
+  </div>
+  <div class="toolbar" style="margin-top:8px">
+    <button id="exportBtn">导出 JSON</button>
+    <button id="importBtn">导入 JSON(重开后续修)</button>
+    <input type="file" id="importFile" accept=".json" style="display:none">
+    <span class="muted">导出内容含:原始记数、当前修订、人工确认及依据、待定段、已存版本。</span>
+  </div>
+</section>
+
+<!-- ============ 2. 时间轴 ============ -->
+<section>
+  <h2>② 固定时间轴</h2>
+  <div class="muted">实线三角=已记录经过点(蓝虚线=人工确认锚点);空心圆=推算的漏记位置;色带=间隔判定。</div>
+  <div id="timelineWrap"><svg id="timeline" height="150"></svg></div>
+  <div id="legend" style="margin-top:4px"></div>
+</section>
+
+<!-- ============ 3. 事件表 ============ -->
+<section>
+  <h2>③ 经过点(事件)记录</h2>
+  <div class="muted">修改时间不会覆盖原始记数;「确认」把该点设为锚点,锚点之间的段互相独立,后面的锚点会限制前面待定段的方案。</div>
+  <table id="eventTable">
+    <thead><tr>
+      <th>#</th><th>当前时间 (秒)</th><th>原始记数 (秒)</th><th>锚点</th><th>确认依据 / 备注</th><th>操作</th>
+    </tr></thead>
+    <tbody></tbody>
+  </table>
+  <div style="margin-top:8px">
+    在末尾添加经过点: <input type="number" class="t" id="newEvtTime" step="0.1" placeholder="秒">
+    <button id="addEvt">添加</button>
+  </div>
+</section>
+
+<!-- ============ 4. 间隔判定 ============ -->
+<section>
+  <h2>④ 间隔判定(正常一拍 / 缺拍 / 不确定 / 冲突)</h2>
+  <div class="muted">候选拍数 = 满足「间隔 ÷ 拍数 ∈ 允许范围」的全部整数;与相邻已确认间隔的拍长一致的候选会标绿,被排除的划去但不删除。</div>
+  <table id="gapTable">
+    <thead><tr>
+      <th>间隔</th><th>时长 (秒)</th><th>判定</th><th>候选拍数 (拍长 / 预测位置)</th>
+      <th>原始记数</th><th>人工确认拍数</th><th>依据</th>
+    </tr></thead>
+    <tbody></tbody>
+  </table>
+</section>
+
+<!-- ============ 5. 分段 ============ -->
+<section>
+  <h2>⑤ 慢快分段</h2>
+  <div class="muted">拍长接近的相邻间隔合成一段;与全带参考拍长相比偏长为「慢段」、偏短为「快段」;含不确定/冲突间隔的段保持待定。</div>
+  <fieldset><legend>局部拍间隔范围(给某一段单独指定约定)</legend>
+    从 <select id="spanFrom"></select> 到 <select id="spanTo"></select>
+    <input type="number" id="spanMin" step="0.05" placeholder="min" style="width:64px"> ~
+    <input type="number" id="spanMax" step="0.05" placeholder="max" style="width:64px"> 秒/拍
+    <button id="addSpan">添加局部范围</button>
+    <div id="spanList" style="margin-top:4px"></div>
+  </fieldset>
+  <div id="segmentView" style="margin-top:8px"></div>
+</section>
+
+<!-- ============ 6. 修改影响 ============ -->
+<section>
+  <h2>⑥ 修改影响传播</h2>
+  <div class="muted">每改一个经过点,列出从该点到下一锚点(及前一间隔)之间判定发生变化的间隔;原始记数始终保留。</div>
+  <div id="propView" class="muted">尚未修改。</div>
+</section>
+
+<!-- ============ 7. 版本对比 ============ -->
+<section>
+  <h2>⑦ 检测版本对比</h2>
+  <div class="toolbar">
+    <button id="saveVersion">把当前结果存为版本</button>
+    <select id="verA"></select> 对比 <select id="verB"></select>
+    <button id="compareBtn">逐段比较</button>
+  </div>
+  <div id="compareView" style="margin-top:8px"></div>
+</section>
+
+<script>
+"use strict";
+/* ================= 状态 ================= */
+function freshState(){
+  return {
+    config:{beatMin:0.9, beatMax:1.1},
+    events:[],            // {id, time, originalTime, confirmed, note}
+    gapOverrides:{},      // gid -> {k, note}
+    spanRanges:[],        // {fromId, toId, min, max}
+    versions:[],          // {name, savedAt, gaps, segments}
+    lastReport:null,
+    seq:1
+  };
+}
+let state = freshState();
+let lastAnalysis = null;   // 上一次渲染时的分析,用于影响传播对比
+
+const $ = s => document.querySelector(s);
+const fmt = (x,d=2) => (Math.round(x*10**d)/10**d).toString();
+const STATUS_LABEL = {normal:"正常一拍", missing:"缺拍", ambiguous:"不确定",
+                      conflict:"冲突", confirmed:"已确认", undet:"待定"};
+const STATUS_CLASS = {normal:"b-normal", missing:"b-missing", ambiguous:"b-ambig",
+                      conflict:"b-conflict", confirmed:"b-confirmed", undet:"b-undet"};
+const ROW_CLASS = {normal:"row-normal", missing:"row-missing", ambiguous:"row-ambig",
+                   conflict:"row-conflict", confirmed:"", undet:""};
+
+/* ================= 核心推算 ================= */
+// 满足 d/k ∈ [min,max] 的整数拍数
+function candidates(d, range){
+  const res=[];
+  if(d<=0) return res;
+  const kMin=Math.max(1, Math.ceil(d/range.max - 1e-9));
+  const kMax=Math.min(50, Math.floor(d/range.min + 1e-9));
+  for(let k=kMin;k<=kMax;k++) res.push({k, beat:d/k});
+  return res;
+}
+function sortedEvents(){ return [...state.events].sort((a,b)=>a.time-b.time); }
+
+// 间隔所在的局部范围(若有)
+function rangeFor(a,b,evs){
+  const ia=evs.indexOf(a), ib=evs.indexOf(b);
+  for(const s of state.spanRanges){
+    const f=evs.find(e=>e.id===s.fromId), t=evs.find(e=>e.id===s.toId);
+    if(!f||!t) continue;
+    const i1=evs.indexOf(f), i2=evs.indexOf(t);
+    if(ia>=Math.min(i1,i2) && ib<=Math.max(i1,i2)) return {min:s.min,max:s.max,local:true};
+  }
+  return {min:state.config.beatMin, max:state.config.beatMax, local:false};
+}
+
+// 分析:useOriginal=true 时用原始记数重算(保留对照)
+function analyze(useOriginal){
+  const evs=sortedEvents();
+  const tm = useOriginal ? Object.fromEntries(evs.map(e=>[e.id,e.originalTime])) : null;
+  const T = e => useOriginal ? tm[e.id] : e.time;
+  const evs2 = useOriginal ? [...evs].sort((a,b)=>tm[a.id]-tm[b.id]) : evs;
+
+  const gaps=[];
+  for(let i=0;i<evs2.length-1;i++){
+    const a=evs2[i], b=evs2[i+1];
+    const d=T(b)-T(a);
+    const range=rangeFor(a,b,evs2);
+    const cands=candidates(d,range);
+    const gid=a.id+"_"+b.id;
+    const ov=state.gapOverrides[gid];
+    let status, kEff=null;
+    if(ov){ status="confirmed"; kEff=ov.k; }
+    else if(cands.length===0){ status="conflict"; }
+    else if(cands.length>1){ status="ambiguous"; }
+    else { kEff=cands[0].k; status=(kEff===1)?"normal":"missing"; }
+    const predicted=[];
+    if(kEff && kEff>1) for(let j=1;j<kEff;j++) predicted.push(T(a)+d*j/kEff);
+    gaps.push({gid,a:a.id,b:b.id,ta:T(a),tb:T(b),d,range,cands,status,kEff,
+               override:ov||null,predicted});
+  }
+
+  // 锚点分段(确认事件把纸带切成互相独立的跨度)
+  const anchorIds=new Set(evs2.filter(e=>e.confirmed).map(e=>e.id));
+  // 每个锚点跨度内的参考拍长:已确认/正常间隔的拍长中位数
+  function spanRef(gapList){
+    const beats=gapList.filter(g=>g.kEff&&(g.status==="normal"||g.status==="confirmed"))
+                       .map(g=>g.d/g.kEff).sort((x,y)=>x-y);
+    return beats.length? beats[Math.floor(beats.length/2)] : null;
+  }
+  // 给不确定间隔的候选标注「与邻近一致 / 可排除」
+  let cur=[], curAnchor=false;
+  const spans=[]; // 每段锚点跨度包含的 gap
+  for(const g of gaps){
+    cur.push(g);
+    if(anchorIds.has(g.b)){ spans.push(cur); cur=[]; }
+  }
+  if(cur.length) spans.push(cur);
+  const globalRef = spanRef(gaps);
+  for(const sp of spans){
+    const ref = spanRef(sp) ?? globalRef ?? (state.config.beatMin+state.config.beatMax)/2;
+    for(const g of sp){
+      if(g.status!=="ambiguous") continue;
+      for(const c of g.cands){
+        c.consistent = Math.abs(c.beat-ref) <= (g.range.max-g.range.min)/2 + 1e-9;
+      }
+      g.refBeat=ref;
+    }
+  }
+
+  // 慢快分段
+  const TOL=Math.max(0.05,(state.config.beatMax-state.config.beatMin)/2);
+  const segs=[];
+  for(const g of gaps){
+    const det = g.kEff!=null && g.status!=="conflict";
+    const beat = det? g.d/g.kEff : null;
+    const last=segs[segs.length-1];
+    if(last && last.det===det && (!det || Math.abs(beat-last.beatMean)<=TOL)){
+      last.gaps.push(g);
+      if(det) last.beatMean=last.gaps.reduce((s,x)=>s+x.d/x.kEff,0)/last.gaps.length;
+    }else{
+      segs.push({det, gaps:[g], beatMean:beat});
+    }
+  }
+  const refAll = globalRef ?? (state.config.beatMin+state.config.beatMax)/2;
+  for(const s of segs){
+    if(!s.det){ s.label = s.gaps.some(g=>g.status==="conflict")?"冲突段":"待定段";
+                s.cls = s.label==="冲突段"?"conflict":"undet"; }
+    else if(s.beatMean>refAll+TOL){ s.label="慢段"; s.cls="slow"; }
+    else if(s.beatMean<refAll-TOL){ s.label="快段"; s.cls="fast"; }
+    else { s.label="正常段"; s.cls=""; }
+    s.from=s.gaps[0].ta; s.to=s.gaps[s.gaps.length-1].tb;
+  }
+  return {events:evs2, gaps, segments:segs, anchors:anchorIds, refAll};
+}
+
+/* ================= 渲染 ================= */
+const GAP_COLORS={normal:"#2e7d32",missing:"#ef6c00",ambiguous:"#6a1b9a",
+                  conflict:"#c62828",confirmed:"#1565c0"};
+
+function render(){
+  const an=analyze(false);
+  const anOrig=analyze(true);
+  lastAnalysis=an;
+  renderTimeline(an);
+  renderEvents(an);
+  renderGaps(an,anOrig);
+  renderSegments(an);
+  renderSpans(an);
+  renderVersions();
+  if(state.lastReport) renderReport(state.lastReport);
+  $("#beatMin").value=state.config.beatMin;
+  $("#beatMax").value=state.config.beatMax;
+}
+
+function renderTimeline(an){
+  const svg=$("#timeline");
+  const evs=an.events;
+  const tMax=Math.max(6,...evs.map(e=>e.time))+0.5;
+  const px=110, W=Math.max(900,(tMax+0.5)*px+80);
+  svg.setAttribute("width",W);
+  const X=t=>40+t*px, yAxis=110, yEvt=70;
+  let h="";
+  // 间隔色带
+  for(const g of an.gaps){
+    h+=`<rect x="${X(g.ta)}" y="${yEvt-26}" width="${Math.max(2,X(g.tb)-X(g.ta))}" height="52"
+        fill="${GAP_COLORS[g.status]}" opacity="0.13">
+        <title>${fmt(g.ta)}→${fmt(g.tb)}s : ${STATUS_LABEL[g.status]}${g.kEff?` (${g.kEff}拍)`:""}</title></rect>`;
+  }
+  // 轴与秒刻度
+  h+=`<line x1="30" y1="${yAxis}" x2="${W-20}" y2="${yAxis}" stroke="#333" stroke-width="1.5"/>`;
+  for(let t=0;t<=Math.ceil(tMax);t++){
+    h+=`<line x1="${X(t)}" y1="${yAxis}" x2="${X(t)}" y2="${yAxis+7}" stroke="#333"/>
+        <text x="${X(t)}" y="${yAxis+20}" font-size="11" text-anchor="middle">${t}s</text>`;
+  }
+  // 预测漏记位置
+  for(const g of an.gaps) for(const p of g.predicted){
+    h+=`<circle cx="${X(p)}" cy="${yEvt}" r="6" fill="#fff" stroke="#ef6c00"
+        stroke-width="2" stroke-dasharray="3 2">
+        <title>推算漏记位置 ${fmt(p,3)}s(间隔 ${fmt(g.ta)}→${fmt(g.tb)} 按 ${g.kEff} 拍均分)</title></circle>`;
+  }
+  // 事件
+  evs.forEach((e,i)=>{
+    const x=X(e.time), anchor=e.confirmed;
+    if(anchor) h+=`<line x1="${x}" y1="18" x2="${x}" y2="${yAxis}" class="anchorLine"/>`;
+    h+=`<path d="M ${x-7} ${yEvt-10} L ${x+7} ${yEvt-10} L ${x} ${yEvt+4} Z"
+        fill="${anchor?"#1565c0":"#333"}">
+        <title>#${i+1} ${fmt(e.time,3)}s(原始 ${fmt(e.originalTime,3)}s)${anchor?" 锚点":""}${e.note?" 依据:"+e.note:""}</title></path>
+        <text x="${x}" y="${yEvt-16}" font-size="11" text-anchor="middle"
+        fill="${anchor?"#1565c0":"#333"}">${fmt(e.time)}</text>`;
+  });
+  svg.innerHTML=h;
+  $("#legend").innerHTML=Object.keys(GAP_COLORS).map(k=>
+    `<span class="badge ${STATUS_CLASS[k]}">${STATUS_LABEL[k]}</span>`).join(" ")+
+    ` <span class="muted">参考拍长(全带已确认间隔中位): ${fmt(an.refAll,3)} 秒/拍</span>`;
+}
+
+function renderEvents(an){
+  const tb=$("#eventTable tbody"); tb.innerHTML="";
+  an.events.forEach((e,i)=>{
+    const tr=document.createElement("tr");
+    const dirty=Math.abs(e.time-e.originalTime)>1e-9;
+    tr.innerHTML=`
+      <td>${i+1}</td>
+      <td><input type="number" class="t" step="0.1" value="${e.time}" data-edit="${e.id}"></td>
+      <td>${fmt(e.originalTime,3)}${dirty?' <span class="chg">(已改)</span>':'<span class="muted">(未改)</span>'}</td>
+      <td><input type="checkbox" data-anchor="${e.id}" ${e.confirmed?"checked":""}></td>
+      <td><input class="note" data-note="${e.id}" value="${e.note??""}" placeholder="人工确认的依据…"></td>
+      <td><button data-del="${e.id}">删除</button></td>`;
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll("[data-edit]").forEach(inp=>inp.onchange=()=>{
+    applyTimeEdit(inp.dataset.edit, parseFloat(inp.value));
+  });
+  tb.querySelectorAll("[data-anchor]").forEach(cb=>cb.onchange=()=>{
+    const e=state.events.find(x=>x.id===cb.dataset.anchor);
+    e.confirmed=cb.checked; render();
+  });
+  tb.querySelectorAll("[data-note]").forEach(inp=>inp.onchange=()=>{
+    const e=state.events.find(x=>x.id===inp.dataset.note);
+    e.note=inp.value; render();
+  });
+  tb.querySelectorAll("[data-del]").forEach(btn=>btn.onclick=()=>{
+    const id=btn.dataset.del;
+    state.events=state.events.filter(e=>e.id!==id);
+    for(const gid of Object.keys(state.gapOverrides))
+      if(gid.split("_").includes(id)) delete state.gapOverrides[gid];
+    state.spanRanges=state.spanRanges.filter(s=>s.fromId!==id&&s.toId!==id);
+    render();
+  });
+}
+
+function renderGaps(an,anOrig){
+  const origK={}; for(const g of anOrig.gaps) origK[g.gid]=g;
+  const tb=$("#gapTable tbody"); tb.innerHTML="";
+  an.gaps.forEach((g,i)=>{
+    const a=an.events.find(e=>e.id===g.a), b=an.events.find(e=>e.id===g.b);
+    const tr=document.createElement("tr");
+    tr.className=ROW_CLASS[g.status]||"";
+    // 候选
+    let candHtml;
+    if(g.cands.length===0){
+      candHtml=`<span class="chg">没有任何整数拍数使拍长落在 ${g.range.min}~${g.range.max}s 内</span>`;
+    }else{
+      candHtml=g.cands.map(c=>{
+        const pos=[]; for(let j=1;j<c.k;j++) pos.push(fmt(g.ta+g.d*j/c.k,2));
+        const cls=g.status==="ambiguous"?(c.consistent?"cand near":"cand far"):"cand";
+        return `<span class="${cls}">${c.k}拍(${fmt(c.beat,3)}s/拍${pos.length?"; 漏记@"+pos.join(","):""})</span>`;
+      }).join("");
+      if(g.status==="ambiguous")
+        candHtml+=`<div class="muted">锚点跨度内参考拍长 ${fmt(g.refBeat,3)}s;绿色候选与邻近已确认间隔一致,仍无法唯一排除 → 保留歧义</div>`;
+    }
+    // 原始记数
+    const og=origK[g.gid];
+    const origTxt=og?`${STATUS_LABEL[og.status]}${og.kEff?` ${og.kEff}拍`:""}`:"—";
+    // 人工确认
+    const opts=`<option value="">—</option>`+
+      [...new Set([...g.cands.map(c=>c.k), g.override?g.override.k:null].filter(Boolean))]
+        .sort((x,y)=>x-y)
+        .map(k=>`<option value="${k}" ${g.override&&g.override.k===k?"selected":""}>${k} 拍</option>`).join("");
+    tr.innerHTML=`
+      <td>#${an.events.indexOf(a)+1} → #${an.events.indexOf(b)+1}<br>
+          <span class="muted">${fmt(g.ta,2)}s → ${fmt(g.tb,2)}s${g.range.local?" (局部范围)":""}</span></td>
+      <td>${fmt(g.d,3)}</td>
+      <td><span class="badge ${STATUS_CLASS[g.status]}">${STATUS_LABEL[g.status]}</span>
+          ${g.kEff&&g.status!=="confirmed"?`<br><span class="muted">${g.kEff}拍,缺${g.kEff-1}点</span>`:""}
+          ${g.override&&g.cands.every(c=>c.k!==g.override.k)?'<br><span class="chg">确认拍数超出范围!</span>':""}</td>
+      <td>${candHtml}</td>
+      <td class="muted">${origTxt}</td>
+      <td><select data-gapk="${g.gid}">${opts}</select></td>
+      <td><input class="note" data-gapnote="${g.gid}" value="${g.override?(g.override.note??""):""}"
+           placeholder="确认依据…" ${g.override?"":"disabled"}></td>`;
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll("[data-gapk]").forEach(sel=>sel.onchange=()=>{
+    const gid=sel.dataset.gapk;
+    if(!sel.value){ delete state.gapOverrides[gid]; }
+    else{
+      const noteEl=tb.querySelector(`[data-gapnote="${gid}"]`);
+      state.gapOverrides[gid]={k:parseInt(sel.value),note:noteEl?noteEl.value:""};
+    }
+    render();
+  });
+  tb.querySelectorAll("[data-gapnote]").forEach(inp=>inp.onchange=()=>{
+    const ov=state.gapOverrides[inp.dataset.gapnote];
+    if(ov){ ov.note=inp.value; render(); }
+  });
+}
+
+function renderSegments(an){
+  const v=$("#segmentView");
+  if(!an.segments.length){ v.innerHTML='<span class="muted">暂无数据。</span>'; return; }
+  v.innerHTML=an.segments.map((s,i)=>{
+    const det=s.det?`拍长≈${fmt(s.beatMean,3)}s/拍`:"含未确定间隔";
+    return `<span class="seg ${s.cls}"><b>段${i+1} ${s.label}</b>
+      ${fmt(s.from,2)}s → ${fmt(s.to,2)}s · ${s.gaps.length}个间隔 · ${det}</span>`;
+  }).join("");
+}
+
+function renderSpans(an){
+  const opts=an.events.map((e,i)=>`<option value="${e.id}">#${i+1} (${fmt(e.time,2)}s)</option>`).join("");
+  $("#spanFrom").innerHTML=opts; $("#spanTo").innerHTML=opts;
+  $("#spanList").innerHTML=state.spanRanges.map((s,i)=>{
+    const f=an.events.find(e=>e.id===s.fromId), t=an.events.find(e=>e.id===s.toId);
+    return `<span class="seg">局部范围 ${i+1}: ${f?fmt(f.time,2):"?"}s → ${t?fmt(t.time,2):"?"}s,
+      ${s.min}~${s.max}s/拍 <button data-span="${i}">删除</button></span>`;
+  }).join("");
+  $("#spanList").querySelectorAll("[data-span]").forEach(b=>b.onclick=()=>{
+    state.spanRanges.splice(parseInt(b.dataset.span),1); render();
+  });
+}
+
+/* ================= 修改与影响传播 ================= */
+function applyTimeEdit(id,newTime){
+  if(isNaN(newTime)) return;
+  const before=lastAnalysis||analyze(false);
+  const e=state.events.find(x=>x.id===id);
+  const oldTime=e.time;
+  e.time=newTime;
+  const after=analyze(false);
+
+  // 找出编辑点在修改后序列中的位置与下一锚点
+  const evs=after.events;
+  const idx=evs.findIndex(x=>x.id===id);
+  let anchorIdx=evs.findIndex((x,i)=>i>idx&&x.confirmed);
+  const anchor=anchorIdx>=0?evs[anchorIdx]:null;
+
+  // 受检区间:前一间隔 ~ 下一锚点(无锚点则到末端)
+  const lo=Math.max(0,idx-1), hi=anchorIdx>=0?anchorIdx:evs.length-1;
+  const watchIds=new Set(after.gaps.slice(lo,hi).map(g=>g.gid));
+  // 修改前的对应间隔(按事件对匹配)
+  const beforeMap={};
+  for(const g of before.gaps) beforeMap[g.gid]=g;
+
+  const changes=[];
+  for(const gid of watchIds){
+    const gA=after.gaps.find(g=>g.gid===gid);
+    const gB=beforeMap[gid];
+    if(!gA) continue;
+    if(!gB || gB.status!==gA.status || gB.kEff!==gA.kEff || Math.abs(gB.d-gA.d)>1e-9){
+      changes.push({gid,
+        before:gB?`${STATUS_LABEL[gB.status]}${gB.kEff?` ${gB.kEff}拍`:""}(${fmt(gB.d,2)}s)`:"(新增)",
+        after:`${STATUS_LABEL[gA.status]}${gA.kEff?` ${gA.kEff}拍`:""}(${fmt(gA.d,2)}s)`,
+        conflict:gA.status==="conflict"});
+    }
+  }
+  state.lastReport={
+    text:`经过点 #${idx+1}: ${fmt(oldTime,2)}s → ${fmt(newTime,2)}s(原始记数 ${fmt(e.originalTime,2)}s 保留)`,
+    scope:anchor?`影响检查到下一锚点(#${anchorIdx+1}, ${fmt(anchor.time,2)}s)为止`
+                :"该点之后没有锚点,影响检查一直到纸带末端",
+    changes};
+  render();
+}
+
+function renderReport(r){
+  const v=$("#propView");
+  if(!r.changes.length){
+    v.innerHTML=`<div>${r.text};${r.scope}。</div><div class="ok">✓ 区间内判定无变化。</div>`;
+    return;
+  }
+  v.innerHTML=`<div>${r.text};${r.scope}。</div>
+    <table><thead><tr><th>间隔</th><th>修改前</th><th>修改后</th></tr></thead><tbody>
+    ${r.changes.map(c=>`<tr class="${c.conflict?"row-conflict":""}">
+      <td>${c.gid.replace("e","").replace("_e"," → #")}</td>
+      <td>${c.before}</td><td class="${c.conflict?"chg":""}">${c.after}${c.conflict?" ⚠ 与节拍约定冲突":""}</td></tr>`).join("")}
+    </tbody></table>`;
+}
+
+/* ================= 版本 ================= */
+function snapshot(){
+  const an=analyze(false);
+  return {
+    name:"v"+(state.versions.length+1),
+    savedAt:new Date().toLocaleString(),
+    gaps:an.gaps.map(g=>({gid:g.gid,ta:g.ta,tb:g.tb,d:g.d,status:g.status,k:g.kEff,
+                          note:g.override?g.override.note||"":""})),
+    segments:an.segments.map((s,i)=>({i:i+1,label:s.label,from:s.from,to:s.to,
+                          beat:s.det?s.beatMean:null}))
+  };
+}
+function renderVersions(){
+  const opts=state.versions.map((v,i)=>`<option value="${i}">${v.name}(${v.savedAt})</option>`).join("");
+  $("#verA").innerHTML=opts; $("#verB").innerHTML=opts;
+}
+function compareVersions(){
+  const A=state.versions[+$("#verA").value], B=state.versions[+$("#verB").value];
+  const v=$("#compareView");
+  if(!A||!B){ v.innerHTML='<span class="muted">请先保存两个版本。</span>'; return; }
+  // 逐段
+  const segLine=x=>x.segments.map(s=>`段${s.i}[${s.label} ${fmt(s.from,1)}→${fmt(s.to,1)}s]`).join(" ");
+  // 逐间隔
+  const mapB=Object.fromEntries(B.gaps.map(g=>[g.gid,g]));
+  const rows=[];
+  for(const ga of A.gaps){
+    const gb=mapB[ga.gid];
+    if(!gb){ rows.push([ga.gid,`${STATUS_LABEL[ga.status]} ${ga.k??""}`,"(不存在)"]); continue; }
+    if(ga.status!==gb.status||ga.k!==gb.k){
+      rows.push([ga.gid,
+        `${STATUS_LABEL[ga.status]}${ga.k?` ${ga.k}拍`:""}`,
+        `${STATUS_LABEL[gb.status]}${gb.k?` ${gb.k}拍`:""}${gb.note?`<br><span class="muted">依据:${gb.note}</span>`:""}`]);
+    }
+  }
+  v.innerHTML=`
+    <div><b>${A.name}</b>: ${segLine(A)||"—"}</div>
+    <div><b>${B.name}</b>: ${segLine(B)||"—"}</div>
+    ${rows.length?`<table><thead><tr><th>间隔</th><th>${A.name}</th><th>${B.name}</th></tr></thead>
+      <tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")}</tbody></table>`
+      :'<div class="ok">两版逐间隔判定一致。</div>'}`;
+}
+
+/* ================= 导入导出 ================= */
+function exportJSON(){
+  const data={...state, exportedAt:new Date().toISOString()};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="beat-tape-"+Date.now()+".json";
+  a.click(); URL.revokeObjectURL(a.href);
+}
+function importJSON(file){
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const d=JSON.parse(r.result);
+      if(!d.config||!Array.isArray(d.events)) throw new Error("格式不符");
+      state={...freshState(),...d, lastReport:null};
+      render();
+      alert("导入成功,尚未确定的段可继续修订。");
+    }catch(err){ alert("导入失败:"+err.message); }
+  };
+  r.readAsText(file);
+}
+
+/* ================= 事件绑定 ================= */
+$("#applyRange").onclick=()=>{
+  const mn=parseFloat($("#beatMin").value), mx=parseFloat($("#beatMax").value);
+  if(!(mn>0&&mx>=mn)){ alert("范围不合法"); return; }
+  state.config.beatMin=mn; state.config.beatMax=mx; render();
+};
+$("#loadSample").onclick=()=>{
+  state=freshState();
+  [0,1,2,4,5].forEach(t=>state.events.push(
+    {id:"e"+(state.seq++), time:t, originalTime:t, confirmed:false, note:""}));
+  render();
+};
+$("#sampleEdit").onclick=()=>{
+  const e4=state.events.find(e=>Math.abs(e.time-4)<1e-9);
+  const e5=state.events.find(e=>Math.abs(e.time-5)<1e-9);
+  if(!e4||!e5){ alert("找不到 4s / 5s 的经过点(可能已改过),请先载入样例。"); return; }
+  applyTimeEdit(e4.id,3.3);
+  applyTimeEdit(e5.id,4.6);
+};
+$("#resetAll").onclick=()=>{ state=freshState(); render(); };
+$("#addEvt").onclick=()=>{
+  const t=parseFloat($("#newEvtTime").value);
+  if(isNaN(t)) return;
+  state.events.push({id:"e"+(state.seq++),time:t,originalTime:t,confirmed:false,note:""});
+  $("#newEvtTime").value=""; render();
+};
+$("#addSpan").onclick=()=>{
+  const f=$("#spanFrom").value, t=$("#spanTo").value;
+  const mn=parseFloat($("#spanMin").value), mx=parseFloat($("#spanMax").value);
+  if(!f||!t||f===t||!(mn>0&&mx>=mn)){ alert("请选择两个不同经过点并填合法范围"); return; }
+  state.spanRanges.push({fromId:f,toId:t,min:mn,max:mx}); render();
+};
+$("#saveVersion").onclick=()=>{ state.versions.push(snapshot()); render(); };
+$("#compareBtn").onclick=compareVersions;
+$("#exportBtn").onclick=exportJSON;
+$("#importBtn").onclick=()=>$("#importFile").click();
+$("#importFile").onchange=e=>{ if(e.target.files[0]) importJSON(e.target.files[0]); };
+
+render();
+</script>
+</body>
+</html>
