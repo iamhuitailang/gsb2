@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>接力圈数核对台（本地模拟数据）</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>接力圈数核对台</h1>
+    <div class="header-tools">
+      <label class="tol-control">
+        配对容差
+        <input type="number" id="tolerance-input" min="0" step="0.05" />
+        秒
+      </label>
+      <span class="save-state" id="save-state"></span>
+      <button class="btn small-btn" id="btn-export-state">导出草稿</button>
+      <label class="btn small-btn" for="file-import-state">导入草稿</label>
+      <input type="file" id="file-import-state" accept="application/json" class="hidden" />
+      <button class="btn small-btn danger" id="btn-reset">恢复初始模拟数据</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="demo" class="active">第5条样例演示</button>
+    <button data-tab="pairs">配对核对<span class="badge hidden" id="badge-pairs"></span></button>
+    <button data-tab="handovers">交接与跑者</button>
+    <button data-tab="laps">圈数（预览/确认）</button>
+    <button data-tab="confirmed">确认版与复核</button>
+    <button data-tab="history">更正历史</button>
+  </nav>
+
+  <main id="main"></main>
+  <input type="file" id="file-import-snapshot" accept="application/json" class="hidden" />
+  <div class="toast" id="toast"></div>
+
+  <script src="js/engine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

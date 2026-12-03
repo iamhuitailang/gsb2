@@ -1,0 +1,13 @@
+{
+  "name": "relay-lap-check",
+  "version": "1.0.0",
+  "private": true,
+  "description": "本机网页接力圈数核对工具（模拟数据，纯静态无依赖）",
+  "scripts": {
+    "test": "node --test tests/engine.test.js",
+    "serve": "python3 -m http.server 8765"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
