@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>纸桥负载分担可视化</title>
+<style>
+:root{--blue:#2563eb;--green:#16a34a;--red:#dc2626;--gray:#6b7280;--bd:#e5e7eb}
+*{box-sizing:border-box}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;background:#f8fafc;color:#1f2937}
+header{background:#fff;border-bottom:1px solid var(--bd);padding:12px 20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+h1{font-size:18px;margin:0 12px 0 0}
+button{cursor:pointer;border:1px solid var(--bd);background:#fff;border-radius:6px;padding:4px 10px;font-size:13px}
+button.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+button.danger{color:var(--red)}
+.viewbtns button.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.wrap{padding:16px 20px;max-width:1600px;margin:0 auto}
+section.card{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+h2{font-size:15px;margin:0 0 10px}
+h3{font-size:13px;margin:14px 0 6px;color:#374151}
+table{border-collapse:collapse;font-size:13px;margin-bottom:6px}
+th,td{border:1px solid var(--bd);padding:4px 8px;text-align:left}
+th{background:#f1f5f9;font-weight:600}
+input,select{font-size:13px;padding:3px 6px;border:1px solid var(--bd);border-radius:5px}
+input[type=number]{width:84px}
+.cols{display:flex;gap:16px;align-items:stretch;flex-wrap:wrap}
+.col{flex:1;min-width:520px}
+.banner{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:13px}
+.okbox{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:10px}
+.flash{background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:10px}
+.supp{border:1px solid var(--bd);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px}
+.supp.over{border-color:#fca5a5;background:#fef2f2}
+.supp.removed{opacity:.55;border-style:dashed}
+details{margin-top:6px}
+summary{cursor:pointer;color:var(--blue);font-size:12px}
+.muted{color:var(--gray);font-size:12px}
+.tag{display:inline-block;background:#e0e7ff;color:#3730a3;border-radius:4px;padding:1px 6px;font-size:12px;margin-right:4px}
+.tag.g{background:#dcfce7;color:#166534}
+.tag.r{background:#fee2e2;color:#b91c1c}
+.tag.y{background:#fef9c3;color:#854d0e}
+#selftest{list-style:none;padding:0;margin:0;font-size:13px}
+#selftest li{padding:3px 0}
+#selftest li.pass{color:#166534}
+#selftest li.fail{color:#b91c1c}
+svg text{font-size:11px}
+.schemehead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.schemehead h2{margin:0}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌉 纸桥负载分担可视化</h1>
+  <span class="viewbtns">
+    <button id="vb-A" onclick="App.setView('A')">方案甲</button>
+    <button id="vb-B" onclick="App.setView('B')">方案乙</button>
+    <button id="vb-both" onclick="App.setView('both')" class="active">对比视图</button>
+  </span>
+  <button onclick="App.runTests()">运行自检</button>
+  <button class="danger" onclick="App.resetDemo()">重置为内置示例</button>
+  <span class="muted">夹子重量两方案同步;拆除与份额草稿各归各的方案</span>
+</header>
+<div class="wrap">
+  <section class="card" id="shared"></section>
+  <div class="cols" id="schemes"></div>
+  <section class="card">
+    <h2>自检(内置规则验证)</h2>
+    <ul id="selftest"></ul>
+  </section>
+</div>
+
+<script>
+'use strict';
+/* ================= 工具 ================= */
+const EPS = 1e-9;
+const eq = (a,b)=>Math.abs(a-b)<1e-9;
+const fmt = x=>{
+  if(x===undefined||x===null||isNaN(x)) return '-';
+  const r=Math.round(x);
+  if(Math.abs(x-r)<1e-9) return String(r);
+  return String(parseFloat(x.toFixed(6))); // 非整数保留精度,去掉多余 0
+};
+const esc = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let uid=100;
+const nid=p=>p+(++uid);
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+/* ================= 计算引擎(纯函数) =================
+   model: {platforms:[{id,name}], supports:[{id,name,capacity,grounded}],
+           clips:[{id,name,platform,weight}],
+           edges:[{id,from,to,share}], removed:{supportId:true}}
+   返回 ok: 各支撑读数/逐夹子明细/落地统计; cycle: 涉及的连接              */
+function computeNetwork(model){
+  const removed=model.removed||{};
+  const activeSup=model.supports.filter(s=>!removed[s.id]);
+  const nodeIds=new Set([...model.platforms.map(p=>p.id),...activeSup.map(s=>s.id)]);
+  const edges=model.edges.filter(e=>nodeIds.has(e.from)&&nodeIds.has(e.to));
+  const adj={}; nodeIds.forEach(id=>adj[id]=[]);
+  edges.forEach(e=>adj[e.from].push(e));
+
+  // --- 拓扑排序(Kahn),同时检测循环 ---
+  const indeg={}; nodeIds.forEach(id=>indeg[id]=0);
+  edges.forEach(e=>indeg[e.to]++);
+  const queue=[...nodeIds].filter(id=>indeg[id]===0);
+  const topo=[];
+  while(queue.length){
+    const n=queue.shift(); topo.push(n);
+    for(const e of adj[n]) if(--indeg[e.to]===0) queue.push(e.to);
+  }
+  if(topo.length<nodeIds.size){
+    // 在剩余节点里 DFS 找出循环涉及的连接
+    const rem=new Set([...nodeIds].filter(id=>!topo.includes(id)));
+    const color={},stack=[]; let cycleEdges=null;
+    const dfs=u=>{
+      color[u]=1; stack.push(u);
+      for(const e of adj[u]){
+        if(cycleEdges||!rem.has(e.to)) continue;
+        if(color[e.to]===1){
+          const i=stack.indexOf(e.to);
+          const cyc=stack.slice(i).concat([e.to]);
+          cycleEdges=[];
+          for(let k=0;k<cyc.length-1;k++) cycleEdges.push({from:cyc[k],to:cyc[k+1]});
+          return;
+        }
+        if(!color[e.to]) dfs(e.to);
+      }
+      stack.pop(); color[u]=2;
+    };
+    for(const id of rem){ if(!color[id]) dfs(id); if(cycleEdges) break; }
+    return {status:'cycle',cycleEdges:cycleEdges||[]};
+  }
+
+  // --- 层级(绘图用) ---
+  const depth={}; topo.forEach(id=>depth[id]=0);
+  for(const id of topo) for(const e of adj[id]) depth[e.to]=Math.max(depth[e.to],depth[id]+1);
+
+  // --- 逐夹子分流 ---
+  const nodeIn={}; nodeIds.forEach(id=>nodeIn[id]={}); // nodeId -> {clipId: amt}
+  model.clips.forEach(c=>{
+    if(nodeIds.has(c.platform)) nodeIn[c.platform][c.id]=(nodeIn[c.platform][c.id]||0)+c.weight;
+  });
+  const supInfo={}; activeSup.forEach(s=>supInfo[s.id]=s);
+  const edgeFlow={},groundedByClip={};
+  let groundedTotal=0,ungroundedTotal=0;
+  for(const id of topo){
+    const load=nodeIn[id],entries=Object.entries(load);
+    if(!entries.length) continue;
+    if(supInfo[id]&&supInfo[id].grounded){ // 固定落地支撑:直接落入地面
+      for(const [c,a] of entries){ groundedByClip[c]=(groundedByClip[c]||0)+a; groundedTotal+=a; }
+      continue;
+    }
+    const outs=adj[id].filter(e=>e.share>0);
+    const S=outs.reduce((a,e)=>a+e.share,0);
+    if(!outs.length||S<=0){ ungroundedTotal+=entries.reduce((a,[,v])=>a+v,0); continue; }
+    for(const e of outs){
+      const f=e.share/S;
+      for(const [c,a] of entries){
+        const amt=a*f;
+        nodeIn[e.to][c]=(nodeIn[e.to][c]||0)+amt;
+        edgeFlow[e.id]=(edgeFlow[e.id]||0)+amt;
+      }
+    }
+  }
+
+  // --- 汇总 ---
+  const clipPlatform={}; model.clips.forEach(c=>clipPlatform[c.id]=c.platform);
+  const supportRead={},supportByClip={};
+  activeSup.forEach(s=>{
+    supportByClip[s.id]=nodeIn[s.id];
+    supportRead[s.id]=Object.values(nodeIn[s.id]).reduce((a,v)=>a+v,0);
+  });
+  const platformTotal={},platformGrounded={};
+  model.platforms.forEach(p=>{platformTotal[p.id]=0;platformGrounded[p.id]=0;});
+  model.clips.forEach(c=>{
+    platformTotal[c.platform]=(platformTotal[c.platform]||0)+c.weight;
+    platformGrounded[c.platform]=(platformGrounded[c.platform]||0)+(groundedByClip[c.id]||0);
+  });
+  const ungroundedPlatforms=model.platforms
+    .filter(p=>platformTotal[p.id]>EPS&&platformGrounded[p.id]<EPS).map(p=>p.id);
+  const inflowTotal=model.clips.reduce((a,c)=>a+c.weight,0);
+  return {status:'ok',depth,edgeFlow,supportRead,supportByClip,
+    groundedTotal,ungroundedTotal,inflowTotal,
+    platformTotal,platformGrounded,ungroundedPlatforms};
+}
+
+/* ================= 内置示例(需求5场景) ================= */
+function demoState(){
+  return {
+    platforms:[{id:'P-A',name:'台面A'},{id:'P-B',name:'台面B'}],
+    supports:[
+      {id:'S-1',name:'支撑1',capacity:5,grounded:true},
+      {id:'S-2',name:'支撑2',capacity:5,grounded:true},
+    ],
+    clips:[
+      {id:'C-1',name:'夹子①',platform:'P-A',weight:2},
+      {id:'C-2',name:'夹子②',platform:'P-A',weight:2},
+      {id:'C-3',name:'夹子③',platform:'P-A',weight:2},
+      {id:'C-4',name:'夹子④',platform:'P-B',weight:1},
+      {id:'C-5',name:'夹子⑤',platform:'P-B',weight:1},
+    ],
+    schemes:{
+      A:{title:'方案甲',edges:[
+        {id:'E-1',from:'P-A',to:'S-1',share:1},
+        {id:'E-2',from:'P-A',to:'S-2',share:2},
+        {id:'E-3',from:'P-B',to:'S-2',share:1},
+      ],removed:{}},
+      B:{title:'方案乙',edges:[
+        {id:'E-1',from:'P-A',to:'S-1',share:1},
+        {id:'E-2',from:'P-A',to:'S-2',share:1},
+        {id:'E-3',from:'P-B',to:'S-2',share:1},
+      ],removed:{}},
+    },
+    view:'both',
+  };
+}
+let state=demoState();
+// 每个方案的基准快照(用于"恢复方案")
+function snap(s){return clone({edges:s.edges,removed:s.removed});}
+Object.values(state.schemes).forEach(s=>s.baseline=snap(s));
+const lastOk={A:null,B:null}; // 循环时保留的之前结果
+const flash={};               // 一次性提示
+
+/* ================= 渲染 ================= */
+const $=id=>document.getElementById(id);
+function nodeName(id){
+  const p=state.platforms.find(p=>p.id===id); if(p) return p.name;
+  const s=state.supports.find(s=>s.id===id); if(s) return s.name;
+  return id;
+}
+function buildModel(key){
+  return {platforms:state.platforms,supports:state.supports,clips:state.clips,
+    edges:state.schemes[key].edges,removed:state.schemes[key].removed};
+}
+
+function render(){
+  $('vb-A').classList.toggle('active',state.view==='A');
+  $('vb-B').classList.toggle('active',state.view==='B');
+  $('vb-both').classList.toggle('active',state.view==='both');
+  renderShared();
+  const keys=state.view==='both'?['A','B']:[state.view];
+  $('schemes').innerHTML=keys.map(k=>renderScheme(k)).join('');
+}
+
+function renderShared(){
+  const plats=state.platforms.map(p=>{
+    const w=state.clips.filter(c=>c.platform===p.id).reduce((a,c)=>a+c.weight,0);
+    return `<tr><td><input value="${esc(p.name)}" onchange="App.renamePlatform('${p.id}',this.value)"></td>
+      <td>${state.clips.filter(c=>c.platform===p.id).length} 只 / ${fmt(w)} 单位</td>
+      <td><button class="danger" onclick="App.delPlatform('${p.id}')">删除</button></td></tr>`;
+  }).join('');
+  const clips=state.clips.map(c=>`<tr>
+      <td><input value="${esc(c.name)}" onchange="App.setClip('${c.id}','name',this.value)"></td>
+      <td><select onchange="App.setClip('${c.id}','platform',this.value)">
+        ${state.platforms.map(p=>`<option value="${p.id}" ${p.id===c.platform?'selected':''}>${esc(p.name)}</option>`).join('')}
+      </select></td>
+      <td><input type="number" step="any" value="${c.weight}" onchange="App.setClip('${c.id}','weight',this.value)"></td>
+      <td><button class="danger" onclick="App.delClip('${c.id}')">删除</button></td></tr>`).join('');
+  const sups=state.supports.map(s=>`<tr>
+      <td><input value="${esc(s.name)}" onchange="App.setSupport('${s.id}','name',this.value)"></td>
+      <td><input type="number" step="any" value="${s.capacity}" onchange="App.setSupport('${s.id}','capacity',this.value)"></td>
+      <td><input type="checkbox" ${s.grounded?'checked':''} onchange="App.setSupport('${s.id}','grounded',this.checked)"></td>
+      <td><button class="danger" onclick="App.delSupport('${s.id}')">删除</button></td></tr>`).join('');
+  $('shared').innerHTML=`
+    <h2>共同素材(两个方案同步)</h2>
+    <div class="cols">
+      <div class="col">
+        <h3>台面</h3>
+        <table><tr><th>名称</th><th>夹子 / 总重</th><th></th></tr>${plats}</table>
+        <button onclick="App.addPlatform()">+ 加台面</button>
+        <h3>夹子(负载)</h3>
+        <table><tr><th>名称</th><th>所在台面</th><th>重量</th><th></th></tr>${clips}</table>
+        <button onclick="App.addClip()">+ 加夹子</button>
+      </div>
+      <div class="col">
+        <h3>支撑(容量上限为示例值;勾选"落地"表示固定落地支撑,直接接收重量到地面)</h3>
+        <table><tr><th>名称</th><th>上限</th><th>落地</th><th></th></tr>${sups}</table>
+        <button onclick="App.addSupport()">+ 加支撑</button>
+      </div>
+    </div>`;
+}
+
+function renderScheme(key){
+  const sch=state.schemes[key];
+  const model=buildModel(key);
+  const res=computeNetwork(model);
+  let eff=res,banner='';
+  if(res.status==='cycle'){
+    const names=res.cycleEdges.map(e=>`${esc(nodeName(e.from))} → ${esc(nodeName(e.to))}`).join('、');
+    banner=`<div class="banner">⚠ 连接成循环,涉及连接:${names}。无法按分担规则计算,<b>已保留之前有效结果</b>如下。</div>`;
+    eff=lastOk[key];
+    if(!eff) banner+=`<div class="banner">尚无有效结果可显示,请先拆除循环中的某条连接。</div>`;
+  }else lastOk[key]=res;
+
+  const flashHtml=flash[key]?`<div class="flash">${esc(flash[key])}</div>`:'';
+  const removedNames=state.supports.filter(s=>sch.removed[s.id]).map(s=>esc(s.name));
+
+  // --- 支撑读数卡片 ---
+  const suppCards=state.supports.map(s=>{
+    if(sch.removed[s.id])
+      return `<div class="supp removed"><b>${esc(s.name)}</b> <span class="tag y">已拆除(临时拿掉)</span>
+        <span class="muted">其承接的重量已按剩余分担规则重新分配</span></div>`;
+    if(!eff) return '';
+    const read=eff.supportRead[s.id]||0;
+    const over=read>s.capacity+EPS;
+    const rows=Object.entries(eff.supportByClip[s.id]||{})
+      .filter(([,a])=>a>EPS).sort((a,b)=>b[1]-a[1])
+      .map(([cid,a])=>{
+        const c=state.clips.find(c=>c.id===cid);
+        return c?`<tr><td>${esc(c.name)}</td><td>${esc(nodeName(c.platform))}</td><td>${fmt(a)}</td></tr>`:'';
+      }).join('');
+    return `<div class="supp ${over?'over':''}">
+      <b>${esc(s.name)}</b> 读数 <b>${fmt(read)}</b> / 上限 ${fmt(s.capacity)}
+      ${s.grounded?'<span class="tag g">落地</span>':'<span class="tag">中转</span>'}
+      ${over?`<span class="tag r">超限 ${fmt(read-s.capacity)}</span>`:'<span class="tag g">正常</span>'}
+      ${rows?`<details><summary>展开:是哪几只夹子加起来的</summary>
+        <table><tr><th>夹子</th><th>来自台面</th><th>分摊到本支撑</th></tr>${rows}</table></details>`:''}
+    </div>`;
+  }).join('');
+
+  // --- 台面落地情况 + 总量核对 ---
+  let platHtml='',totalsHtml='';
+  if(eff){
+    platHtml=state.platforms.map(p=>{
+      const t=eff.platformTotal[p.id]||0,g=eff.platformGrounded[p.id]||0;
+      const tag=t<EPS?'<span class="tag">空</span>'
+        :g<EPS?'<span class="tag r">没有任何落地点</span>'
+        :g<t-EPS?'<span class="tag y">部分落地</span>'
+        :'<span class="tag g">全部落地</span>';
+      return `<tr><td>${esc(p.name)}</td><td>${fmt(t)}</td><td>${fmt(g)}</td><td>${tag}</td></tr>`;
+    }).join('');
+    const bal=Math.abs(eff.inflowTotal-(eff.groundedTotal+eff.ungroundedTotal))<1e-9;
+    totalsHtml=`<div class="${bal?'okbox':'banner'}">总量核对:总流入 ${fmt(eff.inflowTotal)}
+      = 总落地 ${fmt(eff.groundedTotal)} + 未落地 ${fmt(eff.ungroundedTotal)}
+      ${bal?'✓ 守恒':'✗ 不平衡'}</div>`;
+  }
+
+  // --- 边(分担规则)编辑 ---
+  const nodeOpts=state.platforms.concat(state.supports).map(n=>`<option value="${n.id}">${esc(n.name)}</option>`).join('');
+  const supOpts=state.supports.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  const edgeRows=sch.edges.map(e=>{
+    const flow=eff&&eff.edgeFlow?eff.edgeFlow[e.id]:undefined;
+    const inactive=sch.removed[e.from]||sch.removed[e.to];
+    return `<tr><td>${esc(nodeName(e.from))} → ${esc(nodeName(e.to))}${inactive?' <span class="tag y">端点已拆除</span>':''}</td>
+      <td><input type="number" step="any" min="0" value="${e.share}" onchange="App.setShare('${key}','${e.id}',this.value)"></td>
+      <td>${flow===undefined?'-':fmt(flow)}</td>
+      <td><button class="danger" onclick="App.delEdge('${key}','${e.id}')">移除连接</button></td></tr>`;
+  }).join('');
+
+  // --- 拆除勾选 ---
+  const removeBoxes=state.supports.map(s=>
+    `<label style="margin-right:12px"><input type="checkbox" ${sch.removed[s.id]?'checked':''}
+      onchange="App.toggleRemoved('${key}','${s.id}',this.checked)"> 拆除 ${esc(s.name)}</label>`).join('');
+
+  return `<section class="card col">
+    <div class="schemehead"><h2>${esc(sch.title)}</h2>
+      <button onclick="App.saveBase('${key}')">设为基准</button>
+      <button onclick="App.restoreBase('${key}')">恢复基准</button>
+      ${removedNames.length?`<span class="tag y">已拆除:${removedNames.join('、')}</span>`:''}
+    </div>
+    ${flashHtml}${banner}
+    ${svgDiagram(model,eff)}
+    <h3>支撑读数</h3>${suppCards}
+    ${eff?`<h3>台面落地情况</h3><table><tr><th>台面</th><th>总重</th><th>已落地</th><th>状态</th></tr>${platHtml}</table>`:''}
+    ${totalsHtml}
+    <h3>临时拆除(只影响本方案)</h3><div>${removeBoxes}</div>
+    <h3>分担规则(本方案草稿)</h3>
+    <table><tr><th>连接</th><th>份额</th><th>实际流量</th><th></th></tr>${edgeRows}</table>
+    <div>
+      <select id="efrom-${key}">${nodeOpts}</select> →
+      <select id="eto-${key}">${supOpts}</select>
+      份额 <input type="number" step="any" min="0" id="eshare-${key}" value="1">
+      <button onclick="App.addEdge('${key}')">+ 加连接</button>
+    </div>
+  </section>`;
+}
+
+function svgDiagram(model,eff){
+  const removed=model.removed||{};
+  const nodes=[...model.platforms.map(p=>({...p,kind:'plat'})),
+               ...model.supports.filter(s=>!removed[s.id]).map(s=>({...s,kind:'sup'}))];
+  if(!nodes.length) return '';
+  const ids=new Set(nodes.map(n=>n.id));
+  const edges=model.edges.filter(e=>ids.has(e.from)&&ids.has(e.to));
+  const depth=eff&&eff.depth?eff.depth:(()=>{const d={};nodes.forEach(n=>d[n.id]=0);return d;})();
+  const levels={};
+  nodes.forEach(n=>{(levels[depth[n.id]||0]??=[]).push(n.id);});
+  const pos={};
+  const W=150,H=120,nw=116,nh=46;
+  let maxCount=0,maxD=0;
+  Object.entries(levels).forEach(([d,arr])=>{
+    maxCount=Math.max(maxCount,arr.length);maxD=Math.max(maxD,+d);
+    arr.forEach((id,i)=>pos[id]={x:60+i*W,y:26+(+d)*H});
+  });
+  const svgW=Math.max(360,60+maxCount*W),svgH=90+(maxD+1)*H;
+  const edgeSvg=edges.map(e=>{
+    const a=pos[e.from],b=pos[e.to];
+    const x1=a.x,y1=a.y+nh/2,x2=b.x,y2=b.y-nh/2;
+    const flow=eff&&eff.edgeFlow?eff.edgeFlow[e.id]:undefined;
+    const mx=(x1+x2)/2,my=(y1+y2)/2;
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="${mx+6}" y="${my-4}" fill="#475569">份额${fmt(e.share)}${flow!==undefined?' · '+fmt(flow):''}</text>`;
+  }).join('');
+  const nodeSvg=nodes.map(n=>{
+    const p=pos[n.id];
+    let fill,stroke,lines;
+    if(n.kind==='plat'){
+      const t=eff?eff.platformTotal[n.id]||0:0;
+      const ung=eff&&eff.ungroundedPlatforms.includes(n.id);
+      fill=ung?'#fee2e2':'#dbeafe';stroke=ung?'#dc2626':'#3b82f6';
+      lines=[n.name,`压 ${fmt(t)} 单位`];
+    }else{
+      const read=eff?eff.supportRead[n.id]||0:0;
+      const over=eff&&read>n.capacity+EPS;
+      fill=over?'#fee2e2':'#dcfce7';stroke=over?'#dc2626':'#16a34a';
+      lines=[n.name,`${fmt(read)} / 上限 ${fmt(n.capacity)}`];
+    }
+    const ground=n.kind==='sup'&&n.grounded
+      ?`<text x="${p.x}" y="${p.y+nh/2+16}" text-anchor="middle" fill="#16a34a">⏚ 落地</text>`:'';
+    return `<rect x="${p.x-nw/2}" y="${p.y-nh/2}" width="${nw}" height="${nh}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>
+      <text x="${p.x}" y="${p.y-4}" text-anchor="middle" font-weight="600">${esc(lines[0])}</text>
+      <text x="${p.x}" y="${p.y+12}" text-anchor="middle" fill="#475569">${esc(lines[1])}</text>${ground}`;
+  }).join('');
+  return `<svg width="100%" viewBox="0 0 ${svgW} ${svgH}" style="background:#f8fafc;border:1px solid var(--bd);border-radius:8px">
+    <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L7,3 L0,6 z" fill="#94a3b8"/></marker></defs>
+    ${edgeSvg}${nodeSvg}</svg>`;
+}
+
+/* ================= 交互 ================= */
+const App={
+  setView(v){state.view=v;render();},
+  resetDemo(){state=demoState();Object.values(state.schemes).forEach(s=>s.baseline=snap(s));lastOk.A=lastOk.B=null;render();},
+  addPlatform(){state.platforms.push({id:nid('P-'),name:'台面'+String.fromCharCode(65+state.platforms.length)});render();},
+  renamePlatform(id,v){const p=state.platforms.find(p=>p.id===id);if(p&&v.trim())p.name=v.trim();render();},
+  delPlatform(id){
+    state.platforms=state.platforms.filter(p=>p.id!==id);
+    state.clips=state.clips.filter(c=>c.platform!==id);
+    Object.values(state.schemes).forEach(s=>s.edges=s.edges.filter(e=>e.from!==id&&e.to!==id));
+    render();
+  },
+  addClip(){
+    if(!state.platforms.length)return alert('请先加台面');
+    state.clips.push({id:nid('C-'),name:'夹子'+(state.clips.length+1),platform:state.platforms[0].id,weight:1});
+    render();
+  },
+  delClip(id){state.clips=state.clips.filter(c=>c.id!==id);render();},
+  setClip(id,f,v){
+    const c=state.clips.find(c=>c.id===id);if(!c)return;
+    if(f==='weight'){const n=parseFloat(v);if(!isNaN(n))c.weight=n;}
+    else c[f]=v;
+    render();
+  },
+  addSupport(){state.supports.push({id:nid('S-'),name:'支撑'+(state.supports.length+1),capacity:5,grounded:true});render();},
+  delSupport(id){
+    state.supports=state.supports.filter(s=>s.id!==id);
+    Object.values(state.schemes).forEach(s=>{s.edges=s.edges.filter(e=>e.from!==id&&e.to!==id);delete s.removed[id];});
+    render();
+  },
+  setSupport(id,f,v){
+    const s=state.supports.find(s=>s.id===id);if(!s)return;
+    if(f==='capacity'){const n=parseFloat(v);if(!isNaN(n))s.capacity=n;}
+    else if(f==='grounded')s.grounded=!!v;
+    else s[f]=v;
+    render();
+  },
+  toggleRemoved(key,sid,on){
+    const s=state.schemes[key];
+    if(on)s.removed[sid]=true;else delete s.removed[sid];
+    delete flash[key];render();
+  },
+  addEdge(key){
+    const from=$('efrom-'+key).value,to=$('eto-'+key).value;
+    const share=parseFloat($('eshare-'+key).value);
+    if(from===to)return alert('不能连自己');
+    if(isNaN(share)||share<=0)return alert('份额需为正数');
+    state.schemes[key].edges.push({id:nid('E-'),from,to,share});
+    delete flash[key];render();
+  },
+  delEdge(key,eid){
+    const s=state.schemes[key];
+    s.edges=s.edges.filter(e=>e.id!==eid);
+    delete flash[key];render();
+  },
+  setShare(key,eid,v){
+    const e=state.schemes[key].edges.find(e=>e.id===eid);
+    const n=parseFloat(v);
+    if(e&&!isNaN(n)&&n>=0)e.share=n;
+    delete flash[key];render();
+  },
+  saveBase(key){state.schemes[key].baseline=snap(state.schemes[key]);flash[key]='已把当前草稿设为基准';render();},
+  restoreBase(key){
+    const s=state.schemes[key];
+    const b=clone(s.baseline);s.edges=b.edges;s.removed=b.removed;
+    const eff=computeNetwork(buildModel(key));
+    flash[key]=eff.status==='ok'
+      ?`已恢复基准并重新核对:总流入 ${fmt(eff.inflowTotal)},总落地 ${fmt(eff.groundedTotal)},未落地 ${fmt(eff.ungroundedTotal)}`
+      :'已恢复基准,但当前连接存在循环,无法计算';
+    render();
+  },
+  runTests(){
+    const T=[];
+    const base=()=>({
+      platforms:[{id:'A',name:'台面A'},{id:'B',name:'台面B'}],
+      supports:[{id:'S1',name:'支撑1',capacity:99,grounded:true},{id:'S2',name:'支撑2',capacity:99,grounded:true}],
+      clips:[{id:'c1',name:'夹1',platform:'A',weight:6},{id:'c2',name:'夹2',platform:'B',weight:2}],
+      edges:[{id:'e1',from:'A',to:'S1',share:1},{id:'e2',from:'A',to:'S2',share:2},{id:'e3',from:'B',to:'S2',share:1}],
+      removed:{},
+    });
+    // 需求5:1:2 分担,S2 另接 B 的 2 → 2 和 6
+    let r=computeNetwork(base());
+    T.push({name:'需求5:6 单位按 1:2 分担,S2 叠加 B 的 2 单位',
+      pass:r.status==='ok'&&eq(r.supportRead.S1,2)&&eq(r.supportRead.S2,6),
+      detail:r.status==='ok'?`读数 S1=${fmt(r.supportRead.S1)},S2=${fmt(r.supportRead.S2)}(期望 2 / 6)`:'计算失败'});
+    // 需求5:移除 A→S2 后 → 6 和 2
+    const m2=base();m2.edges=m2.edges.filter(e=>e.id!=='e2');
+    r=computeNetwork(m2);
+    T.push({name:'需求5:移除 A→第二根支撑的连接后重算',
+      pass:r.status==='ok'&&eq(r.supportRead.S1,6)&&eq(r.supportRead.S2,2),
+      detail:r.status==='ok'?`读数 S1=${fmt(r.supportRead.S1)},S2=${fmt(r.supportRead.S2)}(期望 6 / 2)`:'计算失败'});
+    // 循环检测
+    const m3=base();m3.edges.push({id:'e4',from:'S1',to:'S2',share:1},{id:'e5',from:'S2',to:'S1',share:1});
+    r=computeNetwork(m3);
+    T.push({name:'循环连接:给出涉及的连接',
+      pass:r.status==='cycle'&&r.cycleEdges.length>=2,
+      detail:r.status==='cycle'?'涉及连接:'+r.cycleEdges.map(e=>`${e.from}→${e.to}`).join(', '):'未检出循环'});
+    // 拆除全部支撑 → 台面无落地点
+    const m4=base();m4.removed={S1:true,S2:true};
+    r=computeNetwork(m4);
+    T.push({name:'拆除全部支撑:台面没有任何落地点',
+      pass:r.status==='ok'&&r.ungroundedPlatforms.includes('A')&&r.ungroundedPlatforms.includes('B')&&eq(r.groundedTotal,0),
+      detail:r.status==='ok'?`无落地点台面:${r.ungroundedPlatforms.join(', ')||'无'}`:'计算失败'});
+    // 非整数精度 + 总量守恒
+    const m5=base();m5.clips=[{id:'c1',name:'夹1',platform:'A',weight:1}];m5.edges=m5.edges.filter(e=>e.id!=='e3');
+    r=computeNetwork(m5);
+    T.push({name:'非整数结果保留精度(1 按 1:2 分)且总量守恒',
+      pass:r.status==='ok'&&Math.abs(r.supportRead.S1-1/3)<1e-12&&Math.abs(r.inflowTotal-(r.groundedTotal+r.ungroundedTotal))<1e-9,
+      detail:r.status==='ok'?`S1=${fmt(r.supportRead.S1)},S2=${fmt(r.supportRead.S2)};流入 ${r.inflowTotal} = 落地 ${fmt(r.groundedTotal)} + 未落地 ${fmt(r.ungroundedTotal)}`:'计算失败'});
+    // 多层:支撑再分给支撑
+    const m6=base();
+    m6.supports.push({id:'S3',name:'支撑3',capacity:99,grounded:true});
+    m6.supports[1].grounded=false; // S2 变中转
+    m6.edges.push({id:'e4',from:'S2',to:'S3',share:1});
+    r=computeNetwork(m6);
+    T.push({name:'多层分担:中转支撑把 6 全部下传给落地支撑',
+      pass:r.status==='ok'&&eq(r.supportRead.S2,6)&&eq(r.supportRead.S3,6)&&eq(r.groundedTotal,8),
+      detail:r.status==='ok'?`S2=${fmt(r.supportRead.S2)},S3=${fmt(r.supportRead.S3)},总落地=${fmt(r.groundedTotal)}`:'计算失败'});
+    $('selftest').innerHTML=T.map(t=>
+      `<li class="${t.pass?'pass':'fail'}">${t.pass?'✅':'❌'} ${esc(t.name)}<br><span class="muted">${esc(t.detail)}</span></li>`).join('');
+  },
+};
+
+render();
+App.runTests();
+</script>
+</body>
+</html>
