@@ -27,6 +27,7 @@ __pycache__/
 .venv/
 venv/
 dist/
+*.tsbuildinfo
 build/
 target/
 bin/
