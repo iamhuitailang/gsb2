@@ -1,0 +1,19 @@
+{
+  "name": "percussion-grid",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "三行打击乐拍格对齐工具：二等分/三等分/五等分、重分格、合拍播放与拍位复制",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "esbuild src/main.ts --bundle --sourcemap --outfile=dist/bundle.js",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types test/*.test.ts",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.0"
+  }
+}
