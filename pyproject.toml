@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "journal-review-local"
+version = "1.0.0"
+description = "校刊双审校分发、第三人裁决与版本合并的本机演示接口（仅标准库 + SQLite）"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+journal-review = "journal_review.cli:main"
+journal-review-server = "journal_review.server:main"
+
+[tool.setuptools]
+packages = ["journal_review"]
