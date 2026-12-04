@@ -1,0 +1,459 @@
+:root {
+  --bg: #f5f6f8;
+  --panel: #ffffff;
+  --ink: #1f2733;
+  --ink-soft: #5b6675;
+  --line: #d8dde5;
+  --line-strong: #8a94a3;
+  --primary: #2563eb;
+  --primary-soft: #e8f0ff;
+  --good: #15803d;
+  --good-soft: #e7f6ec;
+  --bad: #dc2626;
+  --bad-soft: #fdecec;
+  --warn: #b45309;
+  --warn-soft: #fef3e2;
+  --cycle: #7c3aed;
+  --cycle-soft: #f1eafe;
+  --appended: #0e7490;
+  --appended-soft: #e0f4f7;
+  --stale: #b91c1c;
+  --radius: 12px;
+  --mono: 'SF Mono', 'JetBrains Mono', 'Cascadia Code', Menlo, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Segoe UI', sans-serif;
+  line-height: 1.6;
+}
+
+#app {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+}
+
+.app-header h1 {
+  margin: 0 0 4px;
+  font-size: 24px;
+}
+
+.app-header p {
+  margin: 0 0 20px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  margin-bottom: 18px;
+}
+
+.panel h2 {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+
+.limits-note {
+  font-size: 13px;
+  color: var(--ink-soft);
+  background: var(--primary-soft);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 10px 0 14px;
+}
+
+/* ---- 题目表单 ---- */
+.problem-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field label {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.field input {
+  font: 16px var(--mono);
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  width: 180px;
+}
+
+.field input:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+  border-color: var(--primary);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  padding: 9px 16px;
+}
+
+button.primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.samples {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.sample-btn {
+  text-align: left;
+  background: var(--primary-soft);
+  border-color: #c4d8fb;
+}
+
+.sample-btn .sample-title {
+  font-weight: 600;
+  display: block;
+}
+
+.sample-btn .sample-hint {
+  font-size: 12px;
+  color: var(--ink-soft);
+  display: block;
+  margin-top: 2px;
+  max-width: 360px;
+}
+
+.form-error {
+  color: var(--bad);
+  background: var(--bad-soft);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+/* ---- 题面信息 ---- */
+.problem-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  font-size: 14px;
+}
+
+.meta-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.meta-item .meta-label {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.meta-item code {
+  font-family: var(--mono);
+  font-size: 15px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-family: var(--mono);
+}
+
+.tag.original { background: #eef1f5; }
+.tag.appended { background: var(--appended-soft); color: var(--appended); }
+.tag.cycle { background: var(--cycle-soft); color: var(--cycle); }
+.tag.terminated { background: var(--good-soft); color: var(--good); }
+.tag.stale { background: var(--bad-soft); color: var(--stale); }
+
+/* ---- 竖式 ---- */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 980px) {
+  .workspace { grid-template-columns: 1fr; }
+}
+
+.long-division {
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.ld-stage {
+  position: relative;
+  min-width: min-content;
+}
+
+.ld-grid {
+  display: grid;
+  font-family: var(--mono);
+  font-size: 17px;
+  min-width: min-content;
+  align-items: center;
+  row-gap: 0;
+}
+
+/* 浮动小数点：绝对定位、不占网格列，叠加在整数/小数分界缝隙 */
+.ld-float-dot {
+  position: absolute;
+  font-weight: 800;
+  color: var(--ink);
+  font-size: 19px;
+  line-height: 30px;
+  height: 30px;
+  width: 14px;
+  z-index: 2;
+  pointer-events: none;
+}
+.ld-float-dot.faint { color: var(--line-strong); }
+
+.ld-caption {
+  margin-top: 10px;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.ld-cell {
+  width: 34px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+/* 除数 gutter 与除号竖线 */
+.ld-gutter {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 6px;
+  font-weight: 700;
+  font-size: 18px;
+  white-space: nowrap;
+  min-width: 34px;
+}
+
+.ld-vbar {
+  width: 2px;
+  background: var(--ink);
+  justify-self: center;
+  align-self: stretch;
+}
+
+.ld-hbar {
+  height: 0;
+  border-top: 2px solid var(--ink);
+  align-self: center;
+}
+
+.ld-cell.digit-original { color: var(--ink); font-weight: 700; }
+.ld-cell.digit-appended {
+  color: var(--appended);
+  font-weight: 700;
+  background: var(--appended-soft);
+  border-radius: 6px;
+}
+.ld-cell.digit-appended::after {
+  content: '添';
+  position: absolute;
+  bottom: -3px;
+  right: 0;
+  font-size: 8.5px;
+  color: var(--appended);
+}
+.ld-cell.ld-placeholder { opacity: 0.55; }
+
+.ld-cell.in-cycle {
+  background: var(--cycle-soft);
+  border-radius: 6px;
+  color: var(--cycle);
+}
+.ld-cell.cycle-repeat { outline: 1px dashed var(--cycle); }
+.ld-cell.after-term { opacity: 0.85; }
+
+/* 演算中的三类数 */
+.ld-carried { color: var(--ink-soft); font-weight: 600; }
+.ld-product { color: var(--ink); }
+.ld-remainder { font-weight: 700; }
+.ld-remainder.is-zero { color: var(--good); }
+
+/* 乘积下方的减法横线：一条横跨整组数字的连续线（贴在乘积行底部） */
+.ld-subline {
+  height: 0;
+  border-bottom: 1.5px solid var(--line-strong);
+  align-self: end;
+  margin-bottom: 2px;
+}
+
+.quotient-cell {
+  font-weight: 800;
+  font-size: 19px;
+}
+.quotient-cell.leading-zero { color: var(--line-strong); font-weight: 400; }
+.quotient-cell.in-cycle { color: var(--cycle); }
+.ld-cell.current {
+  box-shadow: inset 0 0 0 2px var(--primary);
+  border-radius: 6px;
+}
+
+/* ---- 逐步核对面板 ---- */
+.step-nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.step-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.step-card.current {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary-soft);
+}
+
+.step-card.stale {
+  border-color: var(--stale);
+  background: #fff8f8;
+}
+
+.step-title {
+  font-weight: 600;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.source-box {
+  background: #f3f5f8;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+.source-box .src-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.source-box code {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
+.answer-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+}
+
+.answer-field label {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-bottom: 3px;
+}
+
+.answer-field input {
+  width: 100%;
+  font: 15px var(--mono);
+  padding: 7px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--line-strong);
+}
+
+.answer-field.correct input { border-color: var(--good); background: var(--good-soft); }
+.answer-field.wrong input,
+.answer-field.invalid input { border-color: var(--bad); background: var(--bad-soft); }
+
+.field-message {
+  font-size: 11.5px;
+  margin-top: 3px;
+  min-height: 15px;
+  color: var(--ink-soft);
+}
+.field-message.correct { color: var(--good); }
+.field-message.wrong,
+.field-message.invalid { color: var(--bad); }
+
+.step-feedback {
+  margin-top: 10px;
+  font-size: 13px;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.step-feedback.good { background: var(--good-soft); color: var(--good); }
+.step-feedback.bad { background: var(--bad-soft); color: var(--bad); }
+.step-feedback.stale { background: var(--warn-soft); color: var(--warn); }
+
+.status-banner {
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+.status-banner.cycle { background: var(--cycle-soft); color: var(--cycle); }
+.status-banner.terminated { background: var(--good-soft); color: var(--good); }
+.status-banner.error { background: var(--bad-soft); color: var(--bad); }
+.status-banner.info { background: var(--primary-soft); color: var(--primary); }
+
+.muted { color: var(--ink-soft); font-size: 13px; }
+.small { font-size: 12.5px; }
