@@ -1,0 +1,21 @@
+{
+  "name": "proof-marks-demo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test:model": "esbuild test/smoke.ts --bundle --platform=node --format=esm --outfile=tmp/smoke.mjs && node tmp/smoke.mjs",
+    "test:dom": "node test/bundle-dom.mjs && node tmp/dom-smoke.mjs",
+    "test:export": "node test/bundle-export.mjs && node tmp/export-check.mjs",
+    "test": "npm run test:model && npm run test:dom && npm run test:export"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.0.1",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  }
+}
