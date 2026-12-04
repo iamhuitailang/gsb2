@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>冒烟测试</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+    <style>
+      body { margin: 0; background: #0b1220; }
+      #smoke-output { position: absolute; left: -9999px; }
+    </style>
+  </head>
+  <body>
+    <pre id="smoke-output">running…</pre>
+    <div id="app-slot"></div>
+    <script type="module" src="/test/harness/smoke.ts"></script>
+  </body>
+</html>
