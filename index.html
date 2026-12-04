@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>展板走线可读性试验台</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>展板走线可读性试验台</h1>
+      <p class="sub">俯视图 · 单位 cm · 绿=可读板段，橙=可见但不达标，灰虚线=走线，紫菱形=走线首次可读位置</p>
+    </header>
+    <main>
+      <section class="canvas-wrap">
+        <svg id="plan" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="canvas-controls">
+          <button class="btn" id="step-prev">◀ 单步后退</button>
+          <button class="btn" id="step-next">单步前进 ▶</button>
+          <button class="btn" id="delete-node">删除最近拐点</button>
+          <button class="btn" id="reset-route">恢复内置走线</button>
+        </div>
+        <p id="observer-pos" class="observer-pos"></p>
+        <p id="expectation" class="expectation"></p>
+      </section>
+      <aside>
+        <h2>固定观察点小样</h2>
+        <div id="fixed-points" class="fixed-points"></div>
+        <h2>各展板判定（点击行可在图上只看该板走线区间）</h2>
+        <div id="panel" class="panel"></div>
+        <h2>规则约定</h2>
+        <ul id="rules" class="rules"></ul>
+        <h2>编辑说明</h2>
+        <ul class="rules">
+          <li>拖动走线拐点可改动一段走线，受影响段自动重算，其余段复用缓存。</li>
+          <li>在走线附近双击可插入拐点；选中观察点后可用"删除最近拐点"。</li>
+          <li>单步按钮让观察点沿 25cm 采样点逐点移动，复查每处判定。</li>
+        </ul>
+      </aside>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
