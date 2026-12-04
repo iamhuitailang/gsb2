@@ -1,0 +1,127 @@
+body {
+  font-family: -apple-system, "PingFang SC", sans-serif;
+  margin: 20px;
+  background: #1e1f24;
+  color: #e6e6e6;
+}
+h1 { font-size: 20px; }
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.toolbar .sep { width: 1px; height: 22px; background: #555; }
+button {
+  background: #33363f;
+  color: #e6e6e6;
+  border: 1px solid #555;
+  border-radius: 6px;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+button:hover { background: #44485a; }
+select, input {
+  background: #2a2c33;
+  color: #e6e6e6;
+  border: 1px solid #555;
+  border-radius: 4px;
+  padding: 3px;
+}
+
+.info { color: #9ecbff; min-height: 1.2em; margin: 4px 0; }
+
+#timeline {
+  overflow-x: auto;
+  border: 1px solid #444;
+  border-radius: 6px;
+  background: #26272d;
+  padding-bottom: 6px;
+}
+#ruler {
+  position: relative;
+  height: 26px;
+  border-bottom: 1px solid #444;
+}
+.tick {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  background: #666;
+  font-size: 10px;
+  color: #999;
+}
+.tick.half { height: 8px; }
+.tick.whole { height: 14px; background: #aaa; }
+.tick.whole { padding-left: 3px; }
+
+#track {
+  position: relative;
+  height: 64px;
+  margin-top: 4px;
+}
+.viseme {
+  position: absolute;
+  top: 6px;
+  height: 52px;
+  border-radius: 5px;
+  box-sizing: border-box;
+  border: 1px solid rgba(0,0,0,.4);
+  color: #fff;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  text-shadow: 0 1px 2px rgba(0,0,0,.6);
+}
+.viseme .times { font-size: 9px; opacity: .85; }
+.viseme.locked { border: 2px dashed #fff; }
+.viseme.kept { outline: 2px solid #ffd54f; outline-offset: 1px; }
+.viseme.clamped { outline: 3px solid #ff5252; outline-offset: 1px; }
+.viseme.active { filter: brightness(1.5); }
+.viseme .badge {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  font-size: 9px;
+  background: rgba(0,0,0,.55);
+  border-radius: 3px;
+  padding: 0 3px;
+}
+
+#selection {
+  display: none;
+  position: absolute;
+  top: 0;
+  height: 64px;
+  background: rgba(100, 160, 255, .25);
+  border: 1px solid rgba(100, 160, 255, .7);
+  pointer-events: none;
+  z-index: 3;
+}
+#playhead {
+  display: none;
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 64px;
+  background: #ffeb3b;
+  z-index: 4;
+  pointer-events: none;
+}
+.warn-tick {
+  position: absolute;
+  top: 0;
+  width: 3px;
+  height: 64px;
+  background: repeating-linear-gradient(#ff5252 0 4px, transparent 4px 8px);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.warnings { color: #ff8a80; min-height: 1em; }
+.hint { color: #888; font-size: 12px; }

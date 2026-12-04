@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>口型练习时间轴</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<h1>口型练习参考时间轴</h1>
+
+<div class="toolbar">
+  <button id="btnPlaySel">▶ 试听选区</button>
+  <button id="btnPlayAll">▶ 试听全部</button>
+  <button id="btnStop">■ 停止</button>
+  <span class="sep"></span>
+  <button id="btnCut">✂ 剪掉选区</button>
+  <span class="sep"></span>
+  <label>锁定点 A <select id="lockA"></select></label>
+  <label>锁定点 B <select id="lockB"></select></label>
+  <label>压到 <input id="targetSec" type="number" step="0.1" min="0.1" value="1.0" style="width:4.5em"> 秒</label>
+  <button id="btnCompress">⇥ 压缩</button>
+  <span class="sep"></span>
+  <button id="btnUndo">↩ 撤销</button>
+  <button id="btnReset">⟲ 重置样例</button>
+</div>
+
+<div id="selInfo" class="info"></div>
+
+<div id="timeline">
+  <div id="ruler"></div>
+  <div id="track">
+    <div id="selection"></div>
+    <div id="playhead"></div>
+  </div>
+</div>
+
+<ul id="warnings" class="warnings"></ul>
+
+<p class="hint">
+  图例：🔒 锁定口型（编辑时保留原定时刻）｜⚑ 剪切后保留原定时刻（红色刻度提示可能与邻居相挤）｜
+  「下限」压缩时触到最短时长、相对比例超长。块内为音节与起止秒，悬停看详情。整秒大刻度、半秒小刻度；
+  试听时口型 onset 为高音点击，整秒/半秒为低音节拍。
+</p>
+
+<script type="module" src="dist/src/main.js"></script>
+</body>
+</html>
