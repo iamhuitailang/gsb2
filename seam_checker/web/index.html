@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>有方向无缝小纹样 · 拼接检查页</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>有方向无缝小纹样 · 拼接检查</h1>
+  <div class="src-bar">
+    <label>内置纹样
+      <select id="builtin-select">
+        <option value="folded">折向斜线（接缝折线）</option>
+        <option value="diagonal">正确斜线（无缝对照）</option>
+        <option value="dots">细点（透明底）</option>
+        <option value="interlace">交错条纹</option>
+      </select>
+    </label>
+    <label class="ck"><input type="checkbox" id="opt-transparent"> 透明背景</label>
+    <label class="ck"><input type="checkbox" id="opt-noisy"> 切边毛点（仅细点）</label>
+    <label>尺寸 <input type="number" id="opt-size" value="96" min="32" max="256" step="8"></label>
+    <button id="btn-load-builtin">载入内置</button>
+    <span class="sep"></span>
+    <label class="upload-btn">载入 PNG
+      <input type="file" id="file-input" accept="image/png,image/*" hidden>
+    </label>
+    <span id="src-name" class="src-name"></span>
+  </div>
+</header>
+
+<main>
+<section class="panel controls">
+  <h2>平铺与检查</h2>
+  <div class="row">
+    <label>列 <select id="sel-cols"></select></label>
+    <label>行 <select id="sel-rows"></select></label>
+    <span id="tile-count" class="hint"></span>
+  </div>
+
+  <h3>显示开关（两类问题分开）</h3>
+  <div class="row toggles">
+    <label class="ck"><input type="checkbox" id="sw-color" checked> 颜色跳变</label>
+    <label class="ck"><input type="checkbox" id="sw-orientation" checked> 走向不连续</label>
+    <label class="ck"><input type="checkbox" id="sw-limited" checked> 证据有限</label>
+    <label class="ck"><input type="checkbox" id="sw-seams" checked> 接缝虚线</label>
+  </div>
+
+  <h3>阈值</h3>
+  <label class="slider">颜色距离 <input type="range" id="th-color" min="10" max="150" value="60">
+    <span id="th-color-v">60</span></label>
+  <label class="slider">走向夹角° <input type="range" id="th-angle" min="5" max="90" value="25">
+    <span id="th-angle-v">25</span></label>
+  <label class="slider">透明判定 <input type="range" id="th-alpha" min="0" max="128" value="16">
+    <span id="th-alpha-v">16</span></label>
+
+  <h3>周期换起点（整幅轮转）</h3>
+  <label class="slider">横向起点 <input type="range" id="shift-x" min="0" max="95" value="0">
+    <span id="shift-x-v">0</span></label>
+  <label class="slider">纵向起点 <input type="range" id="shift-y" min="0" max="95" value="0">
+    <span id="shift-y-v">0</span></label>
+  <div class="row">
+    <button id="btn-shift-reset">起点归零</button>
+  </div>
+
+  <h3>可疑切边（找最佳换起点）</h3>
+  <div class="row">
+    <label class="ck"><input type="radio" name="cut-axis" value="v" checked> 竖切边</label>
+    <label class="ck"><input type="radio" name="cut-axis" value="h"> 横切边</label>
+    <button id="btn-cuts">重新评分</button>
+  </div>
+  <div id="cut-result" class="cut-box"></div>
+</section>
+
+<section class="panel stage">
+  <div class="stage-tabs">
+    <button class="tab active" data-view="marked">标记版</button>
+    <button class="tab" data-view="clean">干净预览</button>
+    <span id="analysis-summary" class="hint"></span>
+  </div>
+  <div class="stage-img">
+    <img id="main-img" alt="平铺检查结果">
+  </div>
+  <div class="export-bar">
+    <button id="btn-export-marked">导出标记版 PNG</button>
+    <button id="btn-export-clean">导出干净 PNG</button>
+    <button id="btn-export-json">导出疑点 JSON</button>
+  </div>
+</section>
+
+<section class="panel side">
+  <h2>逐块变换</h2>
+  <div class="row">
+    <button id="btn-reset-cells">全部复原</button>
+    <span id="square-note" class="hint"></span>
+  </div>
+  <div id="cell-grid" class="cell-grid"></div>
+
+  <h2>疑点列表</h2>
+  <div id="flag-list" class="flag-list"></div>
+
+  <h2>角点四块对照</h2>
+  <div id="corner-picker" class="corner-picker"></div>
+  <div id="corner-detail" class="corner-detail"></div>
+
+  <h2>折向 vs 正确平铺对照</h2>
+  <button id="btn-contrast">生成对照</button>
+  <div id="contrast-box" class="contrast-box"></div>
+</section>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
