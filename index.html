@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 16h6l4-10 4 20 4-14 3 4h7' fill='none' stroke='%232a78d6' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <title>回声延迟试听台</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div class="viz-root app">
+      <header class="app-header">
+        <div>
+          <h1>回声延迟试听台</h1>
+          <p class="subtitle">
+            合成信号 · 两路反射延迟叠加 · 同时间窗波形对照 · 本地运行，无外部数据
+          </p>
+        </div>
+        <button id="theme-toggle" class="btn" type="button">切换明暗</button>
+      </header>
+
+      <section class="panel">
+        <h2>1. 信号与工程</h2>
+        <div class="grid-row">
+          <div class="field">
+            <span class="field-label">合成源</span>
+            <div class="radio-row" id="source-kind"></div>
+          </div>
+          <div class="field">
+            <label class="field-label" for="sample-rate">采样率</label>
+            <select id="sample-rate"></select>
+          </div>
+          <div class="field">
+            <button id="preset-cancel" class="btn btn-accent" type="button">
+              载入 50ms 反相抵消验算预设
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>2. 通道（主声 + 两路反射）</h2>
+        <div id="channels" class="channel-grid"></div>
+      </section>
+
+      <section class="panel">
+        <h2>3. 试听窗口（波形与声音共用同一起点，尾部补静音）</h2>
+        <div class="grid-row">
+          <div class="field grow">
+            <label class="field-label" for="window-start">
+              窗口起点：<span id="window-start-readout"></span>
+            </label>
+            <input type="range" id="window-start" min="0" step="1" value="0" />
+          </div>
+          <div class="field grow">
+            <label class="field-label" for="window-length">
+              试听长度：<span id="window-length-readout"></span>
+            </label>
+            <input type="range" id="window-length" min="1" step="1" />
+          </div>
+        </div>
+        <div class="grid-row">
+          <div class="field grow">
+            <span class="field-label">跳到反射到达样点</span>
+            <div id="jump-buttons" class="radio-row"></div>
+          </div>
+          <div class="field">
+            <span class="field-label">当前光标</span>
+            <span id="cursor-readout" class="mono">—</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>4. 波形（同一时间窗）</h2>
+        <div class="legend" id="legend"></div>
+        <div class="canvas-wrap">
+          <canvas id="waveform" height="320"></canvas>
+          <div id="tooltip" class="tooltip" hidden></div>
+        </div>
+        <p class="hint">点击波形可把光标放到对应样点；虚线为各反射到达时刻。</p>
+      </section>
+
+      <section class="panel">
+        <h2>5. 试听</h2>
+        <div class="grid-row">
+          <button id="play" class="btn btn-accent" type="button">播放当前窗口</button>
+          <button id="stop" class="btn" type="button">停止</button>
+          <span id="play-readout" class="mono"></span>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>6. 预览与导出</h2>
+        <div class="grid-row">
+          <div class="field">
+            <span class="field-label">预览模式</span>
+            <div class="radio-row" id="preview-mode"></div>
+          </div>
+          <div class="field">
+            <label class="field-label" for="wav-format">导出格式</label>
+            <select id="wav-format">
+              <option value="float32">WAV 32-bit float（无损）</option>
+              <option value="pcm16">WAV 16-bit PCM</option>
+            </select>
+          </div>
+          <div class="field">
+            <button id="export" class="btn btn-accent" type="button">导出叠加音频</button>
+          </div>
+        </div>
+        <p class="hint" id="preview-note"></p>
+        <div class="readback">
+          <h3>导出文件回读核对（解码真实下载字节）</h3>
+          <div id="readback" class="muted">尚未导出。</div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>7. 页面内验算</h2>
+        <div class="grid-row">
+          <button id="run-check" class="btn" type="button">运行验算</button>
+          <span class="hint">覆盖 48kHz / 50ms 精确落点、反相抵消、同相加强、WAV 回读与时间一致性。</span>
+        </div>
+        <div id="check-results"></div>
+      </section>
+
+      <footer class="app-footer">
+        所有计算在本地完成；波形、播放与导出共用同一份窗口数组与同一份 DSP 代码。
+      </footer>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
