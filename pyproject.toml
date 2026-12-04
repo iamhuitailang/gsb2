@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lineclean"
+version = "0.1.0"
+description = "扫描线稿软抠图/去灰边本机工具：参考点软 matte、选区规则仲裁、可疑边标记、固定校准小样"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "Pillow>=10.0"]
+
+[project.scripts]
+lineclean = "lineclean.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["lineclean*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
