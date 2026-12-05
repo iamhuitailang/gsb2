@@ -1,0 +1,21 @@
+{
+  "name": "floor-marker-checker",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "微型楼层标记变换核对网页：三块可旋转/翻面/拖拽重叠的局部格图，支持格源回溯、跨拼接边标记判定与依据导出",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "e2e": "node scripts/e2e-check.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.7"
+  }
+}

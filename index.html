@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>微型楼层标记变换核对台</title>
+    <link rel="stylesheet" href="/src/ui/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <h1>微型楼层标记变换核对台</h1>
+      <div class="topbar-actions">
+        <label class="global-style">
+          标记显示样式
+          <select id="global-style">
+            <option value="native">各自原生</option>
+            <option value="badge">方框徽章</option>
+            <option value="glyph">字形箭头</option>
+          </select>
+        </label>
+        <button id="btn-report" type="button">下载核对报告 JSON</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="workspace-wrap">
+        <div class="workspace-hint">
+          拖动格图标题条移动位置；在重合区域点击可同时拾取上下两层来源。纸张型标记随图旋转，地面型保持屏幕正向。
+        </div>
+        <div id="workspace" class="workspace">
+          <svg id="board" width="900" height="760" role="img" aria-label="局部地图片工作区"></svg>
+        </div>
+      </section>
+
+      <aside class="sidebar">
+        <section class="panel" id="tile-panel">
+          <h2>格图控制</h2>
+          <div id="tile-controls"></div>
+        </section>
+
+        <section class="panel" id="inspector-panel">
+          <h2>格信息 / 来源回溯</h2>
+          <div id="inspector" class="inspector-empty">点击任意格查看原图编号、源格坐标与当时的变换</div>
+        </section>
+
+        <section class="panel" id="seam-panel">
+          <h2>跨拼接边标记判定</h2>
+          <div id="seam-list"></div>
+        </section>
+
+        <section class="panel" id="corner-panel">
+          <h2>长方片旋转回溯（需求 5）</h2>
+          <div id="corner-test"></div>
+        </section>
+      </aside>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
