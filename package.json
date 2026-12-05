@@ -1,0 +1,21 @@
+{
+  "name": "jianpu-transpose",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "本地简谱移调对照工具：分区调中心、两种移调模式、跨界延音与音域检查",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "print-export": "esbuild scripts/print-export.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/print-export.mjs && node node_modules/.cache/print-export.mjs",
+    "smoke": "node scripts/e2e-smoke.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7",
+    "vitest": "^3.0.2"
+  }
+}
