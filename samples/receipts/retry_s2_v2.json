@@ -1,0 +1,15 @@
+{
+  "sample_id": "retry-s2-v2",
+  "title": "S2 掉线后单独重试成功回执",
+  "description": "第一批 op-b1-s2 因 S2 中途掉线始终无回执，看门狗判超时失败；随后仅对 S2 发起 retry_of=op-b1-s2 的重试 op-b2-s2，此为重试的成功回执。S1/S3 的成功切换不会被重复。",
+  "delay_ms": 600,
+  "receipt": {
+    "receipt_id": "rcpt-b2-s2-001",
+    "screen_id": "S2",
+    "op_id": "op-b2-s2",
+    "version": "v2",
+    "status": "ack",
+    "reported_at": "{{NOW_ISO}}",
+    "message": "S2 重连后已切换到楼层导览 v2"
+  }
+}

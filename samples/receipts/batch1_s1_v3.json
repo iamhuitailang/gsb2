@@ -1,0 +1,15 @@
+{
+  "sample_id": "batch1-s1-v3-slow",
+  "title": "第一批交错切换：S1 慢速回执",
+  "description": "S1 对 op-b1-s1（目标 v3 周末活动版）的回执故意最晚到达（约 2.2s），期间 S1 保持锁定，重复切换被拒。",
+  "delay_ms": 2200,
+  "receipt": {
+    "receipt_id": "rcpt-b1-s1-001",
+    "screen_id": "S1",
+    "op_id": "op-b1-s1",
+    "version": "v3",
+    "status": "ack",
+    "reported_at": "{{NOW_ISO}}",
+    "message": "S1 已切换到周末活动版 v3"
+  }
+}

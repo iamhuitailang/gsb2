@@ -1,0 +1,15 @@
+{
+  "sample_id": "post-restart-s3-v1",
+  "title": "重启后补回应：S3 -> v1",
+  "description": "服务进程在 op-restart-s3（S3 -> v1）等待回执期间被杀死并重启；重启后 pending 操作仍在，用本样例补送回执，完成切换。重复回放本文件应返回 duplicate=true 且不增加任何记录。",
+  "delay_ms": 0,
+  "receipt": {
+    "receipt_id": "rcpt-restart-s3-001",
+    "screen_id": "S3",
+    "op_id": "op-restart-s3",
+    "version": "v1",
+    "status": "ack",
+    "reported_at": "{{NOW_ISO}}",
+    "message": "重启后 S3 重连并补报：已渲染欢迎画面 v1"
+  }
+}

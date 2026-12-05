@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>展厅动态指示牌 · 切换演示台</title>
+<style>
+  :root {
+    --bg:#0f1420; --panel:#182032; --panel2:#1f2a42; --line:#2c3a58;
+    --txt:#e8edf7; --muted:#93a1c0; --accent:#4f8cff; --ok:#2fbf71;
+    --warn:#f5a524; --bad:#ef5b5b; --stale:#b07cff;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;
+         background:var(--bg); color:var(--txt); font-size:14px; }
+  header { padding:18px 28px; border-bottom:1px solid var(--line);
+           display:flex; align-items:baseline; gap:16px; flex-wrap:wrap;
+           background:linear-gradient(90deg,#141c2e,#0f1420); }
+  header h1 { font-size:20px; margin:0; letter-spacing:1px; }
+  header .sub { color:var(--muted); font-size:12px; }
+  header .boot { margin-left:auto; font-family:ui-monospace,Menlo,monospace; font-size:12px; color:var(--muted); }
+  main { padding:20px 28px 60px; max-width:1280px; margin:0 auto; }
+  h2 { font-size:15px; margin:26px 0 12px; padding-left:10px; border-left:3px solid var(--accent); }
+  .grid { display:grid; gap:14px; }
+  .screens { grid-template-columns:repeat(auto-fit,minmax(360px,1fr)); }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .screen-head { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+  .screen-id { font-weight:700; font-size:16px; background:var(--panel2); border:1px solid var(--line);
+               border-radius:8px; padding:2px 10px; font-family:ui-monospace,monospace; }
+  .screen-name { font-weight:600; }
+  .screen-loc { color:var(--muted); font-size:12px; }
+  .version-badge { margin-left:auto; font-size:13px; font-weight:700; padding:4px 12px;
+                   border-radius:999px; background:#1d3a2c; color:#7ef0b4; border:1px solid #2c6b4c; }
+  .meta-row { color:var(--muted); font-size:12px; margin:6px 0 10px; word-break:break-all; }
+  .state-line { font-size:12px; margin:4px 0 10px; }
+  .badge { display:inline-block; padding:1px 8px; border-radius:999px; font-size:11px; font-weight:700; }
+  .b-pending { background:#3a2f16; color:var(--warn); border:1px solid #6b541f; }
+  .b-succeeded { background:#1d3a2c; color:var(--ok); border:1px solid #2c6b4c; }
+  .b-failed { background:#3d1f24; color:var(--bad); border:1px solid #6b2c33; }
+  .b-confirmed { background:#1d3a2c; color:var(--ok); }
+  .b-draft { background:#33301d; color:var(--warn); }
+  .b-stale { background:#2e2140; color:var(--stale); border:1px solid #4d3570; }
+  .controls { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  select, input { background:var(--panel2); color:var(--txt); border:1px solid var(--line);
+                  border-radius:8px; padding:6px 8px; font-size:13px; }
+  button { background:var(--panel2); color:var(--txt); border:1px solid var(--line);
+           border-radius:8px; padding:6px 12px; font-size:12.5px; cursor:pointer; transition:.15s; }
+  button:hover { border-color:var(--accent); color:#fff; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button.danger:hover { border-color:var(--bad); color:var(--bad); }
+  button.warn:hover { border-color:var(--warn); color:var(--warn); }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; position:sticky; top:0; background:var(--panel); }
+  .table-wrap { max-height:340px; overflow:auto; border:1px solid var(--line); border-radius:10px; }
+  .two-col { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:900px){ .two-col{grid-template-columns:1fr;} }
+  .forms { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; }
+  .muted { color:var(--muted); }
+  .toast { position:fixed; right:20px; bottom:20px; background:var(--panel2); border:1px solid var(--line);
+           border-radius:10px; padding:12px 16px; max-width:420px; font-size:13px; opacity:0;
+           transform:translateY(10px); transition:.25s; pointer-events:none; z-index:99; }
+  .toast.show { opacity:1; transform:none; }
+  .toast.err { border-color:var(--bad); }
+  .toast.ok { border-color:var(--ok); }
+  code { background:var(--panel2); padding:1px 5px; border-radius:5px; font-size:12px; }
+  .legend { color:var(--muted); font-size:12px; margin-top:8px; line-height:1.7; }
+  .cmd-count { font-family:ui-monospace,monospace; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🖥️ 展厅动态指示牌 · 切换演示台</h1>
+  <span class="sub">营业中仅允许切换到已校对确认的画面 · 回执配对 + 操作 fencing</span>
+  <span class="boot" id="boot">连接中…</span>
+</header>
+<main>
+  <h2>画面版本（校对确认）</h2>
+  <div class="panel">
+    <div class="forms">
+      <input id="newVid" placeholder="新版本 id，如 v4" size="12">
+      <input id="newName" placeholder="画面名称，如 春季活动版" size="20">
+      <button onclick="registerVersion()">登记待校对画面</button>
+      <button class="primary" onclick="confirmNew()">确认并校对通过</button>
+      <span class="muted">登记后为“待校对”，不可切换；确认后进入可选目标。</span>
+    </div>
+    <div class="table-wrap" style="max-height:220px">
+      <table>
+        <thead><tr><th>版本 id</th><th>名称</th><th>素材</th><th>校验</th><th>状态</th><th>确认时间</th><th></th></tr></thead>
+        <tbody id="versionsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <h2>三台虚拟屏幕（每 1 秒自动刷新）</h2>
+  <div class="grid screens" id="screensGrid"></div>
+  <div class="legend">
+    虚拟屏模式：<code>manual</code> 只收指令不回应（用右侧按钮推回执/回放 samples）；
+    <code>delay</code> 延迟自动 ACK；<code>error</code> 回错误；<code>offline</code> 永不回应（模拟掉线，需看门狗 / 超时接口收尾后单独重试）。
+  </div>
+
+  <h2>切换操作与回执判定</h2>
+  <div class="panel">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>操作</th><th>屏幕</th><th>目标版本</th><th>状态</th><th>重试链</th><th>创建时间</th><th>完成时间</th><th>回执判定</th></tr></thead>
+        <tbody id="opsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div>
+      <h2>回执审计（错配 / 过期 / 未知）</h2>
+      <div class="panel table-wrap"><table>
+        <thead><tr><th>时间</th><th>判定</th><th>回执</th><th>屏幕/操作</th></tr></thead>
+        <tbody id="auditBody"></tbody>
+      </table></div>
+    </div>
+    <div>
+      <h2>事件流水</h2>
+      <div class="panel table-wrap"><table>
+        <thead><tr><th>#</th><th>时间</th><th>事件</th><th>明细</th></tr></thead>
+        <tbody id="eventsBody"></tbody>
+      </table></div>
+    </div>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+let STATE = null;
+const $ = (id) => document.getElementById(id);
+
+function toast(msg, ok=true) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + (ok ? 'ok' : 'err');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.className = 'toast', 3200);
+}
+
+async function api(method, path, body) {
+  const opt = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body !== undefined) opt.body = JSON.stringify(body);
+  const r = await fetch(path, opt);
+  let data = {};
+  try { data = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(data.error ? data.error.code + ': ' + data.error.message : ('HTTP ' + r.status));
+  return data;
+}
+
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function shortTime(iso) { return iso ? iso.replace('T', ' ').slice(5, 23) : '—'; }
+function statusBadge(st) {
+  const map = { pending:['b-pending','等待回执'], succeeded:['b-succeeded','已确认'], failed:['b-failed','失败/超时'] };
+  const [cls, txt] = map[st] || ['', st];
+  return `<span class="badge ${cls}">${txt}</span>`;
+}
+
+async function registerVersion() {
+  const id = $('newVid').value.trim(), name = $('newName').value.trim();
+  if (!id) return toast('请填写版本 id', false);
+  try { await api('POST', '/api/versions', { id, name: name || id }); toast('已登记待校对版本 ' + id); refresh(); }
+  catch (e) { toast(e.message, false); }
+}
+async function confirmNew() {
+  const id = $('newVid').value.trim(), name = $('newName').value.trim();
+  if (!id) return toast('请填写版本 id', false);
+  try { await api('POST', `/api/versions/${encodeURIComponent(id)}/confirm`, { name: name || id });
+    toast('版本 ' + id + ' 已校对确认'); $('newVid').value=''; $('newName').value=''; refresh(); }
+  catch (e) { toast(e.message, false); }
+}
+async function confirmVersion(id) {
+  try { await api('POST', `/api/versions/${encodeURIComponent(id)}/confirm`, {}); toast('已确认 ' + id); refresh(); }
+  catch (e) { toast(e.message, false); }
+}
+async function switchTo(sid) {
+  const sel = document.getElementById('target-' + sid);
+  const target = sel.value;
+  try {
+    const d = await api('POST', `/api/screens/${sid}/switch`, { target_version: target });
+    toast(`${sid} 切换 ${target} 已受理：${d.operation.id}`); refresh();
+  } catch (e) { toast('切换被拒：' + e.message, false); refresh(); }
+}
+async function simReceipt(sid, kind, delayMs) {
+  try { await api('POST', `/api/sim/screens/${sid}/receipt`, { kind, delay_ms: delayMs || 0 });
+    toast(`${sid} 已发送${kind === 'ack' ? '成功' : '错误'}回执${delayMs ? '（延迟 ' + delayMs + 'ms）' : ''}`);
+    setTimeout(refresh, (delayMs || 0) + 200); refresh();
+  } catch (e) { toast('回执失败：' + e.message, false); }
+}
+async function setMode(sid, mode) {
+  const delay = mode === 'delay' ? 1500 : 0;
+  try { await api('POST', `/api/sim/screens/${sid}/mode`, { mode, delay_ms: delay });
+    toast(`${sid} 虚拟屏模式 -> ${mode}`); refresh();
+  } catch (e) { toast(e.message, false); }
+}
+async function timeoutOp(oid) {
+  try { await api('POST', `/api/operations/${oid}/timeout`, { reason: 'dashboard 手动判超时（模拟掉线看门狗）' });
+    toast('操作 ' + oid + ' 已判超时'); refresh();
+  } catch (e) { toast(e.message, false); }
+}
+
+function renderVersions(st) {
+  $('versionsBody').innerHTML = Object.values(st.versions).map(v => `
+    <tr>
+      <td><code>${esc(v.id)}</code></td>
+      <td>${esc(v.name)}</td>
+      <td class="muted">${esc(v.artwork || '')}</td>
+      <td class="muted">${esc(v.checksum || '—')}</td>
+      <td>${v.confirmed ? '<span class="badge b-confirmed">已校对确认</span>'
+                        : '<span class="badge b-draft">待校对</span>'}</td>
+      <td class="muted">${shortTime(v.confirmed_at)}</td>
+      <td>${v.confirmed ? '' : `<button onclick="confirmVersion('${v.id}')">确认</button>`}</td>
+    </tr>`).join('');
+}
+
+function renderScreens(st) {
+  const confirmed = Object.values(st.versions).filter(v => v.confirmed);
+  $('screensGrid').innerHTML = Object.values(st.screens).map(s => {
+    const active = s.active_op_id ? st.operations[s.active_op_id] : null;
+    const busy = active && active.status === 'pending';
+    const opts = confirmed.map(v => `<option value="${esc(v.id)}" ${v.id===s.actual_version?'selected':''}>${esc(v.id)} · ${esc(v.name)}</option>`).join('');
+    return `
+    <div class="panel">
+      <div class="screen-head">
+        <span class="screen-id">${esc(s.id)}</span>
+        <span>
+          <div class="screen-name">${esc(s.name)}</div>
+          <div class="screen-loc">${esc(s.location || '')}</div>
+        </span>
+        <span class="version-badge">${esc(s.actual_version)}</span>
+      </div>
+      <div class="meta-row">上次确认时间：${esc(s.last_confirmed_at || '—')}</div>
+      <div class="state-line">${busy
+          ? statusBadge('pending') + ` <code>${esc(active.id)}</code> → ${esc(active.target_version)}`
+          : statusBadge('succeeded') + ' 空闲'}</div>
+      <div class="controls">
+        <select id="target-${esc(s.id)}">${opts}</select>
+        <button class="primary" onclick="switchTo('${s.id}')">发起切换</button>
+      </div>
+      <div class="controls" style="margin-top:8px">
+        <span class="muted">模拟回执：</span>
+        <button onclick="simReceipt('${s.id}','ack',0)">成功 ACK</button>
+        <button onclick="simReceipt('${s.id}','ack',1500)">延迟1.5s ACK</button>
+        <button class="warn" onclick="simReceipt('${s.id}','error',0)">错误回执</button>
+        ${busy ? `<button class="danger" onclick="timeoutOp('${esc(active.id)}')">判超时/掉线</button>` : ''}
+      </div>
+      <div class="controls" style="margin-top:8px">
+        <span class="muted">虚拟屏模式：</span>
+        <button onclick="setMode('${s.id}','manual')">manual</button>
+        <button onclick="setMode('${s.id}','delay')">delay(1.5s)</button>
+        <button onclick="setMode('${s.id}','error')">error</button>
+        <button class="danger" onclick="setMode('${s.id}','offline')">offline</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderOps(st) {
+  const ops = Object.values(st.operations).sort((a,b) => (b.created_at||'').localeCompare(a.created_at||''));
+  $('opsBody').innerHTML = ops.slice(0, 30).map(o => {
+    const verdicts = (o.receipts||[]).map(r => `<span class="badge b-${r.verdict==='applied'?'succeeded':'failed'}">${esc(r.verdict||r.status)}</span>`).join(' ')
+      || '<span class="muted">—</span>';
+    return `<tr>
+      <td><code>${esc(o.id)}</code></td>
+      <td>${esc(o.screen_id)}</td>
+      <td>${esc(o.target_version)}</td>
+      <td>${statusBadge(o.status)}${o.error ? `<div class="muted">${esc(o.error)}</div>` : ''}</td>
+      <td class="muted">${o.retry_of ? '重试自 '+esc(o.retry_of) : (o.retried_by ? '被 '+esc(o.retried_by)+' 重试' : '—')}</td>
+      <td class="muted">${shortTime(o.created_at)}</td>
+      <td class="muted">${shortTime(o.finished_at)}</td>
+      <td>${verdicts}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="8" class="muted">暂无操作</td></tr>';
+}
+
+function renderAudit(st) {
+  const items = (st.receipt_audit || []).slice().reverse().slice(0, 30);
+  $('auditBody').innerHTML = items.map(a => `<tr>
+    <td class="muted">${shortTime(a.at)}</td>
+    <td><span class="badge b-stale">${esc(a.verdict)}</span></td>
+    <td><code>${esc(a.receipt_id || '')}</code></td>
+    <td>${esc(a.screen_id)} / <code>${esc(a.op_id)}</code></td>
+  </tr>`).join('') || '<tr><td colspan="4" class="muted">暂无被拒/过期回执</td></tr>';
+}
+
+function renderEvents(st) {
+  const evs = st.events.slice().reverse().slice(0, 40);
+  $('eventsBody').innerHTML = evs.map(e => `<tr>
+    <td class="muted">${e.seq}</td>
+    <td class="muted">${shortTime(e.at)}</td>
+    <td><code>${esc(e.type)}</code></td>
+    <td class="muted">${esc(JSON.stringify(Object.fromEntries(Object.entries(e).filter(([k])=>!['seq','at','type'].includes(k)))) )}</td>
+  </tr>`).join('');
+}
+
+async function refresh() {
+  try {
+    const st = await api('GET', '/api/state');
+    STATE = st;
+    $('boot').textContent = `boot ${st.boot_id.slice(0,8)} · boot#${st.meta.boot_count} · ${st.server_time.slice(11,19)}`;
+    renderVersions(st); renderScreens(st); renderOps(st); renderAudit(st); renderEvents(st);
+  } catch (e) {
+    $('boot').textContent = '服务连接失败：' + e.message;
+  }
+}
+refresh();
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>

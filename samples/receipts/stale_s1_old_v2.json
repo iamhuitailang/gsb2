@@ -1,0 +1,15 @@
+{
+  "sample_id": "stale-s1-old-v2",
+  "title": "过期回应②：S1 旧版本操作的迟到回执（防回滚）",
+  "description": "op-demo-delay-s1（S1 -> v2）早已成功，随后 S1 又经 op-b1-s1 切到了更新的 v3。此时一条引用旧操作、声称版本 v2 的新回执到达；若错误应用会把 S1 从 v3 带回 v2。控制服务按 op 终态 fencing 判定 stale_terminal，S1 必须保持 v3。",
+  "delay_ms": 0,
+  "receipt": {
+    "receipt_id": "rcpt-stale-demo-s1-002",
+    "screen_id": "S1",
+    "op_id": "op-demo-delay-s1",
+    "version": "v2",
+    "status": "ack",
+    "reported_at": "{{NOW_ISO}}",
+    "message": "（迟到/重发）针对旧 op-demo-delay-s1 的回执"
+  }
+}

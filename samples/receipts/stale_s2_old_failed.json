@@ -1,0 +1,15 @@
+{
+  "sample_id": "stale-s2-old-failed",
+  "title": "过期回应①：S2 失败旧操作的迟到 ACK",
+  "description": "op-b1-s2 已被看门狗判失败、重试 op-b2-s2 已成功之后，掉线的 S2 补来一条针对旧操作的 ACK。控制服务必须判定 stale_terminal 并忽略，S2 实际版本保持 v2（重试结果）。",
+  "delay_ms": 900,
+  "receipt": {
+    "receipt_id": "rcpt-stale-b1-s2-002",
+    "screen_id": "S2",
+    "op_id": "op-b1-s2",
+    "version": "v2",
+    "status": "ack",
+    "reported_at": "{{NOW_ISO}}",
+    "message": "（迟到）S2 对最早那条指令的回应"
+  }
+}

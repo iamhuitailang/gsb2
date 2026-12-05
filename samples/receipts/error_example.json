@@ -1,0 +1,15 @@
+{
+  "sample_id": "error-example",
+  "title": "错误回执样例（显示端拒绝切换）",
+  "description": "显示端明确返回 error 时，操作置为 failed 并释放屏幕锁，实际版本不变；随后可对同一屏幕单独重试。可配合 /api/sim/screens/<sid>/mode 的 error 模式使用。",
+  "delay_ms": 0,
+  "receipt": {
+    "receipt_id": "rcpt-error-example-001",
+    "screen_id": "S2",
+    "op_id": "{{OP_ID}}",
+    "version": "{{TARGET_VERSION}}",
+    "status": "error",
+    "reported_at": "{{NOW_ISO}}",
+    "message": "显示端解码器繁忙，无法加载该画面"
+  }
+}

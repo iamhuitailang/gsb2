@@ -1,0 +1,15 @@
+{
+  "sample_id": "batch2-s3-v3",
+  "title": "第二批切换：S3 从 v2 再切到 v3",
+  "description": "S3 第一批成功释放后发起的第二批切换 op-b2-s3，目标 v3；回执在第二批时序中到达。",
+  "delay_ms": 700,
+  "receipt": {
+    "receipt_id": "rcpt-b2-s3-001",
+    "screen_id": "S3",
+    "op_id": "op-b2-s3",
+    "version": "v3",
+    "status": "ack",
+    "reported_at": "{{NOW_ISO}}",
+    "message": "S3 已切换到周末活动版 v3"
+  }
+}

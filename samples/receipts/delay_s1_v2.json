@@ -1,0 +1,15 @@
+{
+  "sample_id": "delay-s1-v2",
+  "title": "S1 延迟成功回执（场景一）",
+  "description": "S1 入口主屏对 op-demo-delay-s1（目标 v2 楼层导览）的延迟 ACK。演示发起切换后先处于等待回应，回执到达才完成。",
+  "delay_ms": 1400,
+  "receipt": {
+    "receipt_id": "rcpt-demo-delay-s1-001",
+    "screen_id": "S1",
+    "op_id": "op-demo-delay-s1",
+    "version": "v2",
+    "status": "ack",
+    "reported_at": "{{NOW_ISO}}",
+    "message": "虚拟屏 S1 已渲染楼层导览画面"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "sample_id": "batch1-s3-v2-fast",
+  "title": "第一批交错切换：S3 快速回执",
+  "description": "第一批三屏并行切换中的 S3，最先回应（约 0.5s），使其尽快释放屏幕锁以开启第二批。",
+  "delay_ms": 500,
+  "receipt": {
+    "receipt_id": "rcpt-b1-s3-001",
+    "screen_id": "S3",
+    "op_id": "op-b1-s3",
+    "version": "v2",
+    "status": "ack",
+    "reported_at": "{{NOW_ISO}}",
+    "message": "S3 已切换到楼层导览 v2"
+  }
+}

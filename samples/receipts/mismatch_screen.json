@@ -1,0 +1,14 @@
+{
+  "sample_id": "mismatch-screen",
+  "title": "屏幕不匹配回执",
+  "description": "回执声称来自 S1，但 op_id=op-b1-s2 属于 S2。按规则“回执中的屏幕必须和本次操作对应”，该回执判定 screen_mismatch 被拒绝，op-b1-s2 仍保持等待，S2 版本不变。",
+  "delay_ms": 0,
+  "receipt": {
+    "receipt_id": "rcpt-mismatch-001",
+    "screen_id": "S1",
+    "op_id": "op-b1-s2",
+    "version": "v2",
+    "status": "ack",
+    "reported_at": "{{NOW_ISO}}"
+  }
+}
