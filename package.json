@@ -1,0 +1,26 @@
+{
+  "name": "lesson-plan-proof",
+  "version": "1.0.0",
+  "description": "乐团教案大字版校样页：把口头说明留白在每栏的分配算清楚",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "verify": "tsc && node dist/verify.js",
+    "smoke": "tsc && node scripts/smoke.mjs",
+    "serve": "python3 -m http.server 8080"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iamhuitailang/gsb2.git"
+  },
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/iamhuitailang/gsb2/issues"
+  },
+  "homepage": "https://github.com/iamhuitailang/gsb2#readme",
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "jsdom": "^31.0.1",
+    "typescript": "^7.0.2"
+  }
+}
