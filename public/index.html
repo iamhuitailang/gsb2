@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>旧教材分步图示核对演示</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>旧教材分步图示核对演示</h1>
+      <p class="muted">圆点 / 三角 / 短划三种版本，按学生点选分步出现。纯本地运行，数据不离开本机。</p>
+    </header>
+
+    <main>
+      <section class="panel canvas-panel">
+        <h2 id="step-title">加载中…</h2>
+        <p id="step-breadcrumb" class="breadcrumb"></p>
+        <svg id="canvas" viewBox="0 0 560 320" role="img" aria-label="分步图示画布"></svg>
+        <div class="controls">
+          <button id="btn-back" type="button">回退一步</button>
+          <button id="btn-root" type="button">返回根画面</button>
+        </div>
+        <div id="choices" class="choices"></div>
+      </section>
+
+      <section class="panel">
+        <h2>当前画面图层</h2>
+        <ul id="layer-list"></ul>
+        <h2>逐项溯源（需求1）</h2>
+        <ul id="trace-panel" class="trace"></ul>
+      </section>
+
+      <section class="panel wide">
+        <h2>同步骤异样貌 · 最短双路径对照（需求4）</h2>
+        <div id="divergence-panel"></div>
+      </section>
+
+      <section class="panel wide">
+        <h2>演示包导出与重开复现（需求5）</h2>
+        <div class="controls">
+          <button id="btn-export" type="button">导出演示包 JSON</button>
+          <button id="btn-reimport" type="button">重开并逐条复现校验</button>
+        </div>
+        <p id="verify-status" class="status"></p>
+      </section>
+    </main>
+
+    <script src="./samples/app.js"></script>
+  </body>
+</html>

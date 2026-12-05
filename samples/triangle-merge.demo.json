@@ -1,0 +1,322 @@
+{
+  "packageFormat": "lecture-steps-demo",
+  "formatVersion": 1,
+  "exportedAt": "2026-12-05T16:43:25.321Z",
+  "deck": {
+    "schemaVersion": 1,
+    "id": "deck-sample-textbook",
+    "title": "旧教材分步图示核对样例",
+    "pages": [
+      {
+        "id": "p1-main",
+        "title": "第42页 图3-7：圆点 / 三角 / 短划分步图",
+        "baseLayerItemIds": [
+          "i-dot-base"
+        ],
+        "steps": [
+          {
+            "id": "s0-root",
+            "parentId": null,
+            "title": "初始画面（仅基础圆点）",
+            "branchId": null
+          },
+          {
+            "id": "s1-triangle",
+            "parentId": "s0-root",
+            "title": "共同步骤：三角出现",
+            "branchId": null
+          },
+          {
+            "id": "s2-a-dot",
+            "parentId": "s1-triangle",
+            "title": "路线A：再添一个圆点",
+            "branchId": "branch-a"
+          },
+          {
+            "id": "s3-b-dash",
+            "parentId": "s1-triangle",
+            "title": "路线B：出现短划",
+            "branchId": "branch-b"
+          },
+          {
+            "id": "s4-merge",
+            "parentId": "s2-a-dot",
+            "title": "会合步骤：三角保留或隐藏",
+            "branchId": null
+          }
+        ],
+        "edges": [
+          {
+            "id": "e01",
+            "from": "s0-root",
+            "to": "s1-triangle",
+            "label": "点选“显示三角”",
+            "effects": [
+              {
+                "itemId": "i-triangle",
+                "op": "show",
+                "scope": "inherited"
+              }
+            ]
+          },
+          {
+            "id": "e12",
+            "from": "s1-triangle",
+            "to": "s2-a-dot",
+            "label": "点选路线A：圆点",
+            "effects": [
+              {
+                "itemId": "i-dot-a",
+                "op": "show",
+                "scope": "branch"
+              }
+            ]
+          },
+          {
+            "id": "e13",
+            "from": "s1-triangle",
+            "to": "s3-b-dash",
+            "label": "点选路线B：短划",
+            "effects": [
+              {
+                "itemId": "i-dash-b",
+                "op": "show",
+                "scope": "branch"
+              }
+            ]
+          },
+          {
+            "id": "e24",
+            "from": "s2-a-dot",
+            "to": "s4-merge",
+            "label": "沿路线A会合（保留三角）",
+            "effects": []
+          },
+          {
+            "id": "e34",
+            "from": "s3-b-dash",
+            "to": "s4-merge",
+            "label": "沿路线B会合（隐藏三角）",
+            "effects": [
+              {
+                "itemId": "i-triangle",
+                "op": "hide",
+                "scope": "inherited"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p2-reference",
+        "title": "第43页 图3-8：引用上一页三角的练习页",
+        "baseLayerItemIds": [
+          "i-dot-p2",
+          "i-dash-p2"
+        ],
+        "referencedItemIds": [
+          "i-triangle"
+        ],
+        "steps": [
+          {
+            "id": "r0-root",
+            "parentId": null,
+            "title": "练习页初始画面",
+            "branchId": null
+          },
+          {
+            "id": "r1-show-ref",
+            "parentId": "r0-root",
+            "title": "参考上一页，显示三角",
+            "branchId": null
+          }
+        ],
+        "edges": [
+          {
+            "id": "er01",
+            "from": "r0-root",
+            "to": "r1-show-ref",
+            "label": "点选“引用三角”",
+            "effects": [
+              {
+                "itemId": "i-triangle",
+                "op": "show",
+                "scope": "inherited"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "items": [
+      {
+        "id": "i-dot-base",
+        "shape": "dot",
+        "x": 120,
+        "y": 200,
+        "homePageId": "p1-main",
+        "source": {
+          "book": "《几何旧教材·上册》",
+          "page": 42,
+          "figure": "图3-7",
+          "note": "基础图层圆点，页面载入即显示"
+        },
+        "label": "基础圆点"
+      },
+      {
+        "id": "i-triangle",
+        "shape": "triangle",
+        "x": 260,
+        "y": 140,
+        "homePageId": "p1-main",
+        "source": {
+          "book": "《几何旧教材·上册》",
+          "page": 42,
+          "figure": "图3-7",
+          "note": "第一步出现的三角，两路继承状态不同"
+        },
+        "label": "三角"
+      },
+      {
+        "id": "i-dot-a",
+        "shape": "dot",
+        "x": 380,
+        "y": 200,
+        "homePageId": "p1-main",
+        "source": {
+          "book": "《几何旧教材·上册》",
+          "page": 42,
+          "figure": "图3-7",
+          "note": "路线A分支圆点，仅属于路线A"
+        },
+        "label": "A路圆点"
+      },
+      {
+        "id": "i-dash-b",
+        "shape": "dash",
+        "x": 380,
+        "y": 260,
+        "homePageId": "p1-main",
+        "source": {
+          "book": "《几何旧教材·上册》",
+          "page": 42,
+          "figure": "图3-7",
+          "note": "路线B分支短划，仅属于路线B"
+        },
+        "label": "B路短划"
+      },
+      {
+        "id": "i-dot-p2",
+        "shape": "dot",
+        "x": 160,
+        "y": 180,
+        "homePageId": "p2-reference",
+        "source": {
+          "book": "《几何旧教材·上册》",
+          "page": 42,
+          "figure": "图3-8",
+          "note": "练习页自带圆点"
+        }
+      },
+      {
+        "id": "i-dash-p2",
+        "shape": "dash",
+        "x": 300,
+        "y": 180,
+        "homePageId": "p2-reference",
+        "source": {
+          "book": "《几何旧教材·上册》",
+          "page": 42,
+          "figure": "图3-8",
+          "note": "练习页自带短划"
+        }
+      }
+    ]
+  },
+  "replays": [
+    {
+      "pageId": "p1-main",
+      "paths": [
+        {
+          "name": "点选“显示三角” → 点选路线A：圆点 → 沿路线A会合（保留三角）",
+          "edgeIds": [
+            "e01",
+            "e12",
+            "e24"
+          ],
+          "prerequisiteItemIds": [
+            "i-dot-base"
+          ],
+          "expectedVisibleItemIds": [
+            "i-dot-base",
+            "i-triangle"
+          ]
+        },
+        {
+          "name": "点选“显示三角” → 点选路线B：短划 → 沿路线B会合（隐藏三角）",
+          "edgeIds": [
+            "e01",
+            "e13",
+            "e34"
+          ],
+          "prerequisiteItemIds": [
+            "i-dot-base"
+          ],
+          "expectedVisibleItemIds": [
+            "i-dot-base"
+          ]
+        },
+        {
+          "name": "最短对照路线A",
+          "edgeIds": [
+            "e01",
+            "e12",
+            "e24"
+          ],
+          "prerequisiteItemIds": [
+            "i-dot-base"
+          ],
+          "expectedVisibleItemIds": [
+            "i-dot-base",
+            "i-triangle"
+          ]
+        },
+        {
+          "name": "最短对照路线B",
+          "edgeIds": [
+            "e01",
+            "e13",
+            "e34"
+          ],
+          "prerequisiteItemIds": [
+            "i-dot-base"
+          ],
+          "expectedVisibleItemIds": [
+            "i-dot-base"
+          ]
+        }
+      ]
+    },
+    {
+      "pageId": "p2-reference",
+      "paths": [
+        {
+          "name": "点选“引用三角”",
+          "edgeIds": [
+            "er01"
+          ],
+          "prerequisiteItemIds": [
+            "i-dash-p2",
+            "i-dot-p2"
+          ],
+          "expectedVisibleItemIds": [
+            "i-dash-p2",
+            "i-dot-p2",
+            "i-triangle"
+          ]
+        }
+      ]
+    }
+  ],
+  "checksum": "bf4751f6"
+}
