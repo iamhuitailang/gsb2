@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>屋面瓦波形贴合分析（截面接线讨论）</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>屋面瓦两排波形 · 贴合 / 穿入 / 间隙分析</h1>
+      <p class="sub">只讨论二维截面折线与接线，不做三维施工。坐标一律按共享长尺计；翻面仅做水平镜像，不反转 x 方向。</p>
+      <div id="selfcheck" class="selfcheck">自检中…</div>
+    </header>
+
+    <main>
+      <section class="canvas-card">
+        <div id="stats" class="stats"></div>
+        <svg id="svg" viewBox="0 0 1080 460" width="100%" role="img" aria-label="两排波形与贴合区间"></svg>
+        <div class="toolbar">
+          <button id="btn-boundary">载入边界测试小样（波距 4 / 6，峰落谷，正好贴合不穿过）</button>
+          <button id="btn-reset">复位默认</button>
+          <button id="btn-autolift">自动定 lift 到恰好贴合</button>
+          <button id="btn-search">固定搭接点搜索错位</button>
+          <button id="btn-csv">导出区间表 CSV</button>
+          <button id="btn-json">导出 JSON</button>
+        </div>
+      </section>
+
+      <section class="panels">
+        <div id="panel-a" class="panel"></div>
+        <div id="panel-b" class="panel"></div>
+        <div id="panel-overlap" class="panel wide"></div>
+      </section>
+
+      <section class="canvas-card">
+        <h3>固定点约束下的并列错位方案</h3>
+        <div id="candidates"><p class="muted">点击“固定搭接点搜索错位”后在此列出方案及各自最深冲突位置。</p></div>
+      </section>
+
+      <section class="canvas-card">
+        <h3>共享水平尺区间表</h3>
+        <div id="seg-table"></div>
+        <p class="note">间隙约定：正值 = 留有间隙，0 = 正好贴合，负值 = 相碰穿入（绝对值即穿深）。切换厚度或容差后区间立即重算。</p>
+      </section>
+    </main>
+
+    <script type="module" src="dist/bundle.js"></script>
+  </body>
+</html>

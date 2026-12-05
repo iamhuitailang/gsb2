@@ -1,0 +1,36 @@
+{
+  "name": "roofing-tile-contact",
+  "version": "1.0.0",
+  "description": "屋面瓦两排波形截面贴合 / 穿入 / 间隙的二维接线分析网页（TypeScript）",
+  "main": "index.js",
+  "scripts": {
+    "build": "esbuild src/main.ts --bundle --format=esm --outfile=dist/bundle.js",
+    "typecheck": "tsc --noEmit",
+    "test": "esbuild tests/test-geometry.ts --bundle --platform=node --format=esm --outfile=dist/test.mjs && node dist/test.mjs",
+    "serve": "python3 -m http.server 8231",
+    "smoke": "npm run build && node tests/smoke.mts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iamhuitailang/gsb2.git"
+  },
+  "keywords": [
+    "roofing-tile",
+    "corrugated",
+    "contact-analysis",
+    "typescript",
+    "svg"
+  ],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/iamhuitailang/gsb2/issues"
+  },
+  "homepage": "https://github.com/iamhuitailang/gsb2#readme",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "^1.65.2",
+    "typescript": "^7.0.2"
+  }
+}
