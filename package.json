@@ -1,0 +1,17 @@
+{
+  "name": "handout-print-preview",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "网页内可打印讲义预览：手工分页、保留规则、拖线重排与打印视图完整性自检",
+  "scripts": {
+    "test": "node tests/layout.test.js && node tests/scheduler.test.js && node tests/e2e.test.js",
+    "test:unit": "node tests/layout.test.js && node tests/scheduler.test.js",
+    "test:e2e": "node tests/e2e.test.js",
+    "screenshot": "node tests/screenshot.mjs",
+    "serve": "python3 -m http.server 8080"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

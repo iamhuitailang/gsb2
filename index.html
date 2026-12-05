@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>讲义打印预览 · 手工分页工作台</title>
+<link rel="stylesheet" href="src/ui/styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <strong>讲义打印预览</strong>
+    <span class="sub">手工分页工作台 · 短文 / 图框 / 小测题</span>
+  </div>
+  <div class="top-actions">
+    <span id="reflowBadge" class="reflow-badge" hidden>正在重排…</span>
+    <span id="integrityBadge" class="integrity-badge" title="内容完整性自检：每个块在所有页面中恰好出现一次">完整性：—</span>
+    <button id="undoBtn" class="btn" disabled title="撤销最近一次分页/保留编辑 (Ctrl+Z)">↶ 撤销</button>
+    <button id="printBtn" class="btn btn-primary" title="导出打印视图并调用浏览器打印">🖨 导出打印视图</button>
+  </div>
+</header>
+
+<main class="workspace">
+  <!-- 左侧控制面板 -->
+  <aside class="panel" id="controlPanel">
+    <section class="panel-section">
+      <h3>纸张</h3>
+      <label class="field">
+        <span>纸张大小</span>
+        <select id="paperSize"></select>
+      </label>
+      <label class="field">
+        <span>方向</span>
+        <select id="orientation">
+          <option value="portrait">纵向</option>
+          <option value="landscape">横向</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>缩放预览</span>
+        <input type="range" id="zoom" min="0.35" max="1" step="0.05" value="0.65" />
+        <em id="zoomVal">65%</em>
+      </label>
+    </section>
+
+    <section class="panel-section">
+      <h3>页边距 (mm)</h3>
+      <label class="field">
+        <span>边距预设</span>
+        <select id="marginPreset"></select>
+      </label>
+      <div class="margin-grid">
+        <label>上<input type="number" id="marginTop" min="0" max="60" step="1" /></label>
+        <label>下<input type="number" id="marginBottom" min="0" max="60" step="1" /></label>
+        <label>左<input type="number" id="marginLeft" min="0" max="60" step="1" /></label>
+        <label>右<input type="number" id="marginRight" min="0" max="60" step="1" /></label>
+      </div>
+    </section>
+
+    <section class="panel-section">
+      <h3>显示</h3>
+      <label class="check"><input type="checkbox" id="showMargins" checked /> 页边线与边距标注</label>
+      <label class="check"><input type="checkbox" id="showGuides" checked /> 段落占用与块信息</label>
+      <label class="check"><input type="checkbox" id="showBreakMarks" checked /> 手工分页标记</label>
+    </section>
+
+    <section class="panel-section conflict-section">
+      <h3>规则诊断 <span id="conflictCount" class="count-pill">0</span></h3>
+      <ul id="conflictList" class="conflict-list">
+        <li class="empty">暂无冲突，所有保留与分页规则均可兼顾。</li>
+      </ul>
+    </section>
+
+    <section class="panel-section">
+      <h3>操作说明</h3>
+      <ol class="help-list">
+        <li>悬停任意段落，用工具条切换「与下段同页」或「强制分页」。</li>
+        <li>拖动段落之间的<strong>分割线手柄</strong>，可把指定段落挪到下一页，后续页自动重排。</li>
+        <li>重排在后台分块进行，不抢夺当前输入焦点；按 <kbd>Esc</kbd> 可取消拖线。</li>
+        <li>调整纸张/页边距后，分页意图按块 ID 保留；失效的分页会在诊断面板说明位置与原因。</li>
+      </ol>
+      <button id="resetBtn" class="btn btn-ghost">恢复样例初始状态</button>
+    </section>
+  </aside>
+
+  <!-- 右侧分页预览 -->
+  <section class="pages-area" id="pagesArea">
+    <div id="pagesScroll" class="pages-scroll">
+      <div id="pageStack" class="page-stack"></div>
+    </div>
+  </section>
+</main>
+
+<!-- 隐藏测量容器：使用与纸面完全一致的内容宽度与排版样式 -->
+<div id="measureHost" class="measure-host" aria-hidden="true"></div>
+
+<div id="dragGhost" class="drag-ghost" hidden>
+  <span class="drag-ghost-line"></span>
+  <span class="drag-ghost-label">在此处分页</span>
+</div>
+
+<script type="module" src="src/ui/app.js"></script>
+</body>
+</html>
