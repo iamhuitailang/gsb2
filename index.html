@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>排练录音缺口背景填补练习</title>
+  </head>
+  <body>
+    <div id="app" class="viz-root">
+      <header class="page-header">
+        <div>
+          <h1>排练录音缺口背景填补练习</h1>
+          <p class="subtitle">本地合成音频 · 背景取样 · 等功率渐变 · 客观校验，全部在浏览器内完成</p>
+        </div>
+        <div class="header-actions">
+          <button id="theme-toggle" class="btn btn-ghost" type="button">切换深色</button>
+        </div>
+      </header>
+
+      <section class="panel" id="panel-candidates">
+        <div class="panel-head">
+          <h2>1 · 背景候选段比较</h2>
+          <p class="hint">两段安静背景中，有一段含不应复制的事件。先运行检测再选源。</p>
+        </div>
+        <div class="candidate-grid" id="candidate-grid"></div>
+        <div class="panel-actions">
+          <button id="run-detection" class="btn btn-primary" type="button">运行事件检测</button>
+          <span id="detection-summary" class="badge-row"></span>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-gap">
+        <div class="panel-head">
+          <h2>2 · 指定缺口与背景取样</h2>
+          <p class="hint">缺口时长在成品中原样保留，用背景填满；缺口之外的样点逐帧保留，声音不会随剪切移动。</p>
+        </div>
+        <div class="controls-grid" id="gap-controls"></div>
+        <div class="waveform-block">
+          <div class="waveform-title">主示例波形（阴影为缺口，三角为脉冲，菱形为隐藏事件）</div>
+          <canvas id="main-waveform" class="waveform"></canvas>
+          <div class="waveform-hint" id="main-waveform-hint"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-seams">
+        <div class="panel-head">
+          <h2>3 · 接缝指标与两种渐变试听</h2>
+          <p class="hint">比较接入前后的音量与低/高频带差；长渐变若覆盖邻近短脉冲会明确报警。</p>
+        </div>
+        <div id="seam-content"></div>
+      </section>
+
+      <section class="panel" id="panel-compare">
+        <div class="panel-head">
+          <h2>4 · 两次填补并排对照</h2>
+          <p class="hint">区分源样段、实际复制片段与混合时段；改动参数后旧结果立即标记过期。</p>
+        </div>
+        <div class="compare-grid" id="compare-grid"></div>
+      </section>
+
+      <section class="panel" id="panel-verify">
+        <div class="panel-head">
+          <h2>5 · 1kHz 小样客观校验</h2>
+          <p class="hint">固定 1kHz 底声加脉冲：验证缺口填好、原脉冲仍在原时刻、接缝无爆音。</p>
+        </div>
+        <div class="waveform-block">
+          <canvas id="verify-waveform" class="waveform"></canvas>
+        </div>
+        <div class="panel-actions">
+          <button id="run-verify" class="btn btn-primary" type="button">运行客观校验</button>
+        </div>
+        <div id="verify-content"></div>
+      </section>
+
+      <section class="panel" id="panel-export">
+        <div class="panel-head">
+          <h2>6 · 导出</h2>
+          <p class="hint">另存成品 WAV、接缝/分段元数据 JSON，以及各段样点 CSV。</p>
+        </div>
+        <div class="panel-actions" id="export-actions"></div>
+      </section>
+
+      <footer class="page-footer">
+        <span>采样率 22050 Hz · 单声道 · 确定性合成（同种子结果可复现）</span>
+      </footer>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
