@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小剧场词板 · 自动滚动与手动接管试用</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">🎭</span>
+      <div class="brand-text">
+        <strong>小剧场词板</strong>
+        <small>短文本 · 自动滚动 · 手动接管 · 临时跳段</small>
+      </div>
+    </div>
+    <nav class="script-tabs" id="scriptTabs" aria-label="选择剧本"></nav>
+    <div class="top-actions">
+      <button class="btn btn-ghost" id="btnCustom" type="button">＋ 载入自定义短文本</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- 左：舞台词板 -->
+    <main class="stage-column">
+      <section class="control-strip" aria-label="显示与计时设置">
+        <div class="chip-group" id="roleChips" role="group" aria-label="按角色过滤"></div>
+        <div class="slider-group">
+          <label class="slider-field">
+            <span>每句停留 <b id="dwellVal">3.0s</b></span>
+            <input type="range" id="dwellRange" min="1" max="10" step="0.5" value="3" />
+          </label>
+          <label class="slider-field">
+            <span>字幕字号 <b id="fontVal">24px</b></span>
+            <input type="range" id="fontRange" min="18" max="44" step="1" value="24" />
+          </label>
+          <label class="slider-field">
+            <span>字间距/行距 <b id="spaceVal">1.7</b></span>
+            <input type="range" id="spaceRange" min="1.3" max="2.4" step="0.1" value="1.7" />
+          </label>
+          <label class="slider-field select-field">
+            <span>切后台策略</span>
+            <select id="bgPolicy">
+              <option value="pause">后台暂停 · 回前台恢复</option>
+              <option value="continue">后台连续 · 回来补推进</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section class="board" id="board" aria-label="台词词板">
+        <div class="board-topline">
+          <div class="board-title">
+            <h1 id="hudScriptTitle">《雨夜来信》</h1>
+            <span class="board-sub" id="hudScriptSub"></span>
+          </div>
+          <div class="board-badges">
+            <span class="badge" id="hudRoleBadge">全部角色</span>
+            <span class="badge badge-state" id="hudStateBadge">已暂停</span>
+          </div>
+        </div>
+
+        <div class="stage-scroll" id="stageScroll">
+          <ol class="script-list" id="scriptList"></ol>
+          <div class="board-end" id="boardEnd" hidden>—— 本轮剧本结束 ——</div>
+        </div>
+
+        <div class="board-bottomline">
+          <div class="progress-track" aria-hidden="true">
+            <div class="progress-bar" id="progressBar"></div>
+          </div>
+          <div class="board-meta">
+            <span id="progressText">第 1 / 8 句</span>
+            <span class="countdown" id="countdownText">下次自动移动 —</span>
+          </div>
+        </div>
+      </section>
+
+      <p class="shortcut-hint">
+        快捷键：<kbd>空格</kbd> 播放 / 暂停　<kbd>←</kbd> <kbd>→</kbd> 上一句 / 下一句　·
+        点击任意台词即手动接管，自动计时从该句重新起算
+      </p>
+    </main>
+
+    <!-- 右：控制台 + 演示台 + 记录 -->
+    <aside class="side">
+      <section class="panel">
+        <h2>播放控制</h2>
+        <div class="btn-row">
+          <button class="btn" id="btnPrev" type="button" title="上一句（←）">⏮ 上一句</button>
+          <button class="btn btn-primary" id="btnPlay" type="button">▶ 播放</button>
+          <button class="btn" id="btnNext" type="button" title="下一句（→）">下一句 ⏭</button>
+        </div>
+        <label class="jump-field">
+          <span>跳到句子</span>
+          <select id="jumpSelect" aria-label="跳到指定句子"></select>
+        </label>
+        <div class="background-sim">
+          <button class="btn btn-mini" id="btnSimHide" type="button">模拟切后台</button>
+          <button class="btn btn-mini" id="btnSimShow" type="button">模拟回前台</button>
+          <button class="btn btn-mini" id="btnSimResize" type="button">模拟窗口变窄</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>本轮临时跳过 <span class="panel-tag">不改原顺序</span></h2>
+        <div class="btn-row wrap">
+          <button class="btn" id="btnSkipCurrent" type="button">🚫 标记 / 取消当前句跳过</button>
+          <button class="btn" id="btnRangeMode" type="button">↔ 区间标记：点选起止句</button>
+          <button class="btn btn-ghost" id="btnClearSkip" type="button">清空跳过 · 新一轮</button>
+        </div>
+        <p class="skip-info" id="skipInfo">尚未标记跳过句子。</p>
+        <p class="range-hint" id="rangeHint" hidden>
+          区间标记中：请先点击区间的<b>第一句</b>，再点击<b>最后一句</b>（按剧本原顺序）。
+          <button class="link-btn" id="btnRangeCancel" type="button">取消</button>
+        </p>
+      </section>
+
+      <section class="panel demo-panel">
+        <h2>固定节拍演示 <span class="panel-tag">1 拍 = 1 秒</span></h2>
+        <div class="btn-row wrap">
+          <button class="btn btn-primary" id="btnDemoStart" type="button">▶ 开始演示</button>
+          <button class="btn" id="btnDemoStep" type="button">单拍 +1s</button>
+          <button class="btn" id="btnDemoPause" type="button">暂停节拍</button>
+          <button class="btn btn-ghost" id="btnDemoReset" type="button">重置</button>
+        </div>
+        <div class="demo-hud" id="demoHud">节拍未开始 · 点击「开始演示」查看完整脚本</div>
+        <ol class="scenario-list" id="scenarioList"></ol>
+      </section>
+
+      <section class="panel log-panel">
+        <div class="log-head">
+          <h2>逐步记录 <span class="panel-tag">当前句 · 下次触发</span></h2>
+          <button class="btn btn-mini" id="btnLogClear" type="button">清空</button>
+        </div>
+        <div class="log-table-wrap">
+          <table class="log-table">
+            <thead>
+              <tr><th>#</th><th>节拍</th><th>事件</th><th>当前句</th><th>下次触发</th></tr>
+            </thead>
+            <tbody id="logBody">
+              <tr class="log-empty"><td colspan="5">操作或演示开始后，这里会逐步显示当前句与下一次触发时间。</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- 自定义文本弹窗 -->
+  <div class="modal" id="customModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="customTitle">
+      <h3 id="customTitle">载入自定义短文本</h3>
+      <p class="muted">每行一句，格式为「角色：台词」；没有角色名的行自动归为「旁白」。</p>
+      <textarea id="customText" rows="8" spellcheck="false"
+        placeholder="林晚：雨下了一整夜，信箱里还是没有你的信。&#10;陈默：我在车站等了三个小时。&#10;旁白：街角的灯亮着。"></textarea>
+      <div class="btn-row">
+        <button class="btn" id="customCancel" type="button">取消</button>
+        <button class="btn btn-primary" id="customLoad" type="button">载入词板</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/demo.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
