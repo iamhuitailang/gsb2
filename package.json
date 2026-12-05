@@ -1,0 +1,19 @@
+{
+  "name": "symbol-flag-knot-panel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "符号旗绳结动作记号与系点关系演练面板（纯规则引擎，不控制装置）",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.test.json",
+    "build": "tsc",
+    "test": "node --import tsx/esm --test test/*.test.ts",
+    "demo": "node --import tsx/esm src/main.ts",
+    "panel": "npm run build && node -e \"console.log('打开 public/index.html 即可（已编译到 dist/web/panel.js）')\""
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

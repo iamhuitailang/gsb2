@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>smoke</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main>
+      <div class="grid">
+        <section class="card span2"><h2>① 杆与环</h2><div id="poles"></div></section>
+        <section class="card"><h2>② 绳</h2><div id="ropeStatus"></div></section>
+        <section class="card">
+          <h2>③ 录入</h2>
+          <select id="f-type">
+            <option value="pickup">pickup</option>
+            <option value="pass">pass</option>
+            <option value="tie">tie</option>
+            <option value="loosen">loosen</option>
+          </select>
+          <select id="f-rope"><option>R1</option><option>R2</option></select>
+          <select id="f-end"><option>A</option><option>B</option></select>
+          <select id="f-pole"><option>P1</option><option>P2</option><option>P3</option></select>
+          <input id="f-ring" type="number" value="1" />
+          <button id="btn-add">add</button>
+          <button id="btn-reset">reset</button>
+          <button id="btn-amend">amend</button>
+          <button id="btn-exit-amend">exit</button>
+          <button id="btn-restore">restore</button>
+          <button id="btn-bundle">bundle</button>
+          <div id="messages"></div>
+        </section>
+        <section class="card">
+          <h2>④ 样例</h2>
+          <button id="btn-sample-pass">pass</button>
+          <button id="btn-sample-lock">lock</button>
+          <button id="btn-sample-seg">seg</button>
+          <button id="btn-sample-macro">macro</button>
+          <button id="btn-sample-precheck">precheck</button>
+        </section>
+        <section class="card span2"><h2>⑤ 步骤</h2><div id="steps"></div></section>
+      </div>
+    </main>
+    <script type="module" src="../dist/web/bootstrap.js"></script>
+    <script src="./smoke.js"></script>
+  </body>
+</html>

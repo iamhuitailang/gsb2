@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>符号旗绳结记号演练面板</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>符号旗绳结记号演练面板</h1>
+      <p class="sub">
+        纯规则推演：拿起 / 过孔 / 系紧 / 放松。一个环只有一个锁紧位，过孔借道不占锁位。
+        面板不连接、不控制任何真实装置。
+      </p>
+    </header>
+
+    <main>
+      <div class="grid">
+        <section class="card span2">
+          <h2>① 杆与环（点击任意环可查锁位与借道者）</h2>
+          <div id="poles" class="poles"></div>
+        </section>
+
+        <section class="card">
+          <h2>② 绳长与手持</h2>
+          <div id="ropeStatus"></div>
+        </section>
+
+        <section class="card">
+          <h2>③ 录入动作</h2>
+          <div class="form">
+            <label>动作
+              <select id="f-type">
+                <option value="pickup">拿起 pickup</option>
+                <option value="pass">过孔 pass（借道）</option>
+                <option value="tie">系紧 tie（占锁紧位）</option>
+                <option value="loosen">放松 loosen（让锁紧位）</option>
+              </select>
+            </label>
+            <label>绳
+              <select id="f-rope">
+                <option value="R1">R1 长绳</option>
+                <option value="R2">R2 短绳</option>
+              </select>
+            </label>
+            <label>绳端
+              <select id="f-end">
+                <option value="A">A 端</option>
+                <option value="B">B 端</option>
+              </select>
+            </label>
+            <label>杆
+              <select id="f-pole">
+                <option>P1</option>
+                <option>P2</option>
+                <option>P3</option>
+              </select>
+            </label>
+            <label>环号
+              <input id="f-ring" type="number" min="1" max="4" value="1" />
+            </label>
+            <div class="btn-row">
+              <button id="btn-add" class="primary">追加这一步</button>
+              <button id="btn-reset">清空重来</button>
+            </div>
+          </div>
+          <div class="btn-row wrap">
+            <button id="btn-amend">中间改端重放</button>
+            <button id="btn-exit-amend">退出改端视图</button>
+            <button id="btn-restore">查历史剩余绳长</button>
+            <button id="btn-bundle">打包到另一根杆试用</button>
+          </div>
+          <div id="messages"></div>
+        </section>
+
+        <section class="card">
+          <h2>④ 内置样例（规则驱动，无装置控制）</h2>
+          <div class="btn-row wrap">
+            <button id="btn-sample-pass">借道 vs 真占位</button>
+            <button id="btn-sample-lock">锁紧位冲突</button>
+            <button id="btn-sample-seg">同段绳被两处同时使用</button>
+            <button id="btn-sample-macro">打包跨杆复用</button>
+            <button id="btn-sample-precheck">编号不匹配/绳不够长</button>
+          </div>
+          <ul class="legend">
+            <li><span class="chip lock">🔒 锁位</span> 环上唯一的锁紧位，同一时刻只属于一根绳的一个端。</li>
+            <li><span class="chip pass">借道</span> 路径穿过该环但不占锁位，可与锁位并存，随时可查是谁在用。</li>
+            <li><span class="ok">✓</span> 规则通过；<span class="bad">✗</span> 被规则拦下，从第一次出错停下。</li>
+          </ul>
+        </section>
+
+        <section class="card span2">
+          <h2>⑤ 步骤记号串（展开看每步动作前 / 动作后的系点关系）</h2>
+          <div id="steps"></div>
+        </section>
+      </div>
+    </main>
+
+    <footer>所有判定来自 src/domain 下的规则引擎与历史快照，网页只做呈现。</footer>
+    <script type="module" src="../dist/web/bootstrap.js"></script>
+  </body>
+</html>
