@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>谱词对应 · 合唱两声部</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="app-head">
+    <h1>谱词对应 · 合唱两声部（拍格 + 简谱音高）</h1>
+    <p>歌词锚定在音上而非位置：插入 / 删除 / 移动拍格后词跟音走。共享歌词两声部可各自对齐，缺字显式留空，不互相代填。</p>
+  </header>
+
+  <div class="toolbar">
+    <div class="group">
+      <span class="label">排场显示</span>
+      <button data-filter="all" class="filter-btn active">全部</button>
+      <button data-filter="tutti" class="filter-btn">齐唱</button>
+      <button data-filter="soloA" class="filter-btn">甲独唱</button>
+      <button data-filter="soloB" class="filter-btn">乙独唱</button>
+    </div>
+    <div class="group">
+      <button id="btnUndo" title="撤销上一步操作">↶ 撤销</button>
+      <button id="btnReset" class="primary">恢复固定样例</button>
+    </div>
+    <div class="group">
+      <button id="btnDemoReq5" title="固定样例：删掉甲部第4拍，验证「吹」仍可从第3拍找回">演示要求5：删甲部第4拍</button>
+      <button id="btnDemoMove" title="把甲部尾段移走，检查共享连线仍在">演示移动后段</button>
+    </div>
+  </div>
+
+  <div id="moveBanner">
+    <span>移动模式：已选 <b id="moveFrom"></b>，再点目标位置的拍格即把整段（含歌词与共享关系）移到它前面，</span>
+    <button id="btnCancelMove">取消移动</button>
+  </div>
+
+  <div class="legend">
+    <span class="item"><span class="swatch arr-tutti"></span>齐唱</span>
+    <span class="item"><span class="swatch arr-soloA"></span>甲独唱</span>
+    <span class="item"><span class="swatch arr-soloB"></span>乙独唱</span>
+    <span class="item">实线框＝共享歌词　灰框＝本声部私字　红虚线框＝空缺（不会用另一声部的字代填）</span>
+  </div>
+
+  <main id="main"></main>
+  <aside class="info-panel" id="infoPanel" hidden></aside>
+
+  <script src="js/model.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
