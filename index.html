@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>读数板刻度反推 · 课堂实验</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div>
+    <h1>读数板刻度反推</h1>
+    <p class="subtitle">示值模型 <code>y = c + a·x₁ + b·x₂</code>，其中 <b>c</b> 为固定偏移量，<b>a</b> 为主口倍率，<b>b</b> 为辅助口倍率。用已知读数反推板上的刻度；数据不够时只报告能确定的部分。</p>
+  </div>
+  <div class="topbar-actions">
+    <button id="btn-reset" class="btn btn-ghost" type="button">恢复课堂示例</button>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- 左栏: 数据录入与样本管理 -->
+  <section class="col col-left">
+    <div class="card">
+      <h2>① 录入一组标准示值</h2>
+      <form id="entry-form" class="entry-form">
+        <div class="field">
+          <label for="in-x1">主口原读数 x₁</label>
+          <input id="in-x1" type="number" step="any" required inputmode="decimal">
+        </div>
+        <div class="field">
+          <label for="in-x2">辅助口原读数 x₂</label>
+          <input id="in-x2" type="number" step="any" required inputmode="decimal">
+        </div>
+        <div class="field">
+          <label for="in-y">标准示值 y</label>
+          <input id="in-y" type="number" step="any" required inputmode="decimal">
+        </div>
+        <div class="field field-wide">
+          <label>用于哪些板</label>
+          <div class="checkbox-row">
+            <label class="check"><input type="checkbox" id="in-boardA" checked> A 板</label>
+            <label class="check"><input type="checkbox" id="in-boardB" checked> B 板</label>
+            <label class="check"><input type="checkbox" id="in-holdout"> 留作复测（不参与校准）</label>
+          </div>
+        </div>
+        <div class="field field-wide">
+          <button type="submit" class="btn btn-primary">添加样本</button>
+          <span id="entry-error" class="form-error" role="alert"></span>
+        </div>
+      </form>
+      <p class="hint" id="entry-constraint-hint"></p>
+    </div>
+
+    <div class="card">
+      <h2>② 样本列表</h2>
+      <div id="conflict-panel" class="conflict-panel" hidden></div>
+      <div class="table-wrap">
+        <table id="sample-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>x₁</th>
+              <th>x₂</th>
+              <th>y</th>
+              <th>用途</th>
+              <th id="th-boardA">A 板：回算示值 / 差值</th>
+              <th id="th-boardB">B 板：回算示值 / 差值</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="sample-tbody"></tbody>
+        </table>
+      </div>
+      <p class="hint">“排除”只在当前板上暂时移走该样本，数据本身保留；复测样本不参与任何一块板的校准，只用于验证。</p>
+    </div>
+  </section>
+
+  <!-- 右栏: 板参数与验证 -->
+  <section class="col col-right">
+    <div class="board-tabs" role="tablist">
+      <button class="tab active" id="tab-A" data-board="A" role="tab" type="button">A 板</button>
+      <button class="tab" id="tab-B" data-board="B" role="tab" type="button">B 板</button>
+    </div>
+
+    <div class="card">
+      <h2>③ 反推参数 <span class="rank-badge" id="rank-badge"></span></h2>
+      <div class="param-grid">
+        <div class="param-box" id="box-c">
+          <div class="param-name">偏移量 c</div>
+          <div class="param-value" id="val-c">—</div>
+          <div class="param-status" id="status-c"></div>
+        </div>
+        <div class="param-box" id="box-a">
+          <div class="param-name">主口倍率 a</div>
+          <div class="param-value" id="val-a">—</div>
+          <div class="param-status" id="status-a"></div>
+        </div>
+        <div class="param-box" id="box-b">
+          <div class="param-name">辅助口倍率 b</div>
+          <div class="param-value" id="val-b">—</div>
+          <div class="param-status" id="status-b"></div>
+        </div>
+      </div>
+
+      <div class="lock-row">
+        <h3>锁定一项已刻在板上的倍率</h3>
+        <div class="lock-controls">
+          <label class="check"><input type="radio" name="lock-kind" value=""> 不锁定</label>
+          <label class="check"><input type="radio" name="lock-kind" value="a"> 锁定 a =</label>
+          <input id="lock-a-val" type="number" step="any" class="lock-input" disabled>
+          <label class="check"><input type="radio" name="lock-kind" value="b"> 锁定 b =</label>
+          <input id="lock-b-val" type="number" step="any" class="lock-input" disabled>
+        </div>
+      </div>
+
+      <div id="relations-box" class="relations-box" hidden>
+        <h3>当前数据能确定的参数组合</h3>
+        <ul id="relations-list"></ul>
+      </div>
+      <div id="suggest-box" class="suggest-box" hidden>
+        <h3>还需要怎样的样本</h3>
+        <p id="suggest-text" class="hint"></p>
+        <div id="suggest-chips" class="chip-row"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>④ 预测与复测验证</h2>
+      <form id="predict-form" class="entry-form">
+        <div class="field">
+          <label for="pred-x1">预测点 x₁</label>
+          <input id="pred-x1" type="number" step="any" value="2" inputmode="decimal">
+        </div>
+        <div class="field">
+          <label for="pred-x2">预测点 x₂</label>
+          <input id="pred-x2" type="number" step="any" value="1" inputmode="decimal">
+        </div>
+        <div class="field">
+          <label>预测示值 ŷ</label>
+          <div id="pred-output" class="pred-output">—</div>
+        </div>
+      </form>
+      <div class="table-wrap">
+        <table id="holdout-table">
+          <thead>
+            <tr><th>复测样本</th><th>标准示值</th><th id="th-hold-board">A 板预测 / 差值</th><th>判定</th></tr>
+          </thead>
+          <tbody id="holdout-tbody"></tbody>
+        </table>
+      </div>
+      <p id="holdout-empty" class="hint" hidden>还没有复测样本。录入时勾选“留作复测”，它将不参与校准、只在这里检验板的预测能力。</p>
+    </div>
+  </section>
+</main>
+
+<script src="js/math.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
