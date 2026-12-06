@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>井壁剖面核对页 · 尖灭 / 未见缺口 / 相交三态标注</title>
+<link rel="stylesheet" href="css/app.css" />
+</head>
+<body data-theme="light">
+<header class="topbar">
+  <div class="title">
+    <h1>井壁剖面核对页</h1>
+    <p class="sub">尖灭薄层与漏画断口分开标注 · 相接 / 未知 / 相交三态可导出重开</p>
+  </div>
+  <div class="toolbar" role="group" aria-label="编辑工具">
+    <button class="tool active" data-mode="probe" title="快捷键 1">① 探测模式</button>
+    <button class="tool" data-mode="edit" title="快捷键 2">② 编辑折线</button>
+    <button class="tool" data-mode="gap" title="快捷键 3">③ 划未见段</button>
+    <label class="snap"><input type="checkbox" id="snap" checked /> 0.25 格吸附</label>
+    <span class="sep"></span>
+    <button id="add-boundary" class="ghost">＋边界</button>
+    <button id="del-boundary" class="ghost">－末条边界</button>
+    <span class="sep"></span>
+    <button id="sample-wedge" class="ghost">示例：尖灭+未见</button>
+    <button id="sample-cross" class="ghost">示例：相交矛盾</button>
+    <span class="sep"></span>
+    <button id="export-btn" class="primary">导出 JSON</button>
+    <button id="import-btn" class="ghost">重开导入</button>
+    <input type="file" id="import-file" accept="application/json,.json" hidden />
+    <button id="theme-btn" class="ghost" title="切换深/浅色">🌓</button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="card plot-card">
+    <div class="card-head">
+      <h2>剖面示意图（固定 10 × 10 格，y 向下为深度增大）</h2>
+      <p id="mode-hint" class="hint"></p>
+    </div>
+    <svg id="plot" viewBox="0 0 880 680" role="img" aria-label="可编辑的井壁剖面示意图"></svg>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <aside class="card side">
+    <section class="panel">
+      <h3>观察位置（横向探测）</h3>
+      <div class="probe-row">
+        <input type="range" id="probe-range" min="0" max="10" step="0.05" />
+        <input type="number" id="probe-num" min="0" max="10" step="0.1" class="num" />
+        <span class="unit">格</span>
+      </div>
+      <div id="probe-warn" class="probe-warn" hidden></div>
+      <table class="probe-table">
+        <thead><tr><th>层序</th><th>编号</th><th>上界 y</th><th>下界 y</th><th>图上厚度</th><th>状态</th></tr></thead>
+        <tbody id="probe-tbody"></tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <h3>核对事件（点击可定位观察线）</h3>
+      <div id="events" class="events"></div>
+    </section>
+
+    <section class="panel">
+      <h3>层与边界</h3>
+      <div id="layer-editor" class="layer-editor"></div>
+      <div id="gap-list" class="gap-list"></div>
+    </section>
+
+    <section class="panel">
+      <h3>约定说明</h3>
+      <ul class="notes">
+        <li><b>相接</b>：上下边相合为尖灭，该层到此结束，后续不强行补厚；整段重合为共线相接。</li>
+        <li><b>未知</b>：缺口是独立标注，拖顶点不会把未见中段补成连续线；该层厚度显示“未知”。</li>
+        <li><b>相交</b>：边线在别处交叉即层序矛盾，红色菱形标出出错坐标，可在事件表定位。</li>
+        <li>同一编号可用于断口两侧的同一层；编号颜色一致即表示同一层。</li>
+      </ul>
+    </section>
+    <p id="save-status" class="save-status" aria-live="polite"></p>
+  </aside>
+</main>
+
+<script src="js/geometry.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
