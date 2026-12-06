@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>三维网格剖切工具</title>
+  <link rel="stylesheet" href="./src/ui/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./node_modules/three/build/three.module.js",
+        "three/addons/": "./node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <aside id="panel">
+      <h1>三维网格剖切工具</h1>
+
+      <section class="group">
+        <h2>1. 模型</h2>
+        <div class="row">
+          <button data-sample="box">普通盒子</button>
+          <button data-sample="holed">通孔盒子</button>
+        </div>
+        <div class="row">
+          <button data-sample="blind">盲孔盒子</button>
+          <button data-sample="open">缺面盒子</button>
+        </div>
+        <label class="file-btn">
+          加载本地 STL / OBJ
+          <input type="file" id="fileInput" accept=".stl,.obj" hidden />
+        </label>
+        <div id="modelInfo" class="muted small"></div>
+      </section>
+
+      <section class="group">
+        <h2>2. 切面</h2>
+        <div class="row">
+          <button data-align="x">法向 ∥ X</button>
+          <button data-align="y">法向 ∥ Y</button>
+          <button data-align="z">法向 ∥ Z</button>
+        </div>
+        <div class="field">
+          <label>法向 X</label><input type="number" id="nx" step="0.1" />
+          <label>Y</label><input type="number" id="ny" step="0.1" />
+          <label>Z</label><input type="number" id="nz" step="0.1" />
+        </div>
+        <div class="field">
+          <label>位置 X</label><input type="number" id="px" step="1" />
+          <label>Y</label><input type="number" id="py" step="1" />
+          <label>Z</label><input type="number" id="pz" step="1" />
+        </div>
+        <div class="row">
+          <label class="check"><input type="checkbox" id="dragMode" /> 拖拽模式（在三维视图直接拖切面）</label>
+        </div>
+        <div class="row">
+          <label class="small">吸附容差 <input type="number" id="tol" step="0.000001" min="0" /></label>
+        </div>
+      </section>
+
+      <section class="group">
+        <h2>3. 单位</h2>
+        <select id="unit">
+          <option value="mm">毫米 mm</option>
+          <option value="cm">厘米 cm</option>
+          <option value="m">米 m</option>
+          <option value="in">英寸 in</option>
+        </select>
+      </section>
+
+      <section class="group">
+        <h2>4. 剖切结果</h2>
+        <div id="summary" class="small"></div>
+        <table id="contourTable">
+          <thead>
+            <tr><th>#</th><th>类型</th><th>周长</th><th>围合面积</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <section class="group">
+        <h2>5. 保存与导出</h2>
+        <div class="row">
+          <button id="saveSettings">保存剖切设置 JSON</button>
+        </div>
+        <div class="row">
+          <button id="exportSVG">导出轮廓 SVG</button>
+          <button id="exportDXF">导出 DXF</button>
+        </div>
+        <div id="status" class="muted small"></div>
+      </section>
+    </aside>
+
+    <main id="views">
+      <div id="view3d" class="view">
+        <div class="view-title">三维视图（左键旋转 · 滚轮缩放 · 勾选拖拽后拖动切面）</div>
+      </div>
+      <div id="view2d" class="view">
+        <div class="view-title">平面轮廓（点击轮廓与三维视图联动）</div>
+        <svg id="planSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="./src/ui/app.js"></script>
+</body>
+</html>

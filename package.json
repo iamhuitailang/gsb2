@@ -1,0 +1,14 @@
+{
+  "name": "mesh-section-tool",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "三维三角网格剖切工具：切面与网格求交、轮廓分类、平面/三维双向选择",
+  "scripts": {
+    "dev": "node tools/server.mjs",
+    "test": "node --test \"tests/**/*.test.js\""
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  }
+}
