@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>树冠修剪小样 · 挂牌去留推演</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="title-block">
+        <h1>树冠修剪小样</h1>
+        <p class="subtitle">自定义枝条模型 · 按长度比例下剪，推演子枝与挂牌的去留</p>
+      </div>
+      <div class="toolbar">
+        <span class="tool-group" role="group" aria-label="示例树">
+          <button type="button" class="btn" data-action="load-demo">固定示例（主枝10）</button>
+          <button type="button" class="btn" data-action="load-multi">多层分枝示例</button>
+        </span>
+        <span class="tool-group" role="group" aria-label="枝条编辑">
+          <button type="button" class="btn" data-action="add-branch">给选中枝加子枝</button>
+          <button type="button" class="btn" data-action="add-tag">给选中枝加挂牌</button>
+        </span>
+        <span class="tool-group" role="group" aria-label="主题">
+          <button type="button" class="btn" data-action="toggle-theme" id="themeBtn">深色</button>
+        </span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <!-- 左：树画布 + 局部放大条 -->
+      <section class="canvas-col" aria-label="枝条画布">
+        <div class="canvas-card">
+          <div class="canvas-controls">
+            <span class="tool-group" role="group" aria-label="缩放平移">
+              <button type="button" class="btn btn-icon" data-action="zoom-in" aria-label="放大">＋</button>
+              <button type="button" class="btn btn-icon" data-action="zoom-out" aria-label="缩小">－</button>
+              <button type="button" class="btn btn-icon" data-action="zoom-reset" aria-label="复位视图">复位</button>
+            </span>
+            <span class="zoom-readout" id="zoomReadout">100%</span>
+            <span class="hint">点枝条下剪 · 滚轮缩放 · 拖空白处平移 · 点节点选中后可逐段查看</span>
+          </div>
+          <div class="svg-wrap" id="svgWrap">
+            <svg id="treeSvg" role="img" aria-label="枝条结构图，点击枝条放置剪口"></svg>
+          </div>
+          <div class="legend" id="legend"></div>
+        </div>
+
+        <div class="detail-card" id="detailCard" hidden>
+          <div class="detail-head">
+            <div>
+              <h2 id="detailTitle">逐段查看</h2>
+              <p class="detail-meta" id="detailMeta"></p>
+            </div>
+            <div class="detail-actions">
+              <button type="button" class="btn" data-action="cut-selected">在此枝下剪</button>
+            </div>
+          </div>
+          <div class="strip-wrap">
+            <svg id="detailStrip" role="img" aria-label="选中枝条的放大比例条"></svg>
+          </div>
+          <div class="detail-readout" id="detailReadout"></div>
+        </div>
+      </section>
+
+      <!-- 右：预览 + 草稿 -->
+      <aside class="side-col" aria-label="剪口预览与草稿">
+        <div class="side-card" id="previewCard">
+          <h2>剪口预览</h2>
+          <div id="previewBody" class="preview-body">
+            <p class="muted">在画布或放大条上点枝条选择剪口位置；点已有剪口可修改落点与交点选择。</p>
+          </div>
+        </div>
+
+        <div class="side-card">
+          <div class="side-head">
+            <h2>草稿剪口</h2>
+            <span class="chip chip-neutral" id="draftCount">0 个</span>
+          </div>
+          <div id="draftList" class="cut-list"></div>
+          <div class="draft-actions">
+            <button type="button" class="btn btn-primary" data-action="commit" id="commitBtn" disabled>提交到当前方案</button>
+            <button type="button" class="btn" data-action="clear-draft" id="clearDraftBtn" disabled>清空草稿</button>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- 下：两套方案并排 -->
+    <section class="plans" aria-label="两套剪口方案">
+      <article class="plan-card" id="planA-card">
+        <header class="plan-head plan-head-a">
+          <span class="plan-swatch" aria-hidden="true"></span>
+          <h2>方案 A</h2>
+          <button type="button" class="btn btn-small" data-action="activate-a">在此方案下剪</button>
+        </header>
+        <div class="plan-stats" id="planA-stats"></div>
+        <div class="plan-section">
+          <h3>保留的挂牌</h3>
+          <ul class="tag-list" id="planA-tags"></ul>
+        </div>
+        <div class="plan-section">
+          <h3>保留的枝尖</h3>
+          <ul class="tip-list" id="planA-tips"></ul>
+        </div>
+        <div class="plan-section">
+          <h3>剪口记录（含被覆盖/失效）</h3>
+          <ul class="cut-record" id="planA-cuts"></ul>
+        </div>
+        <footer class="plan-foot">
+          <button type="button" class="btn btn-small" data-action="undo-a" id="undoA">撤销上次提交</button>
+          <span class="muted" id="planA-commits">未提交</span>
+        </footer>
+      </article>
+
+      <article class="plan-card" id="planB-card">
+        <header class="plan-head plan-head-b">
+          <span class="plan-swatch" aria-hidden="true"></span>
+          <h2>方案 B</h2>
+          <button type="button" class="btn btn-small" data-action="activate-b">在此方案下剪</button>
+        </header>
+        <div class="plan-stats" id="planB-stats"></div>
+        <div class="plan-section">
+          <h3>保留的挂牌</h3>
+          <ul class="tag-list" id="planB-tags"></ul>
+        </div>
+        <div class="plan-section">
+          <h3>保留的枝尖</h3>
+          <ul class="tip-list" id="planB-tips"></ul>
+        </div>
+        <div class="plan-section">
+          <h3>剪口记录（含被覆盖/失效）</h3>
+          <ul class="cut-record" id="planB-cuts"></ul>
+        </div>
+        <footer class="plan-foot">
+          <button type="button" class="btn btn-small" data-action="undo-b" id="undoB">撤销上次提交</button>
+          <span class="muted" id="planB-commits">未提交</span>
+        </footer>
+      </article>
+    </section>
+
+    <!-- 交点选择浮层 -->
+    <div class="modal" id="junctionModal" hidden>
+      <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="junctionTitle">
+        <h2 id="junctionTitle">剪口正落在分枝交点</h2>
+        <p class="muted" id="junctionDesc"></p>
+        <div id="junctionOptions" class="junction-options"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-primary" data-action="junction-confirm">确定</button>
+          <button type="button" class="btn" data-action="junction-cancel">取消</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 草稿提交受阻浮层：所属枝已删除 -->
+    <div class="modal" id="blockedModal" hidden>
+      <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="blockedTitle">
+        <h2 id="blockedTitle">草稿中有剪口落在已删除的枝上</h2>
+        <div id="blockedList" class="blocked-list"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-primary" data-action="commit-skip">跳过这些剪口并提交其余</button>
+          <button type="button" class="btn" data-action="commit-cancel">返回修改落点</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tooltip" id="tooltip" role="status" hidden></div>
+  </div>
+
+  <script src="js/model.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

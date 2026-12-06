@@ -1,0 +1,10 @@
+{
+  "name": "canopy-pruning-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "树冠修剪小样：按长度比例下剪，推演子枝与挂牌去留",
+  "scripts": {
+    "test": "node --test tests/model.test.js",
+    "start": "python3 -m http.server 8765"
+  }
+}
