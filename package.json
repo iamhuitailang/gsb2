@@ -1,0 +1,14 @@
+{
+  "name": "marginalia-proof-sheet",
+  "version": "1.0.0",
+  "private": true,
+  "description": "竖排手抄本边批排版小样（纯静态、零依赖）",
+  "scripts": {
+    "test": "node --test test/engine.test.js",
+    "browser-check": "node test/browser-check.cjs",
+    "serve": "python3 -m http.server 8000"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

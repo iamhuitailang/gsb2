@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>边批小样铺 · 竖排手抄本边栏排版校验</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-seal">批</span>
+    <div class="brand-text">
+      <h1>边批小样铺</h1>
+      <p>竖排手抄本 · 边批排样与放不下检查（浏览器小样）</p>
+    </div>
+  </div>
+  <div class="top-controls">
+    <label class="ctl">内置短文 / 页
+      <select id="builtinSelect" aria-label="选择内置短文或样例页"></select>
+    </label>
+    <div class="page-tabs" id="pageTabs" role="tablist" aria-label="页面"></div>
+  </div>
+</header>
+
+<main class="workspace">
+  <!-- 左：纸面小样 -->
+  <section class="stage-column" aria-label="排版小样">
+    <div class="stage-toolbar">
+      <div class="size-ctl" title="纸张缩小：每行格数减少，纸边可占行数同步减少">
+        <span>纸张行格</span>
+        <input type="range" id="sizeSlider" min="3" max="20" step="1" value="16" aria-label="纸张行格数">
+        <strong id="sizeValue">16 行</strong>
+        <button type="button" class="btn btn-mini" id="shrinkBtn" data-action="shrink">缩小纸张 −2</button>
+        <button type="button" class="btn btn-mini" id="growBtn" data-action="grow">放大 +2</button>
+      </div>
+      <div class="toolbar-actions">
+        <button type="button" class="btn" data-action="reset-page" id="resetPageBtn">重置本页</button>
+      </div>
+    </div>
+
+    <div class="stage" id="stage">
+      <article class="paper" id="paper" data-page-id="">
+        <div class="paper-header">
+          <div class="paper-title" id="paperTitle"></div>
+          <div class="paper-sub" id="paperSub"></div>
+        </div>
+
+        <div class="sheet" id="sheet">
+          <aside class="edge edge-left" data-edge="left" aria-label="左边纸边">
+            <div class="track" id="track-left"></div>
+          </aside>
+
+          <div class="body-wrap">
+            <div class="body-grid" id="bodyGrid" aria-label="从右往左排列的正文列"></div>
+          </div>
+
+          <aside class="edge edge-right" data-edge="right" aria-label="右边纸边">
+            <div class="track" id="track-right"></div>
+          </aside>
+
+          <svg class="links" id="linksSvg" aria-hidden="true"></svg>
+        </div>
+
+        <section class="page-end" id="pageEnd" aria-label="页末顺延区">
+          <div class="page-end-head">
+            <span class="page-end-title">页末 · 纸边不足时顺延的旁注</span>
+            <span class="page-end-count" id="pageEndCount">0 条</span>
+          </div>
+          <div class="page-end-list" id="pageEndList"></div>
+        </section>
+
+        <div class="paper-footer">
+          <span class="footer-mark">边批小样铺 · 排样引擎实时计算</span>
+          <span class="footer-page" id="paperPageNo"></span>
+        </div>
+      </article>
+
+      <div class="select-bar" id="selectBar" hidden>
+        <span class="select-label" id="selectLabel"></span>
+        <button type="button" class="btn btn-primary" data-action="add-selection-note">＋ 为此字 / 段加边批</button>
+        <button type="button" class="btn btn-ghost" data-action="clear-selection">取消</button>
+      </div>
+    </div>
+
+    <p class="stage-hint" id="stageHint">
+      在正文上<strong>按下并拖选</strong>一个字或一段（可跨列），松开后即可加边批；点击正文角标或纸边批语可双向定位。
+    </p>
+  </section>
+
+  <!-- 右：工作台面板 -->
+  <aside class="panel" aria-label="边批工作台">
+    <nav class="panel-tabs" id="panelTabs">
+      <button type="button" class="panel-tab active" data-action="tab" data-tab="notes">旁注 <span class="tab-count" id="noteCount">0</span></button>
+      <button type="button" class="panel-tab" data-action="tab" data-tab="diff">排版变动 <span class="tab-count" id="diffCount">0</span></button>
+      <button type="button" class="panel-tab" data-action="tab" data-tab="check">题设自检</button>
+      <button type="button" class="panel-tab" data-action="tab" data-tab="help">用法</button>
+    </nav>
+
+    <div class="panel-body">
+      <!-- 旁注 -->
+      <section class="tab-pane active" data-pane="notes">
+        <div class="scenario-card" id="scenarioCard" hidden>
+          <h3>题设第 5 条 · 3 行边样例</h3>
+          <p>两条正文先后出现的旁注各占 2 行，都首选右边、也允许左边。</p>
+          <div class="scenario-btns">
+            <button type="button" class="btn btn-primary" data-action="sc-reserve">在左边预留 2 行（印记）</button>
+            <button type="button" class="btn" data-action="sc-remove">撤销左边预留</button>
+            <button type="button" class="btn btn-ghost" data-action="sc-reset">重置题设</button>
+          </div>
+          <p class="scenario-state" id="scenarioState"></p>
+        </div>
+
+        <div class="reserve-card">
+          <h3>纸边预留地 <span class="muted">（印记 / 页码，旁注不得占用）</span></h3>
+          <ul class="reserve-list" id="reserveList"></ul>
+          <form class="reserve-form" id="reserveForm">
+            <label>纸边
+              <select name="edge">
+                <option value="right">右边</option>
+                <option value="left">左边</option>
+              </select>
+            </label>
+            <label>类型
+              <select name="kind">
+                <option value="seal">预留印记</option>
+                <option value="pagenum">页码</option>
+              </select>
+            </label>
+            <label>行数 <input type="number" name="len" min="1" max="20" value="2" style="width:56px"></label>
+            <label>位置
+              <select name="at">
+                <option value="top">贴顶</option>
+                <option value="bottom">贴底</option>
+              </select>
+            </label>
+            <button type="submit" class="btn btn-mini">添加预留</button>
+          </form>
+        </div>
+
+        <div class="note-list" id="noteList"></div>
+        <p class="empty-hint" id="noteEmpty" hidden>本页还没有旁注 —— 在正文里拖选一个字或一段试试。</p>
+      </section>
+
+      <!-- 变动 -->
+      <section class="tab-pane" data-pane="diff">
+        <div class="diff-head">
+          <p id="diffIntro">修改一条旁注的写法后，这里会列出因此<strong>换边</strong>或<strong>挪到页末</strong>的旁注（含级联影响）。</p>
+          <button type="button" class="btn btn-mini" data-action="clear-diff">清除标记</button>
+        </div>
+        <div class="diff-list" id="diffList"></div>
+      </section>
+
+      <!-- 自检 -->
+      <section class="tab-pane" data-pane="check">
+        <div class="check-actions">
+          <button type="button" class="btn btn-primary" data-action="run-checks">运行全部规则自检</button>
+          <button type="button" class="btn" data-action="repro-req5">在样例页复现要求 5</button>
+        </div>
+        <p class="repro-status" id="reproStatus" aria-live="polite"></p>
+        <div class="check-report" id="checkReport">
+          <p class="muted">尚未运行。也可在仓库执行 <code>npm test</code>（Node 内置测试运行器，直接校验排版引擎与要求 5）。</p>
+        </div>
+      </section>
+
+      <!-- 用法 -->
+      <section class="tab-pane" data-pane="help">
+        <div class="help-doc">
+          <h3>这张小样能验什么</h3>
+          <ol>
+            <li><b>竖排正文与跨列锚点：</b>三页内置短文（《陋室铭》《爱莲说》《记承天寺夜游》）按从右往左的列排布。拖选单字或跨列语段加批；锚点两端都有同号角标，点任一端都会跳到同一条旁注，批语也会反查正文。</li>
+            <li><b>优先级与可占纸边：</b>每条批语可设优先级（同锚点时高者先排）、允许的纸边与首选边；引擎按正文出现顺序入队，先在首选边上找离锚点最近的空槽，放不下再移到另一条允许的边。预留印记与页码是轨道内的禁占区间。</li>
+            <li><b>改动追踪：</b>改写批语文本（行数随字数变化）后，受影响的批语会挂上「换边 / 挪到页末 / 移位」标记，「排版变动」页列出全部变化。</li>
+            <li><b>手工钉注与缩纸：</b>批语卡片上的图钉可把已排妥的位置钉住；拖动「纸张行格」缩小纸张，钉位放不下时出现红色冲突，钉住意图保留，同时给出「释放后将排到何处」的一次性幽灵预览，可选择释放采用或继续保留。</li>
+            <li><b>要求 5 样例：</b>「题设验收样例」页左右边各 3 行；两条各 2 行的批语先排成右一左一；点「在左边预留 2 行」后，后一条顺到页末，页末恰好只多它一条。「题设自检」页可一键复现并查看断言。</li>
+          </ol>
+          <h3>运行</h3>
+          <p>纯静态零依赖：直接用浏览器打开 <code>index.html</code>，或在仓库目录执行 <code>python3 -m http.server 8000</code> 后访问 <code>http://localhost:8000</code>。引擎逻辑在 <code>js/engine.js</code>，可用 <code>npm test</code> 跑 Node 断言。</p>
+          <h3>给自动化检查的接口</h3>
+          <p>页面暴露 <code>window.MarginalEngine</code>（纯引擎）与 <code>window.Marginalia</code>（当前工作台动作）。例如 <code>MarginalEngine.runReq5()</code> 返回要求 5 的逐步断言。</p>
+        </div>
+      </section>
+    </div>
+  </aside>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/engine.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
