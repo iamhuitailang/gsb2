@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>seed</title></head>
+<body>
+<script>
+/* 预置一份覆盖全部状态的存档,然后跳回正式页面,供截图/人工查看。 */
+(function () {
+  function ent(draftValue, draftVer, savedValue, savedVer, lastSentVer, inflight, lastError, note, savedNote) {
+    return {
+      draftValue: draftValue, draftNote: note || '', draftVer: draftVer,
+      savedValue: savedValue, savedNote: savedNote || '', savedVer: savedVer,
+      lastSentVer: lastSentVer, inflight: inflight, lastError: lastError
+    };
+  }
+  var state = {
+    version: 1,
+    currentDeviceId: 'assembly',
+    devices: {
+      assembly: {
+        selectedId: '5',
+        items: {
+          '1': ent('ok', 1, 'ok', 1, 1, 0, null),                       // 已同步
+          '2': ent('ng', 2, 'ok', 1, 1, 1, null, '指针抖动,复检两次'),  // 保存中 + 更新草稿未发送
+          '3': ent('pending', 1, null, 0, 1, 0, '模拟失败:该项被注入失败'), // 失败待重试
+          '4': ent('ng', 3, 'ok', 2, 3, 0, null, '定位销旷量 0.3mm'),   // 草稿与已保存不一致
+          '5': ent('ok', 1, 'ok', 1, 1, 0, null),                       // 已同步(选中项)
+          '6': ent(null, 0, null, 0, 0, 0, null),                       // 未填
+          '7': ent('ok', 1, 'ok', 1, 1, 0, null),                       // 已同步
+          '8': ent('pending', 1, null, 0, 0, 0, null)                   // 待保存
+        }
+      },
+      inspection: {
+        selectedId: null,
+        items: {
+          '1': ent('ok', 1, 'ok', 1, 1, 0, null),
+          '4': ent('ng', 2, 'ng', 2, 2, 0, null, '光栅响应延迟 120ms')
+        }
+      }
+    },
+    log: [
+      { t: '10:02:11', kind: 'err', msg: 'R3 返回:#3 v1 保存失败,本地草稿保留,可在表单中重试' },
+      { t: '10:02:05', kind: 'warn', msg: 'R2 返回:#2 v1 是过期成功响应,已按版本拦截;草稿保留为「不合格」@v2,未覆盖' },
+      { t: '10:01:47', kind: 'ok', msg: 'R1 返回:#1 v1 已落库(装配工位 A),草稿与已保存值一致' }
+    ]
+  };
+  var net = location.search.indexOf('net') >= 0;
+  if (net) {
+    // 网络演示需要「未发送过」的新草稿,让批量保存能真正发出请求
+    state.devices.assembly.items['4'] = ent('ok', 1, null, 0, 0, 0, null);
+    state.devices.assembly.items['5'] = ent('ng', 1, null, 0, 0, 0, null);
+  }
+  localStorage.setItem('inspection-demo-v1', JSON.stringify(state));
+  var hashMatch = location.search.match(/hash=([a-z]+)/);
+  var hash = net ? '#network' : (hashMatch ? '#' + hashMatch[1] : '');
+  location.href = '/index.html' + (net ? '?autodrive=net' : '') + hash;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>工位检查表 · 填写体验演示</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="title-block">
+      <h1>工位检查表填写演示</h1>
+      <p class="sub">图号 ↔ 表单项联动 · 重叠保存按版本对账 · 失败项保留草稿可逐条重试</p>
+    </div>
+    <div class="device-tabs" id="deviceTabs" role="tablist" aria-label="设备样例"></div>
+    <div class="top-actions">
+      <button id="btnSaveAll" class="primary" type="button">保存全部待存项</button>
+      <button id="btnRetryFailed" class="warn hidden" type="button">重发全部失败项</button>
+      <button id="btnResetDevice" class="ghost" type="button">重置本样例</button>
+      <button id="btnClearAll" class="ghost danger" type="button">清空全部数据</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="card diagram-card">
+      <div class="card-head">
+        <h2 id="diagramTitle">设备示意图</h2>
+        <div class="legend" id="legend">
+          <span><i class="dot idle"></i>未填</span>
+          <span><i class="dot dirty"></i>待保存</span>
+          <span><i class="dot saving"></i>保存中</span>
+          <span><i class="dot error"></i>失败待重试</span>
+          <span><i class="dot synced"></i>已同步</span>
+        </div>
+      </div>
+      <div class="diagram-wrap" id="diagram"></div>
+      <div class="summary" id="summary"></div>
+    </section>
+
+    <section class="card form-card">
+      <div class="card-head">
+        <h2>检查项</h2>
+        <span class="hint" id="formHint">点击示意图编号可定位到对应检查项</span>
+      </div>
+      <div class="form-list" id="formList"></div>
+    </section>
+  </main>
+
+  <section class="card bottom-panel">
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab active" data-tab="scenario">演示场景</button>
+      <button type="button" class="tab" data-tab="network">网络请求 <em id="reqBadge" class="req-badge hidden">0</em></button>
+      <button type="button" class="tab" data-tab="snapshot">状态快照</button>
+      <button type="button" class="tab" data-tab="log">操作日志</button>
+    </div>
+
+    <div class="tab-body">
+      <div class="tab-pane active" id="tab-scenario">
+        <div class="scenario-grid" id="scenarioList"></div>
+        <div class="scenario-run">
+          <div class="scenario-actions">
+            <button id="btnScenarioNext" class="primary" type="button">执行下一步</button>
+            <button id="btnScenarioReset" class="ghost" type="button">重新开始本场景</button>
+            <span id="scenarioProgress" class="scenario-progress"></span>
+          </div>
+          <ol class="step-list" id="stepList"></ol>
+          <p class="tip">引导脚本会自动操作;你也可以随时在上方界面里手动操作,或在「网络请求」里切换自动模式 / 调整延迟与失败注入。</p>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="tab-network">
+        <div class="mock-controls">
+          <label class="ctrl">
+            模式
+            <select id="mockMode">
+              <option value="manual">手动(请求挂起,等待放行)</option>
+              <option value="auto">自动(按模拟延迟返回)</option>
+            </select>
+          </label>
+          <label class="ctrl">
+            自动延迟 <span id="delayLabel">900ms</span>
+            <input type="range" id="mockDelay" min="200" max="4000" step="100" value="900">
+          </label>
+          <div class="ctrl fail-inject">
+            <span>失败注入(持续,直到手动清除)</span>
+            <div id="failChecks" class="fail-checks"></div>
+          </div>
+          <button id="btnReleaseAll" class="ghost" type="button">放行所有挂起请求</button>
+          <button id="btnClearReqs" class="ghost" type="button">清空请求记录</button>
+        </div>
+        <div class="table-wrap">
+          <table class="req-table">
+            <thead>
+              <tr><th>#</th><th>发送时间</th><th>设备</th><th>携带的项(编号 = 值@版本)</th><th>状态</th><th>操作</th></tr>
+            </thead>
+            <tbody id="reqTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="tab-snapshot">
+        <p class="tip">实时对账视图:同一项的「草稿值」与「已保存值」分开记录,响应只按版本号对账,旧版本响应永远不会覆盖新草稿。</p>
+        <div class="table-wrap">
+          <table class="snap-table">
+            <thead>
+              <tr><th>编号</th><th>检查项</th><th>草稿值(版本)</th><th>已保存值(版本)</th><th>进行中请求</th><th>最新错误</th><th>状态</th></tr>
+            </thead>
+            <tbody id="snapTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="tab-log">
+        <ol class="log-list" id="logList"></ol>
+      </div>
+    </div>
+  </section>
+
+  <script src="js/devices.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/network.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

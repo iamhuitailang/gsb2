@@ -1,0 +1,15 @@
+{
+  "name": "workstation-inspection-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "浏览器端工位检查表填写体验演示:图号↔表单联动、重叠保存按版本对账、部分失败可逐条重试",
+  "scripts": {
+    "test": "node --test tests/store.test.js tests/network.test.js",
+    "test:browser": "node tests/browser/run.js",
+    "test:all": "npm test && npm run test:browser",
+    "serve": "node tests/browser/serve.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

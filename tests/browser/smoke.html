@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>smoke</title>
+  <link rel="stylesheet" href="../../css/styles.css">
+</head>
+<body>
+  <!-- 与 index.html 同构的最小容器 -->
+  <header class="topbar">
+    <div class="title-block"><h1>x</h1><p class="sub"></p></div>
+    <div class="device-tabs" id="deviceTabs"></div>
+    <div class="top-actions">
+      <button id="btnSaveAll" class="primary"></button>
+      <button id="btnRetryFailed" class="warn hidden"></button>
+      <button id="btnResetDevice" class="ghost"></button>
+      <button id="btnClearAll" class="ghost danger"></button>
+    </div>
+  </header>
+  <main class="layout">
+    <section class="card diagram-card">
+      <div class="card-head"><h2 id="diagramTitle"></h2><div class="legend" id="legend"></div></div>
+      <div class="diagram-wrap" id="diagram"></div>
+      <div class="summary" id="summary"></div>
+    </section>
+    <section class="card form-card">
+      <div class="card-head"><h2></h2><span class="hint" id="formHint"></span></div>
+      <div class="form-list" id="formList"></div>
+    </section>
+  </main>
+  <section class="card bottom-panel">
+    <div class="tabs">
+      <button type="button" class="tab active" data-tab="scenario"></button>
+      <button type="button" class="tab" data-tab="network"><em id="reqBadge" class="req-badge hidden">0</em></button>
+      <button type="button" class="tab" data-tab="snapshot"></button>
+      <button type="button" class="tab" data-tab="log"></button>
+    </div>
+    <div class="tab-body">
+      <div class="tab-pane active" id="tab-scenario">
+        <div class="scenario-grid" id="scenarioList"></div>
+        <div class="scenario-run">
+          <div class="scenario-actions">
+            <button id="btnScenarioNext" class="primary"></button>
+            <button id="btnScenarioReset" class="ghost"></button>
+            <span id="scenarioProgress" class="scenario-progress"></span>
+          </div>
+          <ol class="step-list" id="stepList"></ol>
+          <p class="tip"></p>
+        </div>
+      </div>
+      <div class="tab-pane" id="tab-network">
+        <div class="mock-controls">
+          <label class="ctrl"><select id="mockMode"></select></label>
+          <label class="ctrl"><span id="delayLabel"></span><input type="range" id="mockDelay"></label>
+          <div class="ctrl fail-inject"><div id="failChecks" class="fail-checks"></div></div>
+          <button id="btnReleaseAll" class="ghost"></button>
+          <button id="btnClearReqs" class="ghost"></button>
+        </div>
+        <table><tbody id="reqTbody"></tbody></table>
+      </div>
+      <div class="tab-pane" id="tab-snapshot"><table><tbody id="snapTbody"></tbody></table></div>
+      <div class="tab-pane" id="tab-log"><ol class="log-list" id="logList"></ol></div>
+    </div>
+  </section>
+
+  <script src="../../js/devices.js"></script>
+  <script src="../../js/store.js"></script>
+  <script src="../../js/network.js"></script>
+  <script src="../../js/app.js"></script>
+  <script src="smoke.js"></script>
+</body>
+</html>

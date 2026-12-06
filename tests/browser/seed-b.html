@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>seed-b</title></head>
+<body>
+<script>
+/* 切到检测工位 B 并给每项填不同状态,供截图。 */
+(function () {
+  function ent(draftValue, draftVer, savedValue, savedVer, lastSentVer, inflight, lastError) {
+    return {
+      draftValue: draftValue, draftNote: '', draftVer: draftVer,
+      savedValue: savedValue, savedNote: '', savedVer: savedVer,
+      lastSentVer: lastSentVer, inflight: inflight, lastError: lastError
+    };
+  }
+  var state = {
+    version: 1,
+    currentDeviceId: 'inspection',
+    devices: {
+      assembly: { selectedId: null, items: {} },
+      inspection: {
+        selectedId: '4',
+        items: {
+          '1': ent('ok', 1, 'ok', 1, 1, 0, null),
+          '2': ent('ng', 2, 'ok', 1, 1, 0, null),
+          '3': ent('pending', 1, null, 0, 1, 0, '模拟失败:该项被注入失败'),
+          '4': ent('ok', 1, 'ok', 1, 1, 0, null),
+          '5': ent('ng', 1, null, 0, 0, 0, null),
+          '6': ent('pending', 1, 'ok', 1, 1, 0, null),
+          '7': ent('ok', 1, 'ok', 1, 1, 0, null),
+          '8': ent(null, 0, null, 0, 0, 0, null)
+        }
+      }
+    },
+    log: []
+  };
+  localStorage.setItem('inspection-demo-v1', JSON.stringify(state));
+  location.href = '/index.html';
+})();
+</script>
+</body>
+</html>
