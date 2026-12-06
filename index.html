@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手语字幕校对 · 文本标注工具</title>
+<style>
+  :root{
+    --hl:#ffe58f; --hl-border:#d4b106;
+    --hl-pending:#ffd8a8; --hl-pending-border:#e8890c;
+    --ok:#2f9e44; --orphan:#e03131; --pending:#e8890c;
+    --bg:#f6f7f9; --card:#fff; --line:#dee2e6; --ink:#212529; --dim:#868e96;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink)}
+  header{position:sticky;top:0;z-index:10;background:var(--card);border-bottom:1px solid var(--line);padding:8px 16px}
+  header h1{font-size:16px;margin:0 0 6px}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 10px;font-size:13px}
+  button:hover{background:#f1f3f5}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button.primary{background:#1971c2;border-color:#1971c2;color:#fff}
+  button.primary:hover{background:#1864ab}
+  button.danger{color:var(--orphan)}
+  #selbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px;padding:6px 8px;background:#fff9db;border:1px solid #ffe066;border-radius:6px;min-height:34px}
+  #selbar .info{flex:1;min-width:200px}
+  #selbar input[type=text]{padding:4px 8px;border:1px solid var(--line);border-radius:6px;min-width:180px}
+  #selbar.rebind{background:#fff4e6;border-color:var(--hl-pending-border)}
+  main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;padding:16px;max-width:1280px;margin:0 auto}
+  @media (max-width:900px){main{grid-template-columns:1fr}}
+  .cue{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:10px}
+  .cue .meta{display:flex;gap:10px;align-items:baseline;color:var(--dim);font-size:12px;margin-bottom:4px;flex-wrap:wrap}
+  .cue .meta .idx{font-weight:600;color:var(--ink)}
+  .cue .meta time{font-variant-numeric:tabular-nums}
+  .cue .ops{margin-left:auto;display:flex;gap:6px}
+  .cue-text{font-size:16px;padding:6px 8px;border:1px dashed transparent;border-radius:6px;white-space:pre-wrap;word-break:break-all}
+  .cue-text:hover{border-color:var(--line)}
+  .cue-text mark{background:var(--hl);border-bottom:2px solid var(--hl-border);border-radius:2px;padding:0 1px;cursor:pointer}
+  .cue-text mark.pending{background:var(--hl-pending);border-bottom-color:var(--hl-pending-border);border-bottom-style:dashed}
+  .cue-text textarea{width:100%;font:inherit;font-size:16px;padding:4px;border:1px solid #74c0fc;border-radius:6px;resize:vertical;min-height:3em}
+  .cue .hint{font-size:12px;color:var(--dim);margin-top:2px}
+  aside .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:10px}
+  aside h2{font-size:14px;margin:0 0 8px}
+  .ann{border-left:3px solid var(--ok)}
+  .ann.orphan{border-left-color:var(--orphan)}
+  .ann.pending{border-left-color:var(--pending)}
+  .ann .head{display:flex;gap:8px;align-items:center}
+  .ann .note{font-weight:600;flex:1;word-break:break-all}
+  .badge{font-size:11px;padding:1px 6px;border-radius:10px;color:#fff;white-space:nowrap}
+  .badge.ok{background:var(--ok)} .badge.orphan{background:var(--orphan)} .badge.pending{background:var(--pending)}
+  .seg{font-size:13px;margin:4px 0;padding:4px 6px;background:#f8f9fa;border-radius:4px}
+  .seg time{color:var(--dim);font-variant-numeric:tabular-nums;margin-right:6px}
+  .seg .q{background:var(--hl);padding:0 2px;border-radius:2px}
+  .seg.pending .q{background:var(--hl-pending)}
+  .ann .ops{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+  .ann.flash{animation:flash 1.2s}
+  @keyframes flash{0%,60%{background:#fff3bf}100%{background:var(--card)}}
+  .empty{color:var(--dim);font-size:13px}
+  #exportModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:20;align-items:center;justify-content:center}
+  #exportModal.open{display:flex}
+  #exportModal .box{background:#fff;border-radius:10px;padding:16px;width:min(720px,92vw);max-height:84vh;display:flex;flex-direction:column;gap:8px}
+  #exportModal textarea{flex:1;min-height:300px;font:12px/1.5 ui-monospace,Menlo,monospace;padding:8px;border:1px solid var(--line);border-radius:6px}
+  #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#343a40;color:#fff;padding:8px 16px;border-radius:20px;font-size:13px;display:none;z-index:30}
+  .legend{font-size:12px;color:var(--dim);margin-left:auto}
+</style>
+</head>
+<body>
+<header>
+  <h1>手语字幕校对 · 文本标注工具（无视频版）</h1>
+  <div class="toolbar">
+    <button id="btnUndo">↩ 撤销</button>
+    <button id="btnExport" class="primary">导出（字幕 + 已确认批注）</button>
+    <button id="btnImport">导入核对</button>
+    <input type="file" id="fileInput" accept=".json,application/json" hidden>
+    <button id="btnReset" class="danger">重置为示例</button>
+    <span class="legend">黄底=已确认批注 · 橙虚线=待确认重绑 · 刷新自动恢复草稿</span>
+  </div>
+  <div id="selbar">
+    <span class="info" id="selInfo">在字幕中划选一段字可添加批注；单击字间可定位拆分点。</span>
+    <input type="text" id="noteInput" placeholder="批注内容（如：此处手势应为…）">
+    <button id="btnAnnotate" disabled>添加批注</button>
+    <button id="btnSplit" disabled>在光标处拆句</button>
+    <button id="btnRebind" style="display:none">设为新的锚点（待确认）</button>
+    <button id="btnCancelRebind" style="display:none">取消重绑</button>
+  </div>
+</header>
+<main>
+  <section id="cues"></section>
+  <aside>
+    <div class="card"><h2>批注列表 <span id="annCount" class="empty"></span></h2><div id="annList"></div></div>
+    <div class="card"><h2>待确认（锚点丢失 / 重绑未确认）</h2><div id="orphanList"></div></div>
+  </aside>
+</main>
+<div id="exportModal">
+  <div class="box">
+    <b>导出结果（未确认的重绑与待确认批注不会写入）</b>
+    <textarea id="exportText" readonly></textarea>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button id="btnDownload">下载 JSON</button>
+      <button id="btnCloseModal">关闭</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ================= 数据模型 =================
+ * state.cues:        [{id, start, end, text}]                 时间单位：秒
+ * state.annotations: [{id, note, status, segments, pendingSegments?, lastText}]
+ *   status: 'ok'      已确认，参与导出
+ *           'orphan'  原锚点全部消失，待确认
+ *           'pending' 已选新锚点但未确认（pendingSegments），不写入导出
+ *   segment: {cueId, start, end}  字符半开区间；一条批注可跨多句（拆句产生）
+ */
+const LS_KEY = 'sl-subtitle-draft-v1';
+
+function sampleState(){
+  return {
+    cueSeq: 4, annSeq: 1,
+    cues: [
+      {id:'c1', start:0.0,  end:3.2,  text:'他说明天会来，明天一定会来。'},
+      {id:'c2', start:3.2,  end:6.0,  text:'我们走吧，走吧，再不走就晚了。'},
+      {id:'c3', start:6.0,  end:9.5,  text:'今天天气很好，适合出去走一走。'},
+      {id:'c4', start:9.5,  end:13.0, text:'他说：「这件事，这件事要再想想。」'},
+    ],
+    annotations: [
+      // 预置一条：锚在第二个「明天」上，用来核对重复词不会串位
+      {id:'a1', note:'译员：此处「明天」指次日，别打成「每天」', status:'ok',
+       segments:[{cueId:'c1', start:7, end:9}], lastText:'明天'},
+    ],
+  };
+}
+
+let state = loadDraft() || sampleState();
+let history = [];                 // 撤销栈（完整快照）
+const ui = { sel:null, editingCueId:null, editSnapshot:null, rebindFor:null };
+
+/* ================= 工具 ================= */
+const $ = s => document.querySelector(s);
+const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const round3 = t => Math.round(t*1000)/1000;
+function fmt(t){
+  const m = Math.floor(t/60), s = t - m*60;
+  return String(m).padStart(2,'0') + ':' + s.toFixed(3).padStart(6,'0');
+}
+function cueById(id){ return state.cues.find(c=>c.id===id); }
+function cueIndex(id){ return state.cues.findIndex(c=>c.id===id); }
+function segText(seg){
+  const c = cueById(seg.cueId);
+  return c ? c.text.slice(seg.start, seg.end) : '';
+}
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.style.display='block';
+  clearTimeout(t._h); t._h = setTimeout(()=>t.style.display='none', 2200);
+}
+function save(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+function loadDraft(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(!raw) return null;
+    const s = JSON.parse(raw);
+    if(!s || !Array.isArray(s.cues) || !Array.isArray(s.annotations)) return null;
+    return s;
+  }catch(e){ return null; }
+}
+function pushHistory(snap){
+  history.push(snap || structuredClone(state));
+  if(history.length > 50) history.shift();
+}
+
+/* ================= 单点编辑映射 =================
+ * 文本框每次 input 事件只产生一处连续改动：先用公共前后缀求出最小编辑区间
+ * （删 D 字、插 I 字，这两个数在歧义滑动下不变）；当编辑位置在重复文本上
+ * 有歧义时（如两个「明天」删掉其一），用 textarea 的光标位置定位真实编辑点，
+ * 保证批注不会跳到另一个同词。光标信息不可用时回退为最左区间。 */
+function remapAfterEdit(cueId, oldText, newText, cursor){
+  const n = oldText.length, m = newText.length;
+  let p0 = 0;
+  const maxP = Math.min(n, m);
+  while(p0 < maxP && oldText[p0] === newText[p0]) p0++;
+  let s = 0;
+  while(s < Math.min(n, m) - p0 && oldText[n-1-s] === newText[m-1-s]) s++;
+  const D = (n-s) - p0, I = (m-s) - p0;   // 旧区间删 D 字，新区间插 I 字
+  let p = p0;
+  if(typeof cursor === 'number' && cursor >= I){
+    const cand = cursor - I;              // 光标在插入文本之后 / 删除点处
+    if(cand + D <= n &&
+       oldText.slice(0,cand) + newText.slice(cand,cand+I) + oldText.slice(cand+D) === newText)
+      p = cand;
+  }
+  const map = new Array(n).fill(-1);      // [p, p+D) 为被替换/删除的旧区间
+  for(let i=0;i<p;i++) map[i] = i;
+  for(let i=p+D;i<n;i++) map[i] = i + (m-n);
+  for(const ann of state.annotations){
+    for(const key of ['segments','pendingSegments']){
+      const list = ann[key];
+      if(!list) continue;
+      for(const seg of list){
+        if(seg.cueId !== cueId) continue;
+        let ns=-1, ne=-1;
+        for(let i=seg.start;i<seg.end;i++){
+          if(map[i] >= 0){ if(ns<0) ns=map[i]; ne=map[i]+1; }
+        }
+        if(ns < 0) seg._dead = true; else { seg.start=ns; seg.end=ne; }
+      }
+      ann[key] = list.filter(s=>!s._dead);
+      ann[key].forEach(s=>delete s._dead);
+    }
+    refreshStatus(ann);
+  }
+}
+function refreshStatus(ann){
+  if(ann.segments.length === 0){
+    if(ann.pendingSegments && ann.pendingSegments.length){
+      ann.status = 'pending';
+    }else{
+      ann.status = 'orphan';
+      ann.pendingSegments = undefined;
+    }
+  }else if(ann.status !== 'pending'){
+    ann.status = 'ok';
+    ann.lastText = ann.segments.map(segText).join('⏎');
+  }
+  if(ann.status === 'ok') ann.lastText = ann.segments.map(segText).join('⏎');
+}
+
+/* ================= 拆句 / 合并 ================= */
+function splitCue(cueId, k){
+  const i = cueIndex(cueId);
+  const cue = state.cues[i];
+  if(k <= 0 || k >= cue.text.length){ toast('拆分点必须在字与字之间'); return; }
+  pushHistory();
+  const t = round3(cue.start + (cue.end - cue.start) * k / cue.text.length);
+  const c1 = {id:cue.id, start:cue.start, end:t, text:cue.text.slice(0,k)};
+  const c2 = {id:'c'+(++state.cueSeq), start:t, end:cue.end, text:cue.text.slice(k)};
+  state.cues.splice(i, 1, c1, c2);
+  for(const ann of state.annotations){
+    for(const key of ['segments','pendingSegments']){
+      const list = ann[key]; if(!list) continue;
+      const out = [];
+      for(const seg of list){
+        if(seg.cueId !== cueId){ out.push(seg); continue; }
+        if(seg.end <= k){ out.push(seg); }
+        else if(seg.start >= k){ out.push({cueId:c2.id, start:seg.start-k, end:seg.end-k}); }
+        else{
+          out.push({cueId:c1.id, start:seg.start, end:k});
+          out.push({cueId:c2.id, start:0, end:seg.end-k});
+        }
+      }
+      ann[key] = out;
+    }
+    refreshStatus(ann);
+  }
+  afterChange(`已在第 ${k} 字后拆分，时间按字数比例切分`);
+}
+
+function mergeWithNext(cueId){
+  const i = cueIndex(cueId);
+  if(i < 0 || i+1 >= state.cues.length) return;
+  pushHistory();
+  const a = state.cues[i], b = state.cues[i+1];
+  const off = a.text.length;
+  const merged = {id:a.id, start:a.start, end:b.end, text:a.text + b.text};
+  state.cues.splice(i, 2, merged);
+  for(const ann of state.annotations){
+    for(const key of ['segments','pendingSegments']){
+      const list = ann[key]; if(!list) continue;
+      for(const seg of list){
+        if(seg.cueId === b.id){ seg.cueId = a.id; seg.start += off; seg.end += off; }
+      }
+      // 同一句内相邻/重叠的段合并（跨句批注合成一段）
+      const mine = list.filter(s=>s.cueId===a.id).sort((x,y)=>x.start-y.start);
+      const rest = list.filter(s=>s.cueId!==a.id);
+      const mergedSegs = [];
+      for(const s of mine){
+        const last = mergedSegs[mergedSegs.length-1];
+        if(last && s.start <= last.end) last.end = Math.max(last.end, s.end);
+        else mergedSegs.push({...s});
+      }
+      ann[key] = rest.concat(mergedSegs);
+    }
+    refreshStatus(ann);
+  }
+  afterChange('已合并相邻两句');
+}
+
+/* ================= 文本编辑 =================
+ * 进入编辑时先存快照；每次 input 立即把该处改动映射到批注（锚点实时跟随）；
+ * 提交时把编辑前快照入撤销栈；Esc 取消则整体回滚到快照。 */
+function commitEdit(cueId){
+  if(ui.editingCueId !== cueId) return;
+  const snap = ui.editSnapshot;
+  ui.editSnapshot = null;
+  ui.editingCueId = null;
+  const cue = cueById(cueId);
+  const before = snap && snap.cues.find(c=>c.id===cueId);
+  if(!cue || !before){ render(); return; }
+  if(cue.text.length === 0){
+    state = snap;                       // 不允许空字幕，回滚本次编辑
+    toast('字幕文本不能为空，已还原');
+    render(); return;
+  }
+  if(before.text === cue.text){ render(); return; }
+  pushHistory(snap);
+  const lost = state.annotations.filter(a=>a.status==='orphan').length;
+  afterChange(lost ? `文本已更新，${lost} 条批注锚点丢失，待确认` : '文本已更新，批注已跟随');
+}
+function cancelEdit(){
+  if(ui.editSnapshot) state = ui.editSnapshot;
+  ui.editSnapshot = null;
+  ui.editingCueId = null;
+  render();
+}
+
+/* ================= 批注增删 / 重绑 ================= */
+function addAnnotation(){
+  const sel = ui.sel;
+  if(!sel || sel.collapsed) return;
+  pushHistory();
+  const id = 'a'+(++state.annSeq);
+  const ann = {id, note:$('#noteInput').value.trim() || '（未填写批注）', status:'ok',
+               segments:[{cueId:sel.cueId, start:sel.start, end:sel.end}]};
+  ann.lastText = segText(ann.segments[0]);
+  state.annotations.push(ann);
+  $('#noteInput').value = '';
+  afterChange('批注已添加');
+}
+function deleteAnnotation(id){
+  pushHistory();
+  state.annotations = state.annotations.filter(a=>a.id!==id);
+  afterChange('批注已删除');
+}
+function startRebind(id){
+  ui.rebindFor = id;
+  renderSelbar();
+  toast('请在字幕中划选新的锚点文字，然后点「设为新的锚点」');
+}
+function applyRebind(){
+  const ann = state.annotations.find(a=>a.id===ui.rebindFor);
+  const sel = ui.sel;
+  if(!ann || !sel || sel.collapsed){ toast('请先在字幕中划选一段文字'); return; }
+  pushHistory();
+  ann.pendingSegments = [{cueId:sel.cueId, start:sel.start, end:sel.end}];
+  ann.status = 'pending';
+  ui.rebindFor = null;
+  afterChange('新锚点已暂存，确认后才会写入导出');
+}
+function confirmRebind(id){
+  const ann = state.annotations.find(a=>a.id===id);
+  if(!ann || !ann.pendingSegments || !ann.pendingSegments.length) return;
+  pushHistory();
+  ann.segments = ann.pendingSegments;
+  ann.pendingSegments = undefined;
+  ann.status = 'ok';
+  refreshStatus(ann);
+  afterChange('重绑已确认，将写入导出');
+}
+function cancelRebind(id){
+  const ann = state.annotations.find(a=>a.id===id);
+  if(!ann) return;
+  pushHistory();
+  ann.pendingSegments = undefined;
+  ann.status = ann.segments.length ? 'ok' : 'orphan';
+  ui.rebindFor = null;
+  afterChange('已取消重绑');
+}
+
+/* ================= 撤销 / 导入导出 / 重置 ================= */
+function undo(){
+  if(!history.length){ toast('没有可撤销的操作'); return; }
+  state = history.pop();
+  ui.editingCueId = null; ui.editSnapshot = null; ui.rebindFor = null;
+  afterChange('已撤销，字幕区间、文本与批注引用已恢复');
+}
+function exportData(){
+  const ok = state.annotations.filter(a=>a.status==='ok');
+  const held = state.annotations.length - ok.length;
+  const data = {
+    version:1,
+    exportedAt:new Date().toISOString(),
+    cues:state.cues.map(c=>({id:c.id, start:c.start, end:c.end, text:c.text})),
+    annotations:ok.map(a=>({
+      id:a.id, note:a.note,
+      segments:a.segments.map(s=>({cueId:s.cueId, start:s.start, end:s.end, text:segText(s)})),
+    })),
+  };
+  if(held) toast(`有 ${held} 条待确认批注未写入导出`);
+  return JSON.stringify(data, null, 2);
+}
+function importData(json){
+  let data;
+  try{ data = JSON.parse(json); }catch(e){ toast('文件不是合法 JSON'); return; }
+  if(!data || !Array.isArray(data.cues) || !Array.isArray(data.annotations)){ toast('文件结构不符'); return; }
+  pushHistory();
+  state = {
+    cueSeq: data.cues.length + 100,
+    annSeq: data.annotations.length + 100,
+    cues: data.cues.map(c=>({id:String(c.id), start:+c.start, end:+c.end, text:String(c.text)})),
+    annotations: data.annotations.map(a=>({
+      id:String(a.id), note:String(a.note||''), status:'ok',
+      segments:(a.segments||[]).filter(s=>s && typeof s.start==='number')
+        .map(s=>({cueId:String(s.cueId), start:s.start, end:s.end})),
+    })),
+  };
+  for(const a of state.annotations) refreshStatus(a);
+  afterChange('导入完成，可逐条核对');
+}
+function resetAll(){
+  if(!confirm('放弃当前草稿，恢复内置示例？')) return;
+  pushHistory();
+  state = sampleState();
+  afterChange('已重置为示例');
+}
+function afterChange(msg){ save(); render(); if(msg) toast(msg); }
+
+/* ================= 选区 ================= */
+function offsetIn(el, node, off){
+  const r = document.createRange();
+  r.selectNodeContents(el);
+  try{ r.setEnd(node, off); }catch(e){ return null; }
+  return r.toString().length;
+}
+function readSelection(){
+  const s = window.getSelection();
+  if(!s.rangeCount) return null;
+  const range = s.getRangeAt(0);
+  const elOf = n => (n.nodeType===1 ? n : n.parentElement);
+  const e1 = elOf(range.startContainer), e2 = elOf(range.endContainer);
+  const c1 = e1 && e1.closest && e1.closest('.cue-text');
+  const c2 = e2 && e2.closest && e2.closest('.cue-text');
+  if(!c1 || c1!==c2) return null;
+  const start = offsetIn(c1, range.startContainer, range.startOffset);
+  const end   = offsetIn(c1, range.endContainer,   range.endOffset);
+  if(start==null || end==null) return null;
+  return {cueId:c1.dataset.id, start:Math.min(start,end), end:Math.max(start,end), collapsed:range.collapsed};
+}
+document.addEventListener('selectionchange', ()=>{
+  if(ui.editingCueId) return;
+  ui.sel = readSelection();
+  renderSelbar();
+});
+function renderSelbar(){
+  const bar = $('#selbar'), info = $('#selInfo');
+  const btnA = $('#btnAnnotate'), btnS = $('#btnSplit');
+  const btnR = $('#btnRebind'), btnC = $('#btnCancelRebind');
+  const rebinding = !!ui.rebindFor;
+  bar.classList.toggle('rebind', rebinding);
+  btnA.style.display = rebinding ? 'none' : '';
+  btnR.style.display = rebinding ? '' : 'none';
+  btnC.style.display = rebinding ? '' : 'none';
+  $('#noteInput').style.display = rebinding ? 'none' : '';
+  const sel = ui.sel;
+  if(sel && !sel.collapsed && sel.end>sel.start){
+    const cue = cueById(sel.cueId);
+    const i = cueIndex(sel.cueId);
+    const txt = cue.text.slice(sel.start, sel.end);
+    info.innerHTML = `第 ${i+1} 句 <b>${fmt(cue.start)} → ${fmt(cue.end)}</b> · 所选 ${txt.length} 字：「<b>${esc(txt)}</b>」`;
+    btnA.disabled = false; btnR.disabled = false; btnS.disabled = true;
+  }else if(sel && sel.collapsed){
+    const cue = cueById(sel.cueId);
+    const i = cueIndex(sel.cueId);
+    info.innerHTML = `第 ${i+1} 句 <b>${fmt(cue.start)} → ${fmt(cue.end)}</b> · 光标在第 ${sel.start} 字后` +
+      (sel.start>0 && sel.start<cue.text.length ? '' : '（句首/句尾不可拆）');
+    btnA.disabled = true; btnR.disabled = true;
+    btnS.disabled = !(sel.start>0 && sel.start<cue.text.length);
+  }else{
+    info.textContent = rebinding ? '重绑模式：请在字幕中划选新的锚点文字。'
+                                 : '在字幕中划选一段字可添加批注；单击字间可定位拆分点。';
+    btnA.disabled = true; btnR.disabled = true; btnS.disabled = true;
+  }
+}
+
+/* ================= 渲染 ================= */
+function render(){
+  renderCues();
+  renderAnns();
+  renderSelbar();
+  $('#btnUndo').disabled = !history.length;
+}
+function renderCues(){
+  const host = $('#cues');
+  host.innerHTML = '';
+  state.cues.forEach((cue, i)=>{
+    const div = document.createElement('div');
+    div.className = 'cue';
+    const isLast = i === state.cues.length-1;
+    div.innerHTML = `
+      <div class="meta">
+        <span class="idx">第 ${i+1} 句</span>
+        <time>${fmt(cue.start)} → ${fmt(cue.end)}</time>
+        <span class="ops">
+          <button data-act="edit">编辑</button>
+          <button data-act="merge" ${isLast?'disabled':''}>与下一句合并</button>
+        </span>
+      </div>
+      <div class="body"></div>`;
+    const body = div.querySelector('.body');
+    if(ui.editingCueId === cue.id){
+      const ta = document.createElement('textarea');
+      ta.value = cue.text;
+      body.appendChild(ta);
+      const hint = document.createElement('div');
+      hint.className = 'hint';
+      hint.textContent = 'Ctrl+Enter 或点别处提交，Esc 取消。改动时批注实时跟随内容。';
+      body.appendChild(hint);
+      requestAnimationFrame(()=>{ ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); });
+      let last = ta.value;
+      ta.addEventListener('input', ()=>{
+        remapAfterEdit(cue.id, last, ta.value, ta.selectionStart);   // 逐处改动实时重锚
+        cue.text = ta.value;
+        last = ta.value;
+      });
+      ta.addEventListener('keydown', e=>{
+        if(e.key==='Escape'){ e.preventDefault(); cancelEdit(); }
+        if(e.key==='Enter' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); ta.blur(); }
+      });
+      ta.addEventListener('blur', ()=>commitEdit(cue.id));
+    }else{
+      const t = document.createElement('div');
+      t.className = 'cue-text';
+      t.dataset.id = cue.id;
+      renderHighlightedText(t, cue);
+      body.appendChild(t);
+    }
+    div.querySelector('[data-act=edit]').addEventListener('click', ()=>{
+      ui.editingCueId = cue.id;
+      ui.editSnapshot = structuredClone(state);
+      render();
+    });
+    div.querySelector('[data-act=merge]').addEventListener('click', ()=>mergeWithNext(cue.id));
+    host.appendChild(div);
+  });
+}
+/* 把批注覆盖的字用 <mark> 高亮；重复词只高亮被锚定的那一处 */
+function renderHighlightedText(container, cue){
+  const bounds = new Set([0, cue.text.length]);
+  const segs = [];
+  for(const ann of state.annotations){
+    for(const s of (ann.segments||[])) if(s.cueId===cue.id) segs.push({...s, pending:false, annId:ann.id});
+    for(const s of (ann.pendingSegments||[])) if(s.cueId===cue.id) segs.push({...s, pending:true, annId:ann.id});
+  }
+  for(const s of segs){ bounds.add(Math.max(0,s.start)); bounds.add(Math.min(cue.text.length,s.end)); }
+  const pts = [...bounds].sort((a,b)=>a-b);
+  for(let k=0;k<pts.length-1;k++){
+    const a = pts[k], b = pts[k+1];
+    if(a>=b) continue;
+    const piece = cue.text.slice(a,b);
+    const covering = segs.filter(s=>s.start<b && s.end>a);
+    if(!covering.length){
+      container.appendChild(document.createTextNode(piece));
+    }else{
+      const mark = document.createElement('mark');
+      if(covering.some(s=>s.pending)) mark.className = 'pending';
+      mark.textContent = piece;
+      mark.dataset.anns = [...new Set(covering.map(s=>s.annId))].join(',');
+      mark.title = '点击查看批注';
+      mark.addEventListener('click', ()=>flashAnn(mark.dataset.anns.split(',')[0]));
+      container.appendChild(mark);
+    }
+  }
+}
+function flashAnn(id){
+  const el = document.getElementById('ann-'+id);
+  if(!el) return;
+  el.scrollIntoView({block:'center', behavior:'smooth'});
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+}
+function segHtml(seg, pending){
+  const i = cueIndex(seg.cueId);
+  const cue = cueById(seg.cueId);
+  if(!cue) return '';
+  const before = cue.text.slice(Math.max(0,seg.start-4), seg.start);
+  const mid = cue.text.slice(seg.start, seg.end);
+  const after = cue.text.slice(seg.end, seg.end+4);
+  return `<div class="seg${pending?' pending':''}">
+    <time>第${i+1}句 ${fmt(cue.start)}→${fmt(cue.end)}</time>
+    …${esc(before)}<span class="q">${esc(mid)}</span>${esc(after)}…
+  </div>`;
+}
+function annCard(ann){
+  const card = document.createElement('div');
+  card.className = 'card ann ' + ann.status;
+  card.id = 'ann-' + ann.id;
+  const badge = ann.status==='ok' ? '<span class="badge ok">已确认</span>'
+              : ann.status==='pending' ? '<span class="badge pending">重绑待确认</span>'
+              : '<span class="badge orphan">锚点丢失·待确认</span>';
+  let body = '';
+  if(ann.segments.length){
+    body += ann.segments.map(s=>segHtml(s,false)).join('');
+  }else{
+    body += `<div class="seg">原锚点文字：「<span class="q">${esc(ann.lastText||'（未知）')}</span>」已从文本中消失</div>`;
+  }
+  if(ann.pendingSegments && ann.pendingSegments.length){
+    body += '<div style="font-size:12px;color:var(--pending)">新锚点（未确认，不导出）：</div>';
+    body += ann.pendingSegments.map(s=>segHtml(s,true)).join('');
+  }
+  let ops = '<div class="ops">';
+  if(ann.status==='orphan') ops += `<button data-act="rebind" class="primary">重新绑定</button>`;
+  if(ann.status==='pending'){
+    ops += `<button data-act="confirm" class="primary">确认绑定</button>`;
+    ops += `<button data-act="cancel">取消重绑</button>`;
+  }
+  ops += `<button data-act="del" class="danger">删除</button></div>`;
+  card.innerHTML = `<div class="head"><span class="note">${esc(ann.note)}</span>${badge}</div>${body}${ops}`;
+  card.querySelectorAll('button').forEach(b=>b.addEventListener('click', ()=>{
+    const act = b.dataset.act;
+    if(act==='del') deleteAnnotation(ann.id);
+    if(act==='rebind') startRebind(ann.id);
+    if(act==='confirm') confirmRebind(ann.id);
+    if(act==='cancel') cancelRebind(ann.id);
+  }));
+  return card;
+}
+function renderAnns(){
+  const ok = state.annotations.filter(a=>a.status==='ok');
+  const held = state.annotations.filter(a=>a.status!=='ok');
+  $('#annCount').textContent = ok.length ? `共 ${ok.length} 条` : '';
+  const list = $('#annList'), olist = $('#orphanList');
+  list.innerHTML = ''; olist.innerHTML = '';
+  if(!ok.length) list.innerHTML = '<div class="empty">暂无已确认批注</div>';
+  if(!held.length) olist.innerHTML = '<div class="empty">暂无待确认批注</div>';
+  ok.forEach(a=>list.appendChild(annCard(a)));
+  held.forEach(a=>olist.appendChild(annCard(a)));
+}
+
+/* ================= 事件绑定 ================= */
+$('#btnAnnotate').addEventListener('click', addAnnotation);
+$('#btnSplit').addEventListener('click', ()=>{
+  if(ui.sel && ui.sel.collapsed) splitCue(ui.sel.cueId, ui.sel.start);
+});
+$('#btnRebind').addEventListener('click', applyRebind);
+$('#btnCancelRebind').addEventListener('click', ()=>{ ui.rebindFor=null; renderSelbar(); });
+$('#btnUndo').addEventListener('click', undo);
+$('#btnReset').addEventListener('click', resetAll);
+$('#btnExport').addEventListener('click', ()=>{
+  $('#exportText').value = exportData();
+  $('#exportModal').classList.add('open');
+});
+$('#btnCloseModal').addEventListener('click', ()=>$('#exportModal').classList.remove('open'));
+$('#btnDownload').addEventListener('click', ()=>{
+  const blob = new Blob([$('#exportText').value], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'subtitles-annotations.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+$('#btnImport').addEventListener('click', ()=>$('#fileInput').click());
+$('#fileInput').addEventListener('change', e=>{
+  const f = e.target.files[0];
+  if(!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{ importData(String(r.result)); e.target.value=''; };
+  r.readAsText(f);
+});
+
+render();
+</script>
+</body>
+</html>
