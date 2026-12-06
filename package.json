@@ -1,0 +1,13 @@
+{
+  "name": "pane-reader",
+  "version": "1.0.0",
+  "private": true,
+  "description": "评审多窗格阅读区：横竖拆窗、独立阅读位置、滚动跟随、撤销与布局持久化（纯原生，无构建）",
+  "scripts": {
+    "start": "python3 -m http.server 8765",
+    "test": "node tests/logic.test.js",
+    "test:e2e": "node tests/e2e.cdp.js"
+  },
+  "keywords": ["reader", "split-pane", "review"],
+  "license": "MIT"
+}

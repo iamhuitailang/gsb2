@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>评审多窗格阅读区</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="toolbar">
+  <div class="brand">评审阅读区</div>
+  <div class="tool-group">
+    <button id="btn-split-row" title="横向拆窗（左右分栏，Alt+H）">⧉ 横拆</button>
+    <button id="btn-split-col" title="纵向拆窗（上下分栏，Alt+V）">⫶ 纵拆</button>
+    <button id="btn-merge" title="合并选中窗格所在分界（Alt+M）">⇆ 合并</button>
+    <button id="btn-undo" title="撤销上一次分割/合并（Alt+Z）">↶ 撤销</button>
+  </div>
+  <div class="tool-group">
+    <label class="lock-toggle" title="锁定后两边按同一小节跟随滚动">
+      <input type="checkbox" id="scroll-lock"> <span>锁定跟随</span>
+    </label>
+  </div>
+  <div class="tool-group">
+    <button id="btn-closed" title="合并时未保留的材料可在此恢复">🗂 材料回收 <span id="closed-count" class="badge hidden">0</span></button>
+    <button id="btn-import" title="导入旧版布局预设（.json）">⬇ 导入旧版预设</button>
+    <button id="btn-help" title="键盘快捷键（Alt+/）">？ 帮助</button>
+  </div>
+  <input type="file" id="import-file" accept=".json,application/json" class="hidden">
+</header>
+
+<main id="workspace" class="workspace" tabindex="0"></main>
+
+<!-- 合并选择对话框 -->
+<div id="merge-modal" class="modal-backdrop hidden">
+  <div class="modal">
+    <h3>合并窗格</h3>
+    <p>合并后保留哪一组材料？未保留的材料会进入「材料回收」，可随时恢复。</p>
+    <div id="merge-options" class="merge-options"></div>
+    <div class="modal-actions">
+      <button id="merge-cancel" class="btn-ghost">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 材料回收面板 -->
+<div id="closed-panel" class="side-panel hidden">
+  <div class="side-panel-head">
+    <h3>材料回收</h3>
+    <button id="closed-close" class="icon-btn">✕</button>
+  </div>
+  <p class="panel-hint">合并时未保留的材料会保留在这里，点击「恢复」即可在新窗格重新打开。</p>
+  <ul id="closed-list" class="closed-list"></ul>
+</div>
+
+<!-- 帮助面板 -->
+<div id="help-panel" class="side-panel help-panel hidden">
+  <div class="side-panel-head">
+    <h3>快捷键与操作</h3>
+    <button id="help-close" class="icon-btn">✕</button>
+  </div>
+  <div class="help-body">
+    <h4>窗格操作</h4>
+    <dl>
+      <dt>Alt + H</dt><dd>横向拆窗（左右）</dd>
+      <dt>Alt + V</dt><dd>纵向拆窗（上下）</dd>
+      <dt>Alt + M</dt><dd>合并当前窗格所在分界</dd>
+      <dt>Alt + Z</dt><dd>撤销上一次分割 / 合并</dd>
+    </dl>
+    <h4>窗格切换</h4>
+    <dl>
+      <dt>Alt + ↑ ↓ ← →</dt><dd>按方向切换到相邻窗格</dd>
+      <dt>Alt + Tab</dt><dd>在已折叠的标签之间切换</dd>
+    </dl>
+    <h4>分界调整（先聚焦窗格，再按）</h4>
+    <dl>
+      <dt>Alt + Shift + ← →</dt><dd>移动竖直分界</dd>
+      <dt>Alt + Shift + ↑ ↓</dt><dd>移动水平分界</dd>
+    </dl>
+    <h4>鼠标操作</h4>
+    <ul>
+      <li>拖窗格头部的 ⠿ 把手，可把它拖到另一个窗格的左/右/上/下侧交换位置</li>
+      <li>拖动窗格之间的分界条调整大小</li>
+      <li>窗口变窄时窗格按从右到左顺序折叠为标签，变宽后按原结构展开</li>
+    </ul>
+    <h4>跟随滚动</h4>
+    <ul>
+      <li>勾选「锁定跟随」后，任一门格滚动，其余窗格对齐到同一小节</li>
+      <li>某材料缺少对应小节时会显示断点提示，该窗格保持独立滚动</li>
+    </ul>
+  </div>
+</div>
+
+<!-- 导入结果提示 -->
+<div id="toast" class="toast hidden"></div>
+
+<script src="src/materials.js"></script>
+<script src="src/tree.js"></script>
+<script src="src/state.js"></script>
+<script src="src/render.js"></script>
+<script src="src/scrollSync.js"></script>
+<script src="src/legacy.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>

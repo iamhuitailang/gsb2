@@ -1,0 +1,41 @@
+{
+  "presetVersion": "0.9",
+  "exportedAt": "2025-08-12T10:30:00+08:00",
+  "layout": {
+    "type": "split",
+    "dir": "horizontal",
+    "ratio": 0.55,
+    "parts": [
+      {
+        "type": "split",
+        "dir": "vertical",
+        "ratio": 0.5,
+        "parts": [
+          {
+            "doc": { "id": "prd", "name": "需求文档（旧版标识）" },
+            "position": { "sectionId": "s-3", "scrollTop": 320 }
+          },
+          {
+            "doc": { "id": "sec", "name": "安全清单（旧版标识）" },
+            "position": { "sectionId": "s-5", "scrollTop": 180 }
+          }
+        ]
+      },
+      {
+        "type": "split",
+        "dir": "vertical",
+        "ratio": 0.5,
+        "parts": [
+          {
+            "doc": { "id": "qa", "name": "测试方案（旧版标识）" },
+            "position": { "sectionId": "s-6", "scrollTop": 0 }
+          },
+          {
+            "doc": { "id": "meeting-notes-2024", "name": "2024 年度评审会议纪要（已下线）" },
+            "position": { "sectionId": null, "scrollTop": 0 }
+          }
+        ]
+      }
+    ]
+  }
+}
