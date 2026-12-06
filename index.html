@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>梭织小样推演 · 穿综 / 抬综 / 正反面</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+         margin: 0; background: #f5f2ec; color: #38332a; }
+  header { padding: 12px 20px; background: #3d3529; color: #f5f2ec; }
+  header h1 { font-size: 17px; margin: 0; }
+  header p { margin: 4px 0 0; font-size: 12px; opacity: .82; }
+  main { display: flex; gap: 14px; padding: 14px 18px; align-items: flex-start; flex-wrap: wrap; }
+  .panel { background: #fff; border: 1px solid #ddd5c5; border-radius: 8px; padding: 12px 14px; }
+  .panel h2 { font-size: 14px; margin: 0 0 8px; color: #6b5a36; }
+  #controls { width: 296px; flex: none; }
+  #controls label { display: block; font-size: 12px; margin: 10px 0 4px; color: #6b6252; }
+  #controls input[type=text], #controls input[type=number] {
+    width: 100%; padding: 5px 7px; border: 1px solid #c9c0ac; border-radius: 5px; font-size: 13px; }
+  #controls .row { display: flex; gap: 8px; }
+  #controls .row > div { flex: 1; }
+  button { cursor: pointer; border: 1px solid #b0a58c; background: #fff; border-radius: 5px;
+           padding: 4px 10px; font-size: 13px; color: #38332a; }
+  button:hover { background: #f0ebdf; }
+  button.primary { background: #7a5c2e; border-color: #7a5c2e; color: #fff; }
+  button.primary:hover { background: #8a6a38; }
+  button.on { background: #7a5c2e; border-color: #7a5c2e; color: #fff; }
+  .hint { font-size: 11px; color: #97907e; margin-top: 3px; line-height: 1.5; }
+  #draftWrap { overflow: auto; max-width: calc(100vw - 380px); }
+  #draft { display: grid; gap: 1px; width: max-content; }
+  #draft div { display: flex; align-items: center; justify-content: center; }
+  .hd, .rl { font-size: 10px; color: #8a8272; min-width: 22px; height: 16px; }
+  .rl { padding: 0 5px; justify-content: flex-end; }
+  .corner { font-size: 10px; color: #b0a890; }
+  .th, .lc { width: var(--cell, 26px); height: var(--cell, 26px); font-size: 11px; color: #fff;
+             cursor: pointer; border-radius: 3px; text-shadow: 0 1px 1px rgba(0,0,0,.35); }
+  .lc { width: auto; min-width: 40px; padding: 0 5px; }
+  .th:hover, .lc:hover { filter: brightness(1.15); }
+  .dev { box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px #d33; }
+  .c { width: var(--cell, 26px); height: var(--cell, 26px); font-size: 9px; color: #fff;
+       cursor: pointer; text-shadow: 0 1px 1px rgba(0,0,0,.4); border-radius: 2px; }
+  .c:hover { filter: brightness(1.12); }
+  .colsel { box-shadow: inset 0 0 0 2px rgba(255,255,255,.85); }
+  .rowsel { box-shadow: inset 0 0 0 2px rgba(255,255,255,.85); }
+  .sel { outline: 2.5px solid #222 !important; outline-offset: -1px; z-index: 2; position: relative; }
+  .srcsel { outline: 2.5px dashed #222 !important; outline-offset: 1px; }
+  .fl { outline: 2.5px solid #d33 !important; outline-offset: -1px; }
+  #info { width: 296px; flex: none; }
+  #infoBody { font-size: 13px; line-height: 1.8; }
+  #infoBody b { color: #7a5c2e; }
+  #infoBody .tag { display: inline-block; background: #efe8d8; border-radius: 4px;
+                   padding: 0 6px; font-size: 12px; margin-right: 4px; }
+  #floats { flex: 1; min-width: 280px; }
+  #floatList { font-size: 13px; line-height: 1.7; max-height: 320px; overflow: auto; margin: 0; padding: 0; list-style: none; }
+  #floatList li { padding: 3px 8px; border-radius: 5px; cursor: pointer; }
+  #floatList li:hover { background: #f0ebdf; }
+  #floatList .face-b { color: #38506b; }
+  #floatList .face-f { color: #7a4a1e; }
+  .legend { font-size: 12px; color: #6b6252; margin-top: 8px; line-height: 1.7; }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin: 0 3px 0 8px; }
+  #overlay { position: fixed; inset: 0; background: rgba(40,34,24,.45); display: flex;
+             align-items: center; justify-content: center; z-index: 10; }
+  #modal { background: #fff; border-radius: 10px; padding: 16px 18px; width: 380px;
+           max-height: 80vh; overflow: auto; box-shadow: 0 8px 30px rgba(0,0,0,.3); }
+  #modal h3 { margin: 0 0 10px; font-size: 15px; }
+  #modal .mrow { margin: 8px 0; font-size: 13px; }
+  #modal select { padding: 3px 6px; font-size: 13px; }
+  #modal .btns { display: flex; gap: 8px; margin-top: 14px; justify-content: flex-end; flex-wrap: wrap; }
+  #modal label.ck { display: inline-block; margin-right: 12px; font-size: 14px; }
+  .warn { color: #a33; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>梭织小样推演</h1>
+  <p>彩格代替纱线：暖色 = 经线，冷色 = 纬线。点布图任意一格，可顺藤摸瓜查到这格盖在上面的线、它穿的是哪片综、这一排抬的是哪些综。</p>
+</header>
+<main>
+  <section id="controls" class="panel">
+    <h2>设置</h2>
+    <label>穿综花样（每根经线穿哪片综，逗号分隔，循环重复）</label>
+    <input type="text" id="threadPat" value="1,2">
+    <label>抬综花样（每排一格，分号或换行分隔；同排抬多片用逗号）</label>
+    <input type="text" id="liftPat" value="1;1;2">
+    <div class="row">
+      <div><label>经线总根数</label><input type="number" id="warpCount" min="1" max="200" value="5"></div>
+      <div><label>纬线总排数</label><input type="number" id="pickCount" min="1" max="200" value="5"></div>
+    </div>
+    <div class="hint">重复段截到指定总根数为止，末尾不足一个周期按实际长度画。改总数只增减尾部，已有的单独修改会保留。</div>
+    <div class="row" style="margin-top:10px">
+      <div><label>综片数量</label>
+        <div><span id="shaftNum" style="font-size:15px;font-weight:600"></span>
+        <button id="addShaft" title="新增一片综">＋</button>
+        <button id="delShaft" title="删除一片综">－</button></div>
+      </div>
+      <div><label>浮长报警 ≥（格）</label><input type="number" id="threshold" min="2" max="20" value="2"></div>
+    </div>
+    <label style="margin-top:12px">观察面</label>
+    <div>
+      <button id="viewFront" class="on">正面</button>
+      <button id="viewBack">背面</button>
+    </div>
+    <div class="hint">正、背面是同一片布的两侧：左右位置一一对应，线的上下关系正好反过来。两面点同一个交叉点，经纬编号一致。</div>
+    <div style="margin-top:12px; display:flex; gap:8px;">
+      <button id="applyPat" class="primary">按花样重新生成</button>
+      <button id="resetDemo">恢复内置示例</button>
+    </div>
+    <div class="hint">「重新生成」会丢弃所有单根/单排修改；平时直接点穿综条、抬综条上的格子即可单独修改。</div>
+    <div class="legend">
+      <span class="sw" style="background:hsl(20,72%,60%)"></span>经线（暖色，每根一个色）
+      <span class="sw" style="background:hsl(210,60%,55%)"></span>纬线（冷色，每排一个色）<br>
+      红框点 = 与花样不同的单独修改；布格里的数字是盖在上面的线号。
+    </div>
+  </section>
+
+  <section id="draftWrap" class="panel">
+    <h2>组织图（当前：<span id="viewName">正面</span>）</h2>
+    <div id="draft"></div>
+  </section>
+
+  <aside id="info" class="panel">
+    <h2>这一格是谁？</h2>
+    <div id="infoBody">点击布图任意一格开始查询。</div>
+  </aside>
+
+  <section id="floats" class="panel">
+    <h2>浮长检查（同一面连续露出 ≥ 阈值）</h2>
+    <ul id="floatList"></ul>
+    <div class="hint">按展开后的整幅布连续计算，重复段相接处一起算。点任意一条可在布图上标出该段。</div>
+  </section>
+</main>
+
+<div id="overlay" hidden><div id="modal"></div></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+
+/* ---------- 状态 ---------- */
+const DEFAULTS = () => ({
+  shafts: 2,
+  threadPattern: [1, 2],          // 穿综花样
+  liftPattern: [[1], [1], [2]],   // 抬综花样（每排一组综号）
+  warpCount: 5,
+  pickCount: 5,
+  warpShafts: [1, 2, 1, 2, 1],    // 实际每根经线的综（真相来源）
+  pickLifts: [[1], [1], [2], [1], [1]], // 实际每排抬的综（真相来源）
+  view: 'front',
+  threshold: 2,
+  selected: null,   // {i, j} 0 基
+  hlCells: new Set(),
+});
+let state = DEFAULTS();
+
+/* ---------- 工具 ---------- */
+const warpColor = i => `hsl(${12 + (i * 29) % 46}, 72%, ${56 + (i % 2) * 9}%)`;
+const weftColor = j => `hsl(${192 + (j * 29) % 72}, 58%, ${50 + (j % 2) * 9}%)`;
+const shaftColor = s => `hsl(${(s * 67) % 360}, 52%, 42%)`;
+const key = (i, j) => i + ',' + j;
+// 正面视角下，交叉点 (i,j) 是否为经线在上：该经的综在本排抬综集合里
+const warpUpFront = (i, j) => state.pickLifts[j].includes(state.warpShafts[i]);
+
+function parseNums(str) {
+  const arr = str.split(/[,，、\s]+/).filter(Boolean).map(Number);
+  if (!arr.length || arr.some(n => !Number.isInteger(n) || n < 1 || n > state.shafts)) return null;
+  return arr;
+}
+function parseLift(str) {
+  const rows = str.split(/[;\n；]+/).map(r => parseNums(r)).filter(r => r && r.length);
+  return rows.length ? rows : null;
+}
+
+/* ---------- 生成 / 调整 ---------- */
+function regenWarps() {
+  const L = state.threadPattern.length;
+  state.warpShafts = Array.from({ length: state.warpCount }, (_, i) => state.threadPattern[i % L]);
+}
+function regenPicks() {
+  const L = state.liftPattern.length;
+  state.pickLifts = Array.from({ length: state.pickCount }, (_, j) => state.liftPattern[j % L].slice());
+}
+function setWarpCount(n) { // 只动尾部，保留已有单独修改
+  n = Math.max(1, Math.min(200, n | 0));
+  const L = state.threadPattern.length, cur = state.warpShafts;
+  state.warpShafts = n <= cur.length ? cur.slice(0, n)
+    : cur.concat(Array.from({ length: n - cur.length }, (_, k) => state.threadPattern[(cur.length + k) % L]));
+  state.warpCount = n;
+}
+function setPickCount(n) {
+  n = Math.max(1, Math.min(200, n | 0));
+  const L = state.liftPattern.length, cur = state.pickLifts;
+  state.pickLifts = n <= cur.length ? cur.slice(0, n)
+    : cur.concat(Array.from({ length: n - cur.length }, (_, k) => state.liftPattern[(cur.length + k) % L].slice()));
+  state.pickCount = n;
+}
+const warpDeviates = i => state.warpShafts[i] !== state.threadPattern[i % state.threadPattern.length];
+const pickDeviates = j => {
+  const p = state.liftPattern[j % state.liftPattern.length], q = state.pickLifts[j];
+  return p.length !== q.length || p.some(s => !q.includes(s));
+};
+
+/* ---------- 浮长检测（整幅布连续计算，重复段相接处自然相连） ---------- */
+function computeFloats() {
+  const { warpCount: W, pickCount: P, threshold: T } = state;
+  const out = [];
+  for (let i = 0; i < W; i++) {           // 经线的竖向浮长
+    for (const face of ['front', 'back']) {
+      const onFace = j => face === 'front' ? warpUpFront(i, j) : !warpUpFront(i, j);
+      let s = 0;
+      for (let j = 0; j <= P; j++) {
+        if (j < P && onFace(j)) s++;
+        else { if (s >= T) out.push({ kind: 'warp', idx: i, face, from: j - s, to: j - 1, len: s }); s = 0; }
+      }
+    }
+  }
+  for (let j = 0; j < P; j++) {           // 纬线的横向浮长
+    for (const face of ['front', 'back']) {
+      const onFace = i => face === 'front' ? !warpUpFront(i, j) : warpUpFront(i, j);
+      let s = 0;
+      for (let i = 0; i <= W; i++) {
+        if (i < W && onFace(i)) s++;
+        else { if (s >= T) out.push({ kind: 'weft', idx: j, face, from: i - s, to: i - 1, len: s }); s = 0; }
+      }
+    }
+  }
+  return out;
+}
+
+/* ---------- 渲染 ---------- */
+function el(tag, cls, text) {
+  const d = document.createElement(tag);
+  if (cls) d.className = cls;
+  if (text !== undefined) d.textContent = text;
+  return d;
+}
+
+function renderDraft() {
+  const { warpCount: W, pickCount: P, view, selected, hlCells } = state;
+  $('#viewName').textContent = view === 'front' ? '正面' : '背面';
+  const g = $('#draft');
+  g.innerHTML = '';
+  g.style.gridTemplateColumns = `auto auto repeat(${W}, var(--cell))`;
+
+  g.append(el('div', 'corner', '排\\根')); g.append(el('div', 'corner', '抬综↓'));
+  for (let i = 0; i < W; i++) g.append(el('div', 'hd', i + 1));
+
+  g.append(el('div', 'rl', '穿综→')); g.append(el('div', 'corner', ''));
+  for (let i = 0; i < W; i++) {
+    const c = el('div', 'th' + (warpDeviates(i) ? ' dev' : ''), state.warpShafts[i]);
+    c.style.background = shaftColor(state.warpShafts[i]);
+    c.title = `经 ${i + 1} 穿第 ${state.warpShafts[i]} 片综（点击修改）`;
+    c.dataset.warp = i;
+    if (selected && selected.i === i) c.classList.add('srcsel');
+    g.append(c);
+  }
+
+  for (let j = 0; j < P; j++) {
+    g.append(el('div', 'rl', `第${j + 1}排`));
+    const lc = el('div', 'lc' + (pickDeviates(j) ? ' dev' : ''),
+      state.pickLifts[j].length ? state.pickLifts[j].join(',') : '无');
+    lc.style.background = '#8a8272';
+    lc.title = `第 ${j + 1} 排抬综：{${state.pickLifts[j].join(',')}}（点击修改）`;
+    lc.dataset.pick = j;
+    if (selected && selected.j === j) lc.classList.add('srcsel');
+    g.append(lc);
+
+    for (let i = 0; i < W; i++) {
+      const upFront = warpUpFront(i, j);
+      const warpOnTop = view === 'front' ? upFront : !upFront; // 背面上下关系反转，左右不变
+      const c = el('div', 'c', (warpOnTop ? '经' : '纬') + (warpOnTop ? i + 1 : j + 1));
+      c.style.background = warpOnTop ? warpColor(i) : weftColor(j);
+      c.dataset.i = i; c.dataset.j = j;
+      if (selected) {
+        if (selected.i === i) c.classList.add('colsel');
+        if (selected.j === j) c.classList.add('rowsel');
+        if (selected.i === i && selected.j === j) c.classList.add('sel');
+      }
+      if (hlCells.has(key(i, j))) c.classList.add('fl');
+      g.append(c);
+    }
+  }
+}
+
+function renderInfo() {
+  const body = $('#infoBody');
+  const sel = state.selected;
+  if (!sel) { body.textContent = '点击布图任意一格开始查询。'; return; }
+  const { i, j } = sel;
+  const upFront = warpUpFront(i, j);
+  const s = state.warpShafts[i];
+  const lifts = state.pickLifts[j];
+  const patK = j % state.liftPattern.length + 1;
+  const topFront = upFront ? `经 ${i + 1}` : `纬 ${j + 1}`;
+  const topBack = upFront ? `纬 ${j + 1}` : `经 ${i + 1}`;
+  const curTop = state.view === 'front' ? topFront : topBack;
+  // 这格所在的浮长段（正反两面都列出）
+  const runs = computeFloats().filter(f =>
+    (f.kind === 'warp' && f.idx === i && j >= f.from && j <= f.to) ||
+    (f.kind === 'weft' && f.idx === j && i >= f.from && i <= f.to));
+  body.innerHTML = `
+    <div><b>交叉点：经 ${i + 1} × 纬 ${j + 1}</b>（当前看${state.view === 'front' ? '正面' : '背面'}）</div>
+    <div style="margin-top:6px">这格实际盖在上面的是：<b>${curTop}</b></div>
+    <div><span class="tag">正面在上：${topFront}</span><span class="tag">背面在上：${topBack}</span></div>
+    <div style="margin-top:6px">经 ${i + 1} → 穿第 <b>${s}</b> 片综${warpDeviates(i) ? '（单独改过，已偏离花样）' : ''}</div>
+    <div>第 ${j + 1} 排 → 抬综 {${lifts.join(', ') || '无'}}
+      ${pickDeviates(j) ? '（本排单独改过）' : `（来自花样第 ${patK} 格）`}</div>
+    <div style="margin-top:6px">${runs.length ? '所在浮长段：<br>' + runs.map(f =>
+      f.kind === 'warp'
+        ? `· 经 ${f.idx + 1} ${f.face === 'front' ? '正面' : '背面'} 第 ${f.from + 1}–${f.to + 1} 排（${f.len} 格）`
+        : `· 纬 ${f.idx + 1} ${f.face === 'front' ? '正面' : '背面'} 第 ${f.from + 1}–${f.to + 1} 根（${f.len} 格）`
+    ).join('<br>') : '这格没有超过阈值的连续露出。'}</div>`;
+}
+
+function renderFloats() {
+  const list = $('#floatList');
+  list.innerHTML = '';
+  const floats = computeFloats();
+  if (!floats.length) {
+    list.append(el('li', '', '没有超过阈值的连续露出。'));
+    return;
+  }
+  floats.forEach(f => {
+    const faceName = f.face === 'front' ? '正面' : '背面';
+    const txt = f.kind === 'warp'
+      ? `经 ${f.idx + 1} · ${faceName} · 第 ${f.from + 1}–${f.to + 1} 排 · 连续 ${f.len} 格`
+      : `纬 ${f.idx + 1} · ${faceName} · 第 ${f.from + 1}–${f.to + 1} 根 · 连续 ${f.len} 格`;
+    const li = el('li', f.face === 'front' ? 'face-f' : 'face-b', txt);
+    li.addEventListener('click', () => {
+      state.hlCells = new Set();
+      for (let k = f.from; k <= f.to; k++)
+        state.hlCells.add(f.kind === 'warp' ? key(f.idx, k) : key(k, f.idx));
+      state.selected = f.kind === 'warp' ? { i: f.idx, j: f.from } : { i: f.from, j: f.idx };
+      renderAll();
+    });
+    list.append(li);
+  });
+}
+
+function renderAll() {
+  $('#shaftNum').textContent = state.shafts;
+  $('#viewFront').classList.toggle('on', state.view === 'front');
+  $('#viewBack').classList.toggle('on', state.view === 'back');
+  renderDraft(); renderInfo(); renderFloats();
+}
+
+/* ---------- 弹窗 ---------- */
+function openModal(html) {
+  const m = $('#modal');
+  m.innerHTML = html;
+  $('#overlay').hidden = false;
+  return m;
+}
+function closeModal() { $('#overlay').hidden = true; }
+$('#overlay').addEventListener('click', e => { if (e.target.id === 'overlay') closeModal(); });
+
+function editWarpModal(i) {
+  const opts = Array.from({ length: state.shafts }, (_, k) =>
+    `<option value="${k + 1}" ${state.warpShafts[i] === k + 1 ? 'selected' : ''}>第 ${k + 1} 片综</option>`).join('');
+  const m = openModal(`
+    <h3>经 ${i + 1} 穿哪片综？</h3>
+    <div class="mrow">当前：第 ${state.warpShafts[i]} 片综${warpDeviates(i) ? '（已偏离花样）' : ''}</div>
+    <div class="mrow"><select id="nw">${opts}</select></div>
+    <div class="btns"><button id="cancel">取消</button><button id="ok" class="primary">保存</button></div>`);
+  m.querySelector('#cancel').onclick = closeModal;
+  m.querySelector('#ok').onclick = () => {
+    state.warpShafts[i] = +m.querySelector('#nw').value;
+    closeModal(); renderAll();
+  };
+}
+
+function editPickModal(j) {
+  const L = state.liftPattern.length, k = j % L;
+  const groupIdx = Array.from({ length: state.pickCount }, (_, x) => x).filter(x => x % L === k);
+  const cks = Array.from({ length: state.shafts }, (_, s) =>
+    `<label class="ck"><input type="checkbox" value="${s + 1}" ${state.pickLifts[j].includes(s + 1) ? 'checked' : ''}> 综 ${s + 1}</label>`).join('');
+  const m = openModal(`
+    <h3>第 ${j + 1} 排抬哪些综？</h3>
+    <div class="mrow">${cks}</div>
+    <div class="mrow hint">这一排对应花样第 ${k + 1} 格；整组重复排共 ${groupIdx.length} 排（第 ${groupIdx.map(x => x + 1).join('、')} 排）。</div>
+    ${pickDeviates(j) ? '<div class="mrow warn">本排已被单独修改，与花样不一致。</div>' : ''}
+    <div class="btns">
+      <button id="cancel">取消</button>
+      ${pickDeviates(j) ? '<button id="revert">恢复跟随花样</button>' : ''}
+      <button id="one">仅改本排</button>
+      <button id="grp" class="primary">改整组重复排</button>
+    </div>`);
+  const readSet = () => [...m.querySelectorAll('input[type=checkbox]:checked')].map(c => +c.value).sort((a, b) => a - b);
+  m.querySelector('#cancel').onclick = closeModal;
+  m.querySelector('#one').onclick = () => {
+    state.pickLifts[j] = readSet();
+    closeModal(); renderAll();
+  };
+  m.querySelector('#grp').onclick = () => {
+    const set = readSet();
+    state.liftPattern[k] = set.slice();                 // 写回花样
+    groupIdx.forEach(x => state.pickLifts[x] = set.slice()); // 整组成品排一起更新
+    closeModal(); renderAll();
+  };
+  const rv = m.querySelector('#revert');
+  if (rv) rv.onclick = () => {
+    state.pickLifts[j] = state.liftPattern[k].slice();
+    closeModal(); renderAll();
+  };
+}
+
+function delShaftModal() {
+  if (state.shafts <= 1) { alert('至少保留一片综。'); return; }
+  const opts = Array.from({ length: state.shafts }, (_, k) => `<option value="${k + 1}">第 ${k + 1} 片综</option>`).join('');
+  let m = openModal(`
+    <h3>删除一片综</h3>
+    <div class="mrow">要删除：<select id="ds">${opts}</select></div>
+    <div class="btns"><button id="cancel">取消</button><button id="next" class="primary">下一步</button></div>`);
+  m.querySelector('#cancel').onclick = closeModal;
+  m.querySelector('#next').onclick = () => {
+    const s = +m.querySelector('#ds').value;
+    const affected = [];
+    state.warpShafts.forEach((sh, i) => { if (sh === s) affected.push(i); });
+    const remain = Array.from({ length: state.shafts }, (_, k) => k + 1).filter(x => x !== s);
+    const rowsHtml = affected.length
+      ? affected.map(i => `<div class="mrow">经 ${i + 1}：改穿 <select data-warp="${i}">${
+          remain.map(r => `<option value="${r}" ${r === remain[0] ? 'selected' : ''}>第 ${r} 片综</option>`).join('')
+        }</select></div>`).join('')
+      : '<div class="mrow">没有经线穿这片综。</div>';
+    m = openModal(`
+      <h3>删除第 ${s} 片综 — 受影响的经线（${affected.length} 根）</h3>
+      ${rowsHtml}
+      <div class="mrow hint">确认后一起更新：穿综映射、各排抬综里的综 ${s} 会被移除，大于 ${s} 的综号顺次前移。</div>
+      <div class="btns"><button id="cancel">取消</button><button id="ok" class="primary">确认删除并更新</button></div>`);
+    m.querySelector('#cancel').onclick = closeModal;
+    m.querySelector('#ok').onclick = () => {
+      const remap = {};
+      m.querySelectorAll('select[data-warp]').forEach(sel => remap[+sel.dataset.warp] = +sel.value);
+      state.warpShafts = state.warpShafts.map((sh, i) => {
+        const t = sh === s ? remap[i] : sh;
+        return t > s ? t - 1 : t;
+      });
+      const fixSet = set => set.filter(x => x !== s).map(x => x > s ? x - 1 : x);
+      state.pickLifts = state.pickLifts.map(fixSet);
+      state.liftPattern = state.liftPattern.map(fixSet);
+      state.threadPattern = state.threadPattern.map(x => x > s ? x - 1 : x);
+      state.shafts -= 1;
+      closeModal(); renderAll();
+    };
+  };
+}
+
+/* ---------- 事件 ---------- */
+$('#draft').addEventListener('click', e => {
+  const t = e.target;
+  if (t.dataset.warp !== undefined) { editWarpModal(+t.dataset.warp); return; }
+  if (t.dataset.pick !== undefined) { editPickModal(+t.dataset.pick); return; }
+  if (t.dataset.i !== undefined) {
+    state.selected = { i: +t.dataset.i, j: +t.dataset.j };
+    state.hlCells = new Set();
+    renderAll();
+  }
+});
+
+$('#applyPat').onclick = () => {
+  const tp = parseNums($('#threadPat').value);
+  const lp = parseLift($('#liftPat').value);
+  if (!tp) { alert(`穿综花样无效：请用 1–${state.shafts} 的综号，逗号分隔。`); return; }
+  if (!lp) { alert(`抬综花样无效：每排用 1–${state.shafts} 的综号，分号分隔各排。`); return; }
+  state.threadPattern = tp;
+  state.liftPattern = lp;
+  state.warpCount = Math.max(1, Math.min(200, +$('#warpCount').value || 1));
+  state.pickCount = Math.max(1, Math.min(200, +$('#pickCount').value || 1));
+  regenWarps(); regenPicks();
+  state.selected = null; state.hlCells = new Set();
+  renderAll();
+};
+$('#warpCount').onchange = e => { setWarpCount(+e.target.value); e.target.value = state.warpCount; renderAll(); };
+$('#pickCount').onchange = e => { setPickCount(+e.target.value); e.target.value = state.pickCount; renderAll(); };
+$('#threshold').onchange = e => { state.threshold = Math.max(2, +e.target.value || 2); e.target.value = state.threshold; renderAll(); };
+$('#viewFront').onclick = () => { state.view = 'front'; renderAll(); };
+$('#viewBack').onclick = () => { state.view = 'back'; renderAll(); };
+$('#addShaft').onclick = () => { state.shafts += 1; renderAll(); };
+$('#delShaft').onclick = delShaftModal;
+$('#resetDemo').onclick = () => {
+  state = DEFAULTS();
+  $('#threadPat').value = '1,2';
+  $('#liftPat').value = '1;1;2';
+  $('#warpCount').value = 5;
+  $('#pickCount').value = 5;
+  $('#threshold').value = 2;
+  renderAll();
+};
+
+renderAll();
+</script>
+</body>
+</html>
