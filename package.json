@@ -1,0 +1,13 @@
+{
+  "name": "rehearsal-keyboard-configurator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "排练厅桌边控制页的浏览器快捷键配置器: 冲突预检、范围位移、两步序列、导入归一化与三区域演示",
+  "scripts": {
+    "test": "node tests/engine.test.cjs",
+    "serve": "python3 -m http.server 8931"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

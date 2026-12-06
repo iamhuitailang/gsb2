@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>排练厅桌边控制页 · 快捷键配置器</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="kb-header">
+    <div class="kb-title">
+      <h1>快捷键配置器</h1>
+      <p class="kb-subtitle">多个排练厅共用 · 改动前先看冲突, 确认后才生效</p>
+    </div>
+    <div class="kb-actions">
+      <button id="btnUndo" type="button" disabled>↶ 撤销</button>
+      <button id="btnRedo" type="button" disabled>↷ 重做</button>
+      <button id="btnImport" type="button">导入</button>
+      <button id="btnExport" type="button">导出</button>
+      <button id="btnResetAll" type="button" class="ghost">恢复全部默认</button>
+    </div>
+  </header>
+
+  <main class="kb-main">
+    <!-- ========== 配置区 ========== -->
+    <section class="kb-panel kb-config">
+      <div class="kb-panel-head">
+        <div class="kb-tabs" id="scopeTabs" role="tablist"></div>
+        <div class="kb-summary" id="scopeSummary"></div>
+      </div>
+
+      <div class="kb-conflicts" id="conflictBox"></div>
+
+      <table class="kb-table">
+        <thead>
+          <tr>
+            <th>命令</th>
+            <th>说明</th>
+            <th>归属</th>
+            <th>当前绑定</th>
+            <th>来源</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="bindingRows"></tbody>
+      </table>
+    </section>
+
+    <!-- ========== 演示区 ========== -->
+    <section class="kb-panel kb-demo">
+      <div class="kb-panel-head">
+        <h2>配置效果演示</h2>
+        <div class="kb-demo-tabs" id="demoTabs" role="tablist"></div>
+      </div>
+
+      <div class="kb-demo-panes">
+        <!-- 编辑区 -->
+        <div class="kb-pane" id="pane-editor" hidden>
+          <div class="kb-pane-hint">
+            文本输入(含中文组字)期间不触发命令; 点出编辑区即恢复。可试 Ctrl+B 加粗、Ctrl+K 再 Ctrl+0 折叠序列、Ctrl+/ 注释。
+          </div>
+          <div id="editor" contenteditable="true" spellcheck="false"><div>第一行: 灯光 cue 备注, 可在此随意输入中文或英文。</div><div>第二行: 试试 Ctrl+D 复制本行, Alt+↑ 上移。</div><div>第三行: 选中文本后按 Ctrl+B / Ctrl+I / Ctrl+U。</div></div>
+        </div>
+
+        <!-- 列表 -->
+        <div class="kb-pane" id="pane-list" hidden>
+          <div class="kb-pane-hint">
+            点击列表聚焦后生效: Ctrl+N 新建、Delete 删除、G 再 G 跳到开头、G 再 Shift+G 跳到底部、F2 重命名。
+          </div>
+          <ul id="cueList" class="kb-cuelist" tabindex="0"></ul>
+        </div>
+
+        <!-- 全局总控 -->
+        <div class="kb-pane" id="pane-global" hidden>
+          <div class="kb-pane-hint">
+            此区域只响应全局范围: Space 播放/暂停、Escape 停止、Ctrl+S 保存、F1 帮助。
+          </div>
+          <div class="kb-stage">
+            <div class="kb-stage-screen">
+              <div id="playState" class="kb-play-state">已停止</div>
+              <div class="kb-stage-lines" id="stageLines">
+                <div>cue 1 · 开场灯光</div>
+                <div>cue 2 · 背景音乐起</div>
+                <div>cue 3 · 追光</div>
+              </div>
+            </div>
+            <div class="kb-stage-controls">
+              <button type="button" data-cmd="play">播放/暂停 (Space)</button>
+              <button type="button" data-cmd="stop">停止 (Esc)</button>
+              <button type="button" data-cmd="settings">设置 (Ctrl+,)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="kb-toast-zone">
+        <div class="kb-seq-hint" id="seqHint" hidden></div>
+        <div class="kb-toast" id="toast" hidden></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 模态框挂载点 -->
+  <div id="modalRoot"></div>
+
+  <script src="js/keys.js"></script>
+  <script src="js/defaults.js"></script>
+  <script src="js/history.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/import.js"></script>
+  <script src="js/sample-legacy.js"></script>
+  <script src="js/demo.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>
