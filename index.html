@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>生产手册 · 卡片排程</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>生产手册 · 卡片排程</h1>
+  <div class="toolbar">
+    <label>操作方案
+      <select id="planSelect"></select>
+    </label>
+    <label class="branch-toggle">
+      <input type="checkbox" id="branchToggle"> 启用检查支线
+    </label>
+    <button id="undoBtn" disabled>↩ 撤销</button>
+    <button id="exportBtn">导出计算依据</button>
+    <button id="checkBtn">运行自检</button>
+  </div>
+  <div class="summary" id="summary"></div>
+</header>
+
+<div id="messageBar" class="message-bar" hidden></div>
+
+<main>
+  <div id="board" class="board"></div>
+  <aside class="side">
+    <section class="panel">
+      <h2>拖动预览</h2>
+      <div id="preview" class="preview-empty">拖动卡片到目标位置, 放手前在此预览受影响的起止时间。</div>
+    </section>
+    <section class="panel">
+      <h2>自检结果</h2>
+      <div id="checks" class="preview-empty">点击「运行自检」验证合法重排、循环请求与样例总耗时。</div>
+    </section>
+  </aside>
+</main>
+
+<div id="modalMask" class="modal-mask" hidden>
+  <div class="modal">
+    <h2 id="modalTitle"></h2>
+    <div id="modalBody"></div>
+    <div class="modal-actions">
+      <button id="modalCancel">取消</button>
+      <button id="modalOk" class="danger">确认删除</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
