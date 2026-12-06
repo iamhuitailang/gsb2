@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>e2e</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark">⚗</span><div><h1>LabSheet E2E</h1></div></div>
+  <div class="toolbar">
+    <button id="btn-add-base" class="btn">+ 基础量</button>
+    <button id="btn-add-computed" class="btn">+ 计算行</button>
+    <span class="sep"></span>
+    <button id="btn-undo" class="btn">↶ 撤销 <em id="undo-label"></em></button>
+    <button id="btn-redo" class="btn">↷ 重做</button>
+    <span class="sep"></span>
+    <button id="btn-draft" class="btn">换算草稿</button>
+    <span class="sep"></span>
+    <button id="btn-save" class="btn btn-primary">保存文件</button>
+    <button id="btn-open" class="btn">打开</button>
+    <input type="file" id="file-input" accept=".json" hidden>
+    <button id="btn-reset" class="btn btn-ghost">重置示例</button>
+  </div>
+</header>
+<main class="layout">
+  <section class="sheet-wrap">
+    <div class="group-header" id="group-header"></div>
+    <table class="sheet"><thead><tr>
+      <th></th><th></th><th></th><th></th><th></th><th></th><th id="th-A"></th><th id="th-B"></th><th></th>
+    </tr></thead><tbody id="sheet-body"></tbody></table>
+    <p class="hint" id="hint"></p>
+  </section>
+  <aside class="side">
+    <div class="tabs">
+      <button class="tab active" data-tab="impact">受影响明细</button>
+      <button class="tab" data-tab="refs">引用关系</button>
+      <button class="tab" data-tab="verify">重开核对</button>
+      <button class="tab" data-tab="guide">演示指引</button>
+    </div>
+    <div class="tab-panel" id="panel-impact">
+      <p class="muted" id="impact-empty"></p><div id="impact-body" hidden></div>
+    </div>
+    <div class="tab-panel" id="panel-refs" hidden><div id="refs-body"></div></div>
+    <div class="tab-panel" id="panel-verify" hidden>
+      <button class="btn btn-primary" id="btn-verify">核对</button><div id="verify-body"></div>
+    </div>
+    <div class="tab-panel" id="panel-guide" hidden><ol class="guide"></ol></div>
+  </aside>
+</main>
+<div class="drawer-mask" id="drawer-mask" hidden></div>
+<section class="drawer" id="drawer" hidden>
+  <div class="drawer-head"><h2>草稿</h2><button id="drawer-close" class="btn">关闭</button></div>
+  <div class="form-row"><label>组<select id="draft-group"><option value="A">A</option><option value="B">B</option></select></label>
+  <label>行<select id="draft-row"></select></label></div>
+  <div class="form-row"><label>目标单位<input id="draft-unit"></label></div>
+  <div class="draft-result" id="draft-result"></div>
+  <div class="drawer-foot"><button class="btn btn-primary" id="draft-apply" disabled>应用</button></div>
+</section>
+<div class="toast" id="toast" hidden></div>
+
+<script src="../js/core.js"></script>
+<script src="../js/app.js"></script>
+<script>
+// 真实 DOM 事件驱动的端到端测试
+(async function () {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const out = [];
+  let fails = 0;
+  function check(name, cond, extra) {
+    out.push((cond ? 'PASS ' : 'FAIL ') + name + (!cond && extra ? ' :: ' + extra : ''));
+    if (!cond) fails++;
+  }
+  window.confirm = () => true;
+  const rowByCode = (code) => Array.from(document.querySelectorAll('#sheet-body tr'))
+    .find((tr) => tr.querySelector('.code-badge').textContent === code);
+  const setValue = async (input, val) => {
+    input.focus();
+    await sleep(30);
+    input.value = val;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await sleep(60);
+    input.blur();
+    await sleep(60);
+  };
+  const setFormula = async (code, text) => {
+    const tr = rowByCode(code);
+    const view = tr.querySelector('[data-action="edit-formula"]');
+    if (!view) throw new Error('setFormula ' + code + ': 找不到公式视图,行 HTML=' + tr.querySelector('.cell-formula').innerHTML.slice(0, 120));
+    view.click();
+    await sleep(50);
+    const inp = document.querySelector('input[data-action="edit-formula"]');
+    if (!inp) throw new Error('setFormula ' + code + ': 点击后未出现输入框');
+    inp.value = text;
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    await sleep(60);
+    inp.blur();
+    await sleep(60);
+  };
+
+  await sleep(200);
+
+  // 1. 初始 10 行且计算行有值
+  check('初始渲染 10 行', document.querySelectorAll('#sheet-body tr').length === 10);
+  check('C3 初始 0.05 g/mL', rowByCode('C3').querySelector('.result.ok .num').textContent === '0.05');
+
+  // 2. 改基础量数值,失焦后下游联动
+  const c1input = rowByCode('C1').querySelector('input[data-action="edit-value"][data-group="A"]');
+  await setValue(c1input, '25');
+  await sleep(120);
+  check('C1=25 后 C3 联动为 0.1', rowByCode('C3').querySelector('.result.ok .num').textContent === '0.1',
+    rowByCode('C3').querySelector('.result.ok .num').textContent);
+  check('受影响面板出现且含 C10', !document.getElementById('impact-body').hidden &&
+    document.getElementById('impact-body').textContent.includes('C10'));
+  check('受影响行有蓝色高亮', document.querySelectorAll('tr.impacted').length >= 4);
+
+  // 3. 撤销:数值与下游一起回退
+  document.getElementById('btn-undo').click();
+  await sleep(120);
+  check('撤销后 C3 回 0.05', rowByCode('C3').querySelector('.result.ok .num').textContent === '0.05');
+  check('撤销后 C1 输入框回 12.5', rowByCode('C1').querySelector('input[data-action="edit-value"][data-group="A"]').value === '12.5');
+
+  // 4. 非法单位标红且不产生值
+  const u = rowByCode('C1').querySelector('input[data-action="edit-unit"][data-group="A"]');
+  await setValue(u, 'xyz');
+  await sleep(120);
+  check('非法单位输入框 invalid', rowByCode('C1').querySelector('input[data-action="edit-unit"][data-group="A"]').classList.contains('invalid'));
+  check('非法单位时 C1 结果区显示错误', !!rowByCode('C1').querySelector('.result.err .err-box'));
+  document.getElementById('btn-undo').click();
+  await sleep(100);
+
+  // 5. 删除引用:删 C2,C3/C7/C10 报找不到,片段高亮
+  rowByCode('C2').querySelector('[data-action="delete"]').click();
+  await sleep(200);
+  const c3err = rowByCode('C3').querySelector('.err-box').textContent;
+  check('删 C2 后 C3 报 C2 找不到', /C2/.test(c3err) && /找不到/.test(c3err), c3err);
+  check('公式中 C2 片段标红', !!rowByCode('C3').querySelector('.tok-bad'));
+  check('表格剩 9 行', document.querySelectorAll('#sheet-body tr').length === 9);
+  // 撤销恢复
+  document.getElementById('btn-undo').click();
+  await sleep(150);
+  check('撤销删除恢复 10 行', document.querySelectorAll('#sheet-body tr').length === 10);
+  check('撤销后 C3 恢复正常', !!rowByCode('C3').querySelector('.result.ok .num'));
+
+  // 6. 循环引用
+  await setFormula('C6', 'C7');
+  await sleep(80);
+  await setFormula('C7', 'C6');
+  await sleep(200);
+  const path = rowByCode('C6').querySelector('.err-path').textContent;
+  check('双行循环显示完整路径', /C6 → C7 → C6|C7 → C6 → C7/.test(path), path);
+  check('C7 同样标为循环', !!rowByCode('C7').querySelector('.err-path'));
+  // 自我引用
+  await setFormula('C3', 'C3');
+  await sleep(150);
+  check('自我引用 C3 → C3', rowByCode('C3').querySelector('.err-path').textContent === 'C3 → C3');
+  // 撤销三次(两次互引 + 一次自我引用)
+  for (let i = 0; i < 3; i++) { document.getElementById('btn-undo').click(); await sleep(80); }
+  await sleep(150);
+  check('撤销后循环消除 C6 恢复', !!rowByCode('C6').querySelector('.result.ok .num'),
+    'C6 html: ' + rowByCode('C6').querySelector('.cell-result').textContent.slice(0, 60));
+  check('撤销后 C3 恢复', !!rowByCode('C3').querySelector('.result.ok .num'),
+    'C3 html: ' + rowByCode('C3').querySelector('.cell-result').textContent.slice(0, 60));
+
+  // 7. 量纲不符的公式报错
+  await setFormula('C3', 'C1+C4'); // 质量 + 体积
+  await sleep(150);
+  check('质量+体积报量纲不同', /量纲不同/.test(rowByCode('C3').querySelector('.err-box').textContent));
+  document.getElementById('btn-undo').click();
+  await sleep(120);
+  check('量纲测试撤销后 C3 恢复', !!rowByCode('C3').querySelector('.result.ok .num'),
+    'C3: ' + rowByCode('C3').querySelector('.cell-result').textContent.slice(0, 60));
+
+  // 8. 换算草稿
+  document.getElementById('btn-draft').click();
+  await sleep(100);
+  document.getElementById('draft-group').value = 'B';
+  document.getElementById('draft-group').dispatchEvent(new Event('change'));
+  const rowSel = document.getElementById('draft-row');
+  rowSel.value = rowByCode('C1').dataset.id;
+  rowSel.dispatchEvent(new Event('change'));
+  const du = document.getElementById('draft-unit');
+  du.value = 'g'; du.dispatchEvent(new Event('input', { bubbles: true }));
+  await sleep(80);
+  const preview = document.querySelector('#draft-result.ok .big').textContent;
+  check('草稿 2500mg → 2.5 g', /2\.5\s*g/.test(preview), preview);
+  // 量纲不同
+  du.value = 'mL'; du.dispatchEvent(new Event('input', { bubbles: true }));
+  await sleep(80);
+  check('草稿量纲不同标红', document.getElementById('draft-result').classList.contains('bad'));
+  check('量纲不同时应用按钮禁用', document.getElementById('draft-apply').disabled === true);
+  // 未知单位
+  du.value = 'zzz'; du.dispatchEvent(new Event('input', { bubbles: true }));
+  await sleep(80);
+  check('未知单位标红且不产生值', document.getElementById('draft-result').classList.contains('bad') &&
+    document.getElementById('draft-apply').disabled === true);
+  // 应用 g
+  du.value = 'g'; du.dispatchEvent(new Event('input', { bubbles: true }));
+  await sleep(80);
+  document.getElementById('draft-apply').click();
+  await sleep(150);
+  const applied = rowByCode('C1').querySelector('input[data-action="edit-value"][data-group="B"]').value + ' ' +
+    rowByCode('C1').querySelector('input[data-action="edit-unit"][data-group="B"]').value;
+  check('草稿应用为 2.5 g', applied === '2.5 g', applied);
+  // 下游 B 组仍量纲正确
+  check('应用后 C3 B 组仍有量纲结果', !!rowByCode('C3').querySelectorAll('.result.ok .num')[1]);
+  document.getElementById('btn-undo').click();
+  await sleep(120);
+  const rev = rowByCode('C1').querySelector('input[data-action="edit-value"][data-group="B"]').value + ' ' +
+    rowByCode('C1').querySelector('input[data-action="edit-unit"][data-group="B"]').value;
+  check('撤销草稿恢复 2500 mg', rev === '2500 mg', rev);
+
+  // 9. 移动行不改变结果
+  const c3num = rowByCode('C3').querySelector('.result.ok .num');
+  check('进入移动测试前 C3 正常', !!c3num, rowByCode('C3').querySelector('.cell-result').textContent.slice(0, 80));
+  if (c3num) {
+    const before = c3num.textContent;
+    rowByCode('C2').querySelectorAll('[data-action="move"]')[0].click();
+    await sleep(120);
+    check('移动后 C3 结果不变', rowByCode('C3').querySelector('.result.ok .num').textContent === before);
+    check('移动后代号顺序变化但引用不错位', document.querySelectorAll('#sheet-body tr')[0].querySelector('.code-badge').textContent === 'C2');
+    document.getElementById('btn-undo').click();
+    await sleep(100);
+  }
+
+  // 10. 新增行获得新代号
+  document.getElementById('btn-add-computed').click();
+  await sleep(120);
+  const lastCode = document.querySelectorAll('#sheet-body tr')[document.querySelectorAll('#sheet-body tr').length - 1].querySelector('.code-badge').textContent;
+  check('新增计算行代号为 C11', lastCode === 'C11', lastCode);
+  document.getElementById('btn-undo').click();
+  await sleep(100);
+
+  // 11. 引用关系面板
+  rowByCode('C3').click();
+  await sleep(80);
+  document.querySelector('.tab[data-tab="refs"]').click();
+  await sleep(80);
+  const refsText = document.getElementById('refs-body').textContent;
+  check('引用面板显示上游 C1/C2', refsText.includes('C1') && refsText.includes('C2'));
+  check('引用面板显示下游 C7/C10', refsText.includes('C7') && refsText.includes('C10'));
+
+  // 12. 重开核对基线
+  document.querySelector('.tab[data-tab="verify"]').click();
+  document.getElementById('btn-verify').click();
+  await sleep(100);
+  const verifyText = document.getElementById('verify-body').textContent;
+  check('即时核对全部一致', verifyText.includes('逐行一致') && !document.querySelector('.verify-row.bad'));
+
+  // 13. 保存文件 → 重新打开 → 逐行核对(真实 File 对象走 FileReader 链路)
+  const savedText = { app: 'lab-sheet', version: 1, model: LabCore.repairModel(JSON.parse(LabCore.serialize(LabCore.sampleModel())).model) };
+  check('序列化文件含 10 行', savedText.model.rows.length === 10);
+  // 先改一个值,再打开保存文件,确认打开后回到保存时状态
+  const c1v = rowByCode('C1').querySelector('input[data-action="edit-value"][data-group="A"]');
+  await setValue(c1v, '777');
+  check('改值后 C1 为 777', rowByCode('C1').querySelector('input[data-action="edit-value"][data-group="A"]').value === '777');
+  const file = new File([JSON.stringify(savedText)], 'reopen.json', { type: 'application/json' });
+  const dt = new DataTransfer();
+  dt.items.add(file);
+  const fileInput = document.getElementById('file-input');
+  fileInput.files = dt.files;
+  fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+  await sleep(300);
+  check('重新打开后 C1 回到保存时的 12.5', rowByCode('C1').querySelector('input[data-action="edit-value"][data-group="A"]').value === '12.5',
+    rowByCode('C1').querySelector('input[data-action="edit-value"][data-group="A"]').value);
+  check('重开后仍为 10 行', document.querySelectorAll('#sheet-body tr').length === 10);
+  const reopenVerify = document.getElementById('verify-body').textContent;
+  check('重开后逐行核对全部一致', reopenVerify.includes('逐行一致') && !document.querySelector('.verify-row.bad'));
+  // 逐行核对单位也保留
+  const c1unitB = rowByCode('C1').querySelector('input[data-action="edit-unit"][data-group="B"]').value;
+  check('重开后 B 组单位 mg 保留', c1unitB === 'mg', c1unitB);
+  const c10 = rowByCode('C10').querySelectorAll('.result.ok .num');
+  check('重开后 C10 两组结果仍为 20 / 160', c10[0].textContent === '20' && c10[1].textContent === '160',
+    c10[0].textContent + '/' + c10[1].textContent);
+
+  const result = { out, fails };
+  const pre = document.createElement('pre');
+  pre.id = 'e2e-result';
+  pre.textContent = JSON.stringify(result);
+  document.body.appendChild(pre);
+  window.__E2E_DONE__ = true;
+})().catch((e) => {
+  const pre = document.createElement('pre');
+  pre.id = 'e2e-result';
+  pre.textContent = JSON.stringify({ out: ['FATAL ' + e.message + ' ' + e.stack], fails: 1 });
+  document.body.appendChild(pre);
+});
+</script>
+</body>
+</html>

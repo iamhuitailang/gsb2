@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>harness</title></head>
+<body>
+<div id="results"></div>
+<script src="../js/core.js"></script>
+<script>
+// 在无 UI 交互依赖的前提下,直接驱动 app 内的纯逻辑路径做端到端校验;
+// 同时复刻 app.js 的编辑/历史/文件往返流程。
+(function () {
+  const C = window.LabCore;
+  const out = [];
+  let fails = 0;
+  function check(name, cond, extra) {
+    if (cond) { out.push('PASS ' + name); }
+    else { fails++; out.push('FAIL ' + name + (extra ? ' :: ' + extra : '')); }
+  }
+
+  // 1. 初始示例两组都能算出值
+  let model = C.sampleModel();
+  let comp = C.computeAll(model);
+  check('示例全部行在两组均成功求值', model.rows.every((r) => comp.results[r.id].A.ok && comp.results[r.id].B.ok));
+  const c3 = model.rows.find((r) => r.code === 'C3');
+  check('C3 A = 0.05 g/mL', Math.abs(comp.results[c3.id].A.value - 0.05) < 1e-12 && comp.results[c3.id].A.unit.label === 'g/mL',
+    JSON.stringify(comp.results[c3.id].A));
+
+  // 2. 历史:改基础量数值 + 改公式,一起撤销
+  const hist = new C.History();
+  hist.commit(model, '初始');
+  const m2 = C.deepClone(model);
+  m2.rows[0].groups.A.value = '999';
+  m2.rows[2].formula = 'C1*C2';
+  let back = hist.undo(m2).model;
+  check('撤销同时回退数值与公式', back.rows[0].groups.A.value === '12.5' && back.rows[2].formula === 'C1/C2');
+  model = hist.redo(back).model;
+  check('重做恢复修改', model.rows[0].groups.A.value === '999' && model.rows[2].formula === 'C1*C2');
+  model = C.sampleModel(); // 还原
+
+  // 3. 删除引用:删 C2,下游报找不到且 span 指向 C2 token
+  const before = C.deepClone(model);
+  const h2 = new C.History();
+  h2.commit(before, '初始');
+  model.rows = model.rows.filter((r) => r.code !== 'C2');
+  comp = C.computeAll(model);
+  const c3now = model.rows.find((r) => r.code === 'C3');
+  check('删除 C2 后 C3 报错', comp.results[c3now.id].A.ok === false);
+  check('错误信息包含找不到的代号 C2', /C2/.test(comp.results[c3now.id].A.error.message));
+  check('错误带公式内 span', Array.isArray(comp.results[c3now.id].A.error.span));
+  // 撤销恢复
+  const restored = h2.undo(model).model;
+  check('撤销删除后 C3 恢复成功', C.computeAll(restored).results[restored.rows.find((r) => r.code === 'C3').id].A.ok);
+  model = restored;
+
+  // 4. 循环:自我引用 + 双行循环
+  const self = C.deepClone(model);
+  self.rows.find((r) => r.code === 'C6').formula = 'C6';
+  let cy = C.computeAll(self);
+  const c6 = self.rows.find((r) => r.code === 'C6');
+  check('自我引用标记为 cycle', cy.results[c6.id].A.error.kind === 'cycle');
+  check('自我引用路径 C6 → C6', cy.results[c6.id].A.error.path.join(' → ') === 'C6 → C6');
+
+  const duo = C.deepClone(model);
+  duo.rows.find((r) => r.code === 'C6').formula = 'C7'; // C7 原本引用 C3*C4/C5,改成互引
+  duo.rows.find((r) => r.code === 'C7').formula = 'C6';
+  cy = C.computeAll(duo);
+  const c7 = duo.rows.find((r) => r.code === 'C7');
+  check('双行循环两节点均为 cycle', cy.results[c6.id].A.error.kind === 'cycle' && cy.results[c7.id].A.error.kind === 'cycle');
+  const path = cy.results[c6.id].A.error.path.join(' → ');
+  check('双行循环给出完整路径', path === 'C6 → C7 → C6' || path === 'C7 → C6 → C7', path);
+
+  // 5. 单位换算草稿:可换算 / 量纲不同 / 单位不可识别
+  comp = C.computeAll(model);
+  const c1 = model.rows.find((r) => r.code === 'C1');
+  const curB = comp.results[c1.id].B; // 2500 mg
+  const g = C.parseUnit('g').unit;
+  const okConv = C.convertValue(curB.value, curB.unit, g);
+  check('草稿 2500 mg → 2.5 g', okConv.ok && Math.abs(okConv.value - 2.5) < 1e-12);
+  const badDim = C.convertValue(curB.value, curB.unit, C.parseUnit('mL').unit);
+  check('量纲不同拒绝换算', badDim.ok === false && /量纲不同/.test(badDim.error));
+  check('未知单位不产生值', C.parseUnit('xyz').ok === false);
+
+  // 6. 应用草稿后下游联动 + 量纲仍正确
+  const m6 = C.deepClone(model);
+  const h6 = new C.History();
+  h6.commit(m6, '初始');
+  const r6 = C.computeAll(m6);
+  const c10 = m6.rows.find((r) => r.code === 'C10');
+  const beforeV0 = r6.results[c10.id].A.value;
+  m6.rows[0].groups.A.value = '25'; // 12.5 g -> 25 g;C3 加倍,而 C10=C9*C8/C3 故减半
+  const after = C.computeAll(m6);
+  check('基础量变化后下游 C10 反向联动(减半)', Math.abs(after.results[c10.id].A.value - beforeV0 / 2) < 1e-9,
+    beforeV0 + ' -> ' + after.results[c10.id].A.value);
+  check('影响闭包包含全部下游', C.impactClosure([m6.rows[0].id], after.dependents).size >= 4);
+
+  // 7. 保存 → 序列化 → 重开 → 逐行核对
+  const text = C.serialize(model);
+  const reopened = C.repairModel(JSON.parse(text).model);
+  const v = C.validateModel(JSON.parse(text).model);
+  check('保存文件校验通过', v.ok && v.problems.length === 0);
+  const compOld = C.computeAll(model);
+  const compNew = C.computeAll(reopened);
+  let allMatch = true;
+  const details = [];
+  reopened.rows.forEach((rn) => {
+    const ro = model.rows.find((x) => x.code === rn.code);
+    ['A', 'B'].forEach((gname) => {
+      const a = compOld.results[ro.id][gname];
+      const b = compNew.results[rn.id][gname];
+      const ta = a.ok ? C.fmtNum(a.value) + ' ' + a.unit.label : 'ERR';
+      const tb = b.ok ? C.fmtNum(b.value) + ' ' + b.unit.label : 'ERR';
+      if (ta !== tb) { allMatch = false; details.push(rn.code + gname + ':' + ta + '!=' + tb); }
+    });
+  });
+  check('重开后逐行数值与单位完全一致', allMatch, details.join('; '));
+
+  // 8. 损坏文件修复
+  const broken = { rows: [{ code: 'C1', type: 'weird', formula: '1', groups: { A: { value: 1, unit: 'g' }, B: { value: 2, unit: 'g' } } }, { code: 'C1', formula: '2', groups: { A: { value: 1, unit: 'g' }, B: { value: 2, unit: 'g' } } }] };
+  const fixed = C.repairModel(broken);
+  check('重复代号被修复为唯一', new Set(fixed.rows.map((r) => r.code)).size === 2);
+
+  // 9. 移动行不改变结果
+  const moved = C.deepClone(model);
+  const first = moved.rows.shift();
+  moved.rows.splice(4, 0, first);
+  const cm = C.computeAll(moved), co = C.computeAll(model);
+  let moveOk = true;
+  model.rows.forEach((r) => {
+    const mr = moved.rows.find((x) => x.id === r.id);
+    if (co.results[r.id].A.value !== cm.results[mr.id].A.value) moveOk = false;
+  });
+  check('移动行顺序后所有结果不变', moveOk);
+
+  document.getElementById('results').textContent = JSON.stringify({ out, fails });
+  window.__HARNESS_DONE__ = true;
+})();
+</script>
+</body>
+</html>

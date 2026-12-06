@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LabSheet · 带量纲的实验室算式编辑区</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">⚗</span>
+    <div>
+      <h1>LabSheet</h1>
+      <p>带量纲的实验室算式编辑区 · 引用按稳定代号跟踪,单位按物理量纲换算</p>
+    </div>
+  </div>
+  <div class="toolbar">
+    <button id="btn-add-base" class="btn">+ 基础量</button>
+    <button id="btn-add-computed" class="btn">+ 计算行</button>
+    <span class="sep"></span>
+    <button id="btn-undo" class="btn" title="Ctrl/Cmd+Z">↶ 撤销 <em id="undo-label"></em></button>
+    <button id="btn-redo" class="btn" title="Ctrl/Cmd+Y">↷ 重做</button>
+    <span class="sep"></span>
+    <button id="btn-draft" class="btn">换算草稿</button>
+    <span class="sep"></span>
+    <button id="btn-save" class="btn btn-primary">保存文件</button>
+    <button id="btn-open" class="btn">打开</button>
+    <input type="file" id="file-input" accept=".json,application/json" hidden>
+    <button id="btn-reset" class="btn btn-ghost" title="恢复内置克/毫克示例">重置示例</button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="sheet-wrap">
+    <div class="group-header" id="group-header"></div>
+    <table class="sheet" id="sheet">
+      <thead>
+        <tr>
+          <th class="col-order"></th>
+          <th class="col-code">代号</th>
+          <th class="col-name">名称</th>
+          <th class="col-type">类型</th>
+          <th class="col-formula">公式 / 输入值</th>
+          <th class="col-unit">量纲</th>
+          <th class="col-group" id="th-A"></th>
+          <th class="col-group" id="th-B"></th>
+          <th class="col-actions">操作</th>
+        </tr>
+      </thead>
+      <tbody id="sheet-body"></tbody>
+    </table>
+    <p class="hint">
+      公式支持 <code>+ - * / ^</code>、括号与 <code>sqrt log ln exp</code>,引用直接写代号(如 <code>C3*C4/C5</code>)。
+      加减与函数会检查量纲;单位支持 <code>g mg kg mL L mol/L g/L mg/mL %</code> 等,可用 <code>/</code>、<code>·</code>、<code>^n</code> 组合。
+    </p>
+  </section>
+
+  <aside class="side">
+    <div class="tabs">
+      <button class="tab active" data-tab="impact">受影响明细</button>
+      <button class="tab" data-tab="refs">引用关系</button>
+      <button class="tab" data-tab="verify">重开核对</button>
+      <button class="tab" data-tab="guide">演示指引</button>
+    </div>
+    <div class="tab-panel" id="panel-impact">
+      <p class="muted" id="impact-empty">点选任意一行,或修改一个基础量/公式,这里会列出受影响的全部下游行与变化前后的值。</p>
+      <div id="impact-body" hidden></div>
+    </div>
+    <div class="tab-panel" id="panel-refs" hidden>
+      <p class="muted">选中一行后显示它依赖了谁(上游)、谁依赖它(下游),以及完整引用路径。</p>
+      <div id="refs-body"></div>
+    </div>
+    <div class="tab-panel" id="panel-verify" hidden>
+      <p class="muted">保存的 JSON 重新打开后,逐行核对数值与单位;也可随时点击下方按钮立即核对当前表格。</p>
+      <button class="btn btn-primary" id="btn-verify">立即逐行核对</button>
+      <div id="verify-body" class="verify-list"></div>
+    </div>
+    <div class="tab-panel" id="panel-guide" hidden>
+      <ol class="guide">
+        <li><b>看同屏结果:</b>两组样品的公式、量纲、按组算出的值在同一行展示。A 组以克为主,B 组以毫克为主。</li>
+        <li><b>改单位(演示草稿):</b>点顶部“换算草稿”,选 B 组的 C1(2500 mg),目标单位填 <code>g</code> 预览;再填 <code>mL</code> 看“无法换算”如何被标红且不产生数值。</li>
+        <li><b>删引用:</b>删除 C2(定容体积),C3、C7、C10 立即显示“引用 C2 找不到”,公式中出错的那一段高亮定位。</li>
+        <li><b>循环定位:</b>把 C6 的公式改成 <code>C7</code>(它本来被 C7 引用),会标出 <code>C6 → C7 → C6</code> 的完整环路径;改 <code>C3</code> 为 <code>C3</code> 可看自我引用。</li>
+        <li><b>撤销对照:</b>每次编辑前自动存快照,撤销把数值和公式一起回退;另一组未动的结果保持可对照。</li>
+        <li><b>保存重开:</b>“保存文件”导出 JSON,重新“打开”后到“重开核对”页逐行比对数值与单位。</li>
+      </ol>
+    </div>
+  </aside>
+</main>
+
+<!-- 换算草稿抽屉 -->
+<div class="drawer-mask" id="drawer-mask" hidden></div>
+<section class="drawer" id="drawer" hidden>
+  <div class="drawer-head">
+    <h2>单位换算草稿</h2>
+    <button class="btn btn-ghost" id="drawer-close">关闭</button>
+  </div>
+  <p class="muted">草稿只做预览,不改动表格;量纲不同或单位无法识别时明确标红,不产生看似正确的数。点“应用到该行”才写入。</p>
+  <div class="form-row">
+    <label>样品组
+      <select id="draft-group">
+        <option value="A">样品组 A</option>
+        <option value="B">样品组 B</option>
+      </select>
+    </label>
+    <label>行
+      <select id="draft-row"></select>
+    </label>
+  </div>
+  <div class="form-row">
+    <label>目标单位
+      <input type="text" id="draft-unit" placeholder="如 g、mg、g/L、mL">
+    </label>
+  </div>
+  <div class="draft-result" id="draft-result"></div>
+  <div class="drawer-foot">
+    <button class="btn btn-primary" id="draft-apply" disabled>应用到该行(记录一次撤销)</button>
+  </div>
+</section>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="js/core.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
