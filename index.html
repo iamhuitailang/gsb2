@@ -1,0 +1,1170 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>平衡架试摆台 · 猜一猜哪边沉</title>
+<style>
+  /* ---------- 设计令牌(浅色 / 深色,配色经 validate_palette 校验) ---------- */
+  :root {
+    color-scheme: light;
+    --page:        #f9f9f7;
+    --surface-1:   #fcfcfb;
+    --ink:         #0b0b0b;
+    --ink-2:       #52514e;
+    --muted:       #898781;
+    --hairline:    #e1e0d9;
+    --baseline:    #c3c2b7;
+    --ring:        rgba(11,11,11,.10);
+    --known:       #2a78d6;  /* 已知色块:蓝 */
+    --bias:        #eb6834;  /* 空杆偏重:橙 */
+    --mystery:     #1baf7a;  /* 未知色块:青(带 ? 直接标签,满足浅色对比补救) */
+    --good:        #006300;
+    --good-bg:     #e4f3e4;
+    --critical:    #d03b3b;
+    --critical-bg: #fbe7e7;
+    --wash:        rgba(42,120,214,.08);
+    --shadow: 0 1px 2px rgba(11,11,11,.05), 0 4px 16px rgba(11,11,11,.05);
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page:        #0d0d0d;
+    --surface-1:   #1a1a19;
+    --ink:         #f0efec;
+    --ink-2:       #c3c2b7;
+    --muted:       #898781;
+    --hairline:    #2c2c2a;
+    --baseline:    #383835;
+    --ring:        rgba(255,255,255,.10);
+    --known:       #3987e5;
+    --bias:        #d95926;
+    --mystery:     #199e70;
+    --good:        #0ca30c;
+    --good-bg:     #162616;
+    --critical:    #e66767;
+    --critical-bg: #2c1717;
+    --wash:        rgba(57,135,229,.14);
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.35);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--page);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 28px 22px 64px; }
+
+  header.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+  header.top h1 { font-size: 22px; margin: 0 0 4px; font-weight: 650; }
+  header.top p { margin: 0; color: var(--ink-2); font-size: 14px; max-width: 680px; }
+  .top-actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+  .card {
+    background: var(--surface-1);
+    border: 1px solid var(--ring);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+  .card h2 { font-size: 16px; margin: 0 0 4px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+  .step-no {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--ink); color: var(--surface-1);
+    font-size: 12.5px; font-weight: 700; flex-shrink: 0;
+  }
+  .card .hint { color: var(--ink-2); font-size: 13.5px; margin: 0 0 14px; }
+
+  button, select, input {
+    font: inherit;
+    color: var(--ink);
+  }
+  button {
+    border: 1px solid var(--baseline);
+    background: var(--surface-1);
+    border-radius: 9px;
+    padding: 7px 13px;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--muted); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--known); border-color: var(--known); color: #fff; font-weight: 600; }
+  button.primary:hover { filter: brightness(1.06); }
+  button.ghost { border-color: transparent; color: var(--ink-2); }
+  button.ghost:hover { background: var(--wash); border-color: transparent; }
+  button.danger-text { color: var(--critical); border-color: transparent; }
+  button.danger-text:hover { background: var(--critical-bg); }
+  select, input[type="number"] {
+    background: var(--surface-1);
+    border: 1px solid var(--baseline);
+    border-radius: 8px;
+    padding: 5px 8px;
+  }
+  input[type="number"] { width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 12px; font-size: 13px; color: var(--ink-2); }
+  .legend .key { display: inline-flex; align-items: center; gap: 7px; }
+  .swatch { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+  .swatch.known { background: var(--known); }
+  .swatch.bias  { background: var(--bias); border-radius: 50%; }
+  .swatch.mystery { background: var(--mystery); }
+
+  .setup-grid { display: grid; grid-template-columns: 230px 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 820px) { .setup-grid { grid-template-columns: 1fr; } }
+  .ctrl-group { border: 1px solid var(--hairline); border-radius: 11px; padding: 13px 14px; margin-bottom: 12px; }
+  .ctrl-group h3 { margin: 0 0 9px; font-size: 13.5px; color: var(--ink-2); font-weight: 650; }
+  .ctrl-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .ctrl-row:last-child { margin-bottom: 0; }
+  .ctrl-row label { font-size: 13.5px; color: var(--ink-2); }
+  .switch { position: relative; display: inline-block; width: 40px; height: 23px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; border-radius: 23px;
+    background: var(--baseline); transition: .15s; cursor: pointer;
+  }
+  .slider::before {
+    content: ""; position: absolute; width: 17px; height: 17px; left: 3px; top: 3px;
+    border-radius: 50%; background: #fff; transition: .15s;
+    box-shadow: 0 1px 2px rgba(0,0,0,.25);
+  }
+  .switch input:checked + .slider { background: var(--bias); }
+  .switch input:checked + .slider::before { transform: translateX(17px); }
+
+  .svg-host { border: 1px solid var(--hairline); border-radius: 11px; padding: 8px; min-width: 0; }
+  .svg-host svg { display: block; width: 100%; height: auto; }
+  .svg-host .clickable { cursor: pointer; }
+
+  /* 色块编辑列表 */
+  .block-list { display: flex; flex-direction: column; gap: 8px; }
+  .block-row {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    border: 1px solid var(--hairline); border-radius: 10px; padding: 9px 11px;
+  }
+  .block-row .tag {
+    width: 26px; height: 26px; border-radius: 7px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 700; font-size: 13.5px;
+  }
+  .block-row .tag.known { background: var(--known); }
+  .block-row .tag.mystery { background: var(--mystery); }
+  .block-row .meta { font-size: 13px; color: var(--ink-2); }
+  .block-row .grow { flex: 1; }
+  .stepper { display: inline-flex; align-items: center; gap: 4px; }
+  .stepper button { width: 28px; height: 28px; padding: 0; border-radius: 7px; }
+  .mini-check { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--ink-2); }
+  .empty-note { color: var(--muted); font-size: 13.5px; padding: 8px 2px; }
+
+  /* 猜一猜 */
+  .guess-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .guess-btn {
+    font-size: 15px; padding: 11px 20px; border-radius: 11px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .guess-btn .arrow { font-size: 18px; }
+  .guess-btn.picked { outline: 3px solid var(--known); outline-offset: 1px; border-color: var(--known); }
+  .record-line { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--hairline); }
+  .record-line label { font-size: 13.5px; color: var(--ink-2); }
+  .feedback { margin-top: 12px; border-radius: 10px; padding: 10px 13px; font-size: 13.5px; display: none; }
+  .feedback.show { display: block; }
+  .feedback.match { background: var(--good-bg); color: var(--good); }
+  .feedback.miss  { background: var(--wash); color: var(--ink-2); }
+  .feedback.contradiction { background: var(--critical-bg); color: var(--critical); font-weight: 600; }
+
+  /* 力矩账本 */
+  .ledger { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 720px) { .ledger { grid-template-columns: 1fr; } }
+  .ledger-side { border: 1px solid var(--hairline); border-radius: 11px; overflow: hidden; }
+  .ledger-side h3 { margin: 0; padding: 9px 13px; font-size: 13.5px; display: flex; justify-content: space-between; align-items: center; }
+  .ledger-side.left h3  { background: color-mix(in srgb, var(--known) 12%, transparent); }
+  .ledger-side.right h3 { background: color-mix(in srgb, var(--bias) 12%, transparent); }
+  table.t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.t th, table.t td { padding: 7px 12px; text-align: right; border-top: 1px solid var(--hairline); font-variant-numeric: tabular-nums; }
+  table.t th:first-child, table.t td:first-child { text-align: left; }
+  table.t thead th { border-top: none; color: var(--muted); font-weight: 600; font-size: 12.5px; }
+  table.t tr.total td { font-weight: 700; background: var(--wash); }
+  .net-line { margin-top: 12px; display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; align-items: center; }
+  .net-line .big { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 650; border: 1px solid var(--baseline); }
+  .pill.balanced { color: var(--good); background: var(--good-bg); border-color: transparent; }
+  .pill.tilt { color: var(--ink); }
+
+  /* 候选与证据 */
+  .cand-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .cand-chips { display: flex; flex-wrap: wrap; gap: 9px; }
+  .chip {
+    border: 1px solid var(--baseline); border-radius: 11px; padding: 8px 12px 9px;
+    min-width: 86px; text-align: center; background: var(--surface-1); position: relative;
+  }
+  .chip .v { font-size: 19px; font-weight: 700; display: block; }
+  .chip .pred { font-size: 12px; color: var(--muted); margin-top: 2px; display: block; }
+  .chip.kept { border-color: var(--mystery); border-width: 2px; padding: 7px 11px 8px; }
+  .chip.kept .v { color: var(--mystery); }
+  .chip.out { opacity: .42; text-decoration: line-through; text-decoration-color: var(--critical); }
+  .chip .why { font-size: 11.5px; color: var(--critical); display: block; margin-top: 2px; text-decoration: none; }
+  .chip.solo { box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 30%, transparent); }
+  .cand-summary { font-size: 13.5px; color: var(--ink-2); }
+  .cand-summary strong { color: var(--ink); }
+
+  .evidence-list { display: flex; flex-direction: column; gap: 10px; }
+  .evi {
+    border: 1px solid var(--hairline); border-radius: 11px; padding: 11px 14px;
+    display: grid; grid-template-columns: 240px 1fr auto; gap: 14px; align-items: center;
+  }
+  @media (max-width: 760px) { .evi { grid-template-columns: 1fr; } }
+  .evi.contradiction { border-color: var(--critical); background: var(--critical-bg); }
+  .evi svg { display: block; width: 100%; height: auto; }
+  .evi .evi-text { font-size: 13.5px; color: var(--ink-2); min-width: 0; }
+  .evi .evi-text b { color: var(--ink); }
+  .evi .evi-title { font-weight: 650; color: var(--ink); display: flex; align-items: center; gap: 8px; margin-bottom: 3px; flex-wrap: wrap; }
+  .evi .killed { color: var(--critical); font-size: 12.5px; margin-top: 3px; }
+  .evi .contradiction-tag { color: var(--critical); font-weight: 700; font-size: 12.5px; }
+  .evi .guess-tag { font-size: 12px; color: var(--muted); }
+  .evi-actions { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  .no-evidence { color: var(--muted); font-size: 13.5px; }
+
+  .help-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 22px; font-size: 13.5px; color: var(--ink-2); }
+  @media (max-width: 720px) { .help-grid { grid-template-columns: 1fr; } }
+  .help-grid li { margin-bottom: 4px; }
+  .math { font-variant-numeric: tabular-nums; }
+  dialog { border: 1px solid var(--ring); border-radius: 14px; padding: 0; max-width: 620px; width: calc(100% - 40px); background: var(--surface-1); color: var(--ink); }
+  dialog::backdrop { background: rgba(11,11,11,.42); }
+  .dialog-body { padding: 20px 22px; }
+  .dialog-body h3 { margin: 0 0 10px; font-size: 16px; }
+  .dialog-body ul { margin: 0; padding-left: 18px; }
+  .dialog-foot { display: flex; justify-content: flex-end; padding: 0 22px 18px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <h1>平衡架试摆台</h1>
+      <p>先猜往哪边沉,再挂配重验证。重量和横向距离都以整格计;在支点正下方挂重不会让横杆偏向一边。</p>
+    </div>
+    <div class="top-actions">
+      <button id="btn-help" type="button">玩法说明</button>
+      <button id="btn-theme" type="button">深色</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <button type="button" class="primary" data-action="loadLesson">载入课例:左2格×3,右3格×未知</button>
+    <button type="button" data-action="resetAll">清空摆法与证据</button>
+  </div>
+
+  <!-- ① 摆一摆 -->
+  <section class="card" aria-labelledby="t1">
+    <h2 id="t1"><span class="step-no">1</span>摆一摆:换支点、挂色块、调空杆偏重</h2>
+    <p class="hint">点横杆上的孔直接挂色块(蓝=已知,青=未知重量);同一孔可挂多块。移动支点后,所有距离自动按新支点重算。</p>
+    <div class="legend" aria-hidden="false">
+      <span class="key"><span class="swatch known"></span>已知重量色块(数字=单位重量)</span>
+      <span class="key"><span class="swatch mystery"></span>未知重量色块(标 ?,重量被遮住)</span>
+      <span class="key"><span class="swatch bias"></span>空杆自带偏重(可开关,单独查看影响)</span>
+    </div>
+    <div class="setup-grid">
+      <div>
+        <div class="ctrl-group">
+          <h3>支点</h3>
+          <div class="ctrl-row">
+            <label for="fulcrum-select">支点孔位(相对杆中心)</label>
+            <select id="fulcrum-select"></select>
+          </div>
+        </div>
+        <div class="ctrl-group">
+          <h3>空杆偏重</h3>
+          <div class="ctrl-row">
+            <label class="switch" aria-label="空杆偏重开关">
+              <input type="checkbox" id="bias-on">
+              <span class="slider"></span>
+            </label>
+            <label for="bias-on">计入空杆偏重</label>
+          </div>
+          <div class="ctrl-row">
+            <label>偏重位置</label>
+            <div class="stepper">
+              <button type="button" data-action="biasPos" data-d="-1" aria-label="偏重左移一格">−</button>
+              <span id="bias-pos-label" class="math"></span>
+              <button type="button" data-action="biasPos" data-d="1" aria-label="偏重右移一格">＋</button>
+            </div>
+          </div>
+          <div class="ctrl-row">
+            <label>偏重重量</label>
+            <div class="stepper">
+              <button type="button" data-action="biasW" data-d="-1" aria-label="偏重减一">−</button>
+              <span id="bias-w-label" class="math"></span>
+              <button type="button" data-action="biasW" data-d="1" aria-label="偏重加一">＋</button>
+            </div>
+          </div>
+        </div>
+        <div class="ctrl-group">
+          <h3>添加色块</h3>
+          <div class="ctrl-row">
+            <button type="button" data-action="addKnown">+ 已知块</button>
+            <button type="button" data-action="addMystery">? 未知块</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="svg-host" id="beam-host"></div>
+        <h3 style="font-size:13.5px;color:var(--ink-2);margin:14px 2px 8px;font-weight:650">色块清单(改挂法只影响这一轮,已录证据不动)</h3>
+        <div class="block-list" id="block-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ② 猜与录 -->
+  <section class="card" aria-labelledby="t2">
+    <h2 id="t2"><span class="step-no">2</span>先猜,再录观测</h2>
+    <p class="hint">先选你猜的倾斜方向;“本次观测”以实际摆到的结果为准,可以手动改(用来演示录错→撤回)。</p>
+    <div class="guess-row" role="group" aria-label="猜测倾斜方向">
+      <button type="button" class="guess-btn" data-action="guess" data-tilt="-1"><span class="arrow">↖</span>我猜左边沉</button>
+      <button type="button" class="guess-btn" data-action="guess" data-tilt="0"><span class="arrow">＝</span>我猜持平</button>
+      <button type="button" class="guess-btn" data-action="guess" data-tilt="1"><span class="arrow">↗</span>我猜右边沉</button>
+    </div>
+    <div class="record-line">
+      <label for="obs-select">本次观测(实际结果)</label>
+      <select id="obs-select">
+        <option value="-1">明显左倾(左沉)</option>
+        <option value="0">持平</option>
+        <option value="1">明显右倾(右沉)</option>
+      </select>
+      <button type="button" class="primary" data-action="record">录下这条观测</button>
+    </div>
+    <div id="feedback" class="feedback" role="status"></div>
+  </section>
+
+  <!-- ③ 力矩账本 -->
+  <section class="card" aria-labelledby="t3">
+    <h2 id="t3"><span class="step-no">3</span>力矩账本:左右贡献分开列</h2>
+    <p class="hint">每条贡献 = 重量 × 离支点格数(支点正下方距离为 0,不产生倾斜)。未知块的贡献用 <b>?</b> 占位。</p>
+    <div class="ledger">
+      <div class="ledger-side left">
+        <h3>左侧贡献 <span id="left-total"></span></h3>
+        <table class="t" id="left-table">
+          <thead><tr><th>来源</th><th>重量</th><th>距离(格)</th><th>力矩</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="ledger-side right">
+        <h3>右侧贡献 <span id="right-total"></span></h3>
+        <table class="t" id="right-table">
+          <thead><tr><th>来源</th><th>重量</th><th>距离(格)</th><th>力矩</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="net-line" id="net-line"></div>
+  </section>
+
+  <!-- ④ 候选与证据 -->
+  <section class="card" aria-labelledby="t4">
+    <h2 id="t4"><span class="step-no">4</span>候选排雷与证据链</h2>
+    <p class="hint">把每个候选值代进未知块,算它在本轮会不会产生观测到的倾斜;矛盾的值被排掉。再试新摆法时,上一轮证据继续生效。</p>
+    <div class="cand-head">
+      <label for="cand-min" style="font-size:13.5px;color:var(--ink-2)">整数候选范围</label>
+      <input type="number" id="cand-min" min="0" max="98">
+      <span style="color:var(--muted)">到</span>
+      <input type="number" id="cand-max" min="1" max="99">
+      <span class="cand-summary" id="cand-summary"></span>
+    </div>
+    <div class="cand-chips" id="cand-chips"></div>
+    <h3 style="font-size:13.5px;color:var(--ink-2);margin:18px 2px 8px;font-weight:650">已录观测(每条都是带完整摆法的快照;撤回即把它排掉的候选放回来)</h3>
+    <div class="evidence-list" id="evidence-list"></div>
+  </section>
+</div>
+
+<dialog id="help-dialog">
+  <div class="dialog-body">
+    <h3>玩法与规则</h3>
+    <ul class="help-grid" style="display:grid">
+      <li>横杆每个孔相对杆中心编号 −6…+6,支点可在 −3…+3 的孔上换;移动支点后,所有距离按新支点重新计算。</li>
+      <li>同一孔能挂多块色块;左、右两侧的力矩在账本里分开列,支点正下方(距离 0)挂重不产生倾斜。</li>
+      <li>空杆可以有一笔自带偏重,用开关计入或忽略,方便单独查看它的影响。</li>
+      <li>未知块(青色 ?)的重量被遮住。把候选整数逐个代进去,和本次观测(左倾 / 持平 / 右倾)矛盾的候选会被排掉。</li>
+      <li>改挂法只影响这一轮;已录观测保存的是当时的完整摆法快照,不会被后来的改动影响。</li>
+      <li>发现某条观测录错:点“撤回这条”,它排掉的候选会重新回来,并按剩余证据重算。</li>
+      <li>如果一条观测和当前所有候选都矛盾(比如同一摆法先录持平、再录左倾),会标出矛盾;撤回后恢复唯一答案。</li>
+    </ul>
+  </div>
+  <div class="dialog-foot"><button type="button" id="btn-help-close" class="primary">知道了</button></div>
+</dialog>
+
+<script>
+"use strict";
+
+/* ================= 常量与状态 ================= */
+const POS_MIN = -6, POS_MAX = 6;        // 横杆孔位
+const FULCRUM_MIN = -3, FULCRUM_MAX = 3;
+let nextId = 1;
+
+const state = lessonState();
+
+function lessonState() {
+  return {
+    fulcrum: 0,
+    blocks: [
+      { id: nextId++, pos: -2, w: 3, mystery: false },
+      { id: nextId++, pos: 3,  w: 2, mystery: true, revealed: false },
+    ],
+    bias: { on: false, pos: -1, w: 1 },
+    guess: null,
+    obsTilt: 0,
+    lastRecordId: null,
+    candMin: 1,
+    candMax: 5,
+    evidence: [],   // {id, no, snapshot:{fulcrum,blocks,bias}, obsTilt, guess, killed:[], contradiction}
+  };
+}
+
+function mysteryBlock(blocks) {
+  const m = blocks.filter(b => b.mystery);
+  return m.length ? m[0] : null;
+}
+const distOf = (pos, fulcrum) => pos - fulcrum;
+const sideName = d => d < 0 ? "左" : d > 0 ? "右" : "支点下";
+
+/* 一组摆法下,已知部分的净力矩(右为正);未知块与空杆偏重按参数代入 */
+function netTorque(blocks, fulcrum, bias, mysteryValue) {
+  let net = 0;
+  for (const b of blocks) {
+    const d = distOf(b.pos, fulcrum);
+    const w = b.mystery ? mysteryValue : b.w;
+    net += w * d;
+  }
+  if (bias.on) net += bias.w * distOf(bias.pos, fulcrum);
+  return net;
+}
+const tiltOf = net => net < 0 ? -1 : net > 0 ? 1 : 0;
+const tiltLabel = t => t < 0 ? "左倾" : t > 0 ? "右倾" : "持平";
+const tiltArrow = t => t < 0 ? "↖ 左沉" : t > 0 ? "右沉 ↗" : "＝ 持平";
+
+/* 当前摆法下,某候选值对应的倾斜(无未知块时与候选无关) */
+function tiltForCandidate(v) {
+  return tiltOf(netTorque(state.blocks, state.fulcrum, state.bias, v));
+}
+
+/* ================= 证据推演 ================= */
+function recomputeEvidence() {
+  const cands = [];
+  for (let v = state.candMin; v <= state.candMax; v++) cands.push(v);
+  const alive = new Set(cands);
+  const hasMysterySnap = ev => ev.snapshot.blocks.some(b => b.mystery);
+
+  for (const ev of state.evidence) {
+    ev.killed = [];
+    ev.contradiction = false;
+    if (!hasMysterySnap(ev)) continue;
+    // 矛盾判定基于“经前面证据过滤后还活着的候选”:活着的值里没有一个能产生本次观测
+    ev.contradiction = [...alive].every(v =>
+      tiltOf(netTorque(ev.snapshot.blocks, ev.snapshot.fulcrum, ev.snapshot.bias, v)) !== ev.obsTilt);
+    for (const v of cands) {
+      const t = tiltOf(netTorque(ev.snapshot.blocks, ev.snapshot.fulcrum, ev.snapshot.bias, v));
+      if (t !== ev.obsTilt && alive.has(v)) {
+        ev.killed.push(v);
+        alive.delete(v);
+      }
+    }
+  }
+  return { cands, alive };
+}
+
+/* ================= 动作 ================= */
+function addBlock(pos, mystery) {
+  if (mystery && mysteryBlock(state.blocks)) return;
+  state.blocks.push({ id: nextId++, pos, w: mystery ? 2 : 1, mystery, revealed: false });
+  render();
+}
+function moveBlock(id, d) {
+  const b = state.blocks.find(x => x.id === id);
+  if (!b) return;
+  b.pos = Math.max(POS_MIN, Math.min(POS_MAX, b.pos + d));
+  render();
+}
+function changeWeight(id, d) {
+  const b = state.blocks.find(x => x.id === id);
+  if (!b) return;
+  b.w = Math.max(1, Math.min(9, b.w + d));
+  render();
+}
+function toggleMystery(id) {
+  const b = state.blocks.find(x => x.id === id);
+  if (!b) return;
+  if (!b.mystery && mysteryBlock(state.blocks)) return;  // 同时只允许一块未知
+  b.mystery = !b.mystery;
+  if (b.mystery) b.revealed = false;
+  render();
+}
+function revealMystery(id) {
+  const b = state.blocks.find(x => x.id === id);
+  if (!b || !b.mystery) return;
+  b.revealed = !b.revealed;
+  render();
+}
+function removeBlock(id) {
+  state.blocks = state.blocks.filter(b => b.id !== id);
+  render();
+}
+
+function recordObservation() {
+  const snapshot = {
+    fulcrum: state.fulcrum,
+    blocks: state.blocks.map(b => ({ ...b })),
+    bias: { ...state.bias },
+  };
+  const ev = {
+    id: nextId++,
+    no: state.evidence.length + 1,
+    snapshot,
+    obsTilt: state.obsTilt,
+    guess: state.guess,
+    killed: [],
+    contradiction: false,
+  };
+  state.evidence.push(ev);
+  state.lastRecordId = ev.id;
+  state.guess = null;
+  render();
+}
+function withdrawEvidence(id) {
+  state.evidence = state.evidence.filter(e => e.id !== id);
+  state.evidence.forEach((e, i) => e.no = i + 1);
+  if (state.lastRecordId === id) state.lastRecordId = null;
+  render();
+}
+
+/* ================= SVG 平衡架 ================= */
+const VB_W = 760, PAD_L = 40, PAD_R = 40, CELL = (VB_W - PAD_L - PAD_R) / 12;
+const BEAM_Y = 150, BH = 13;
+const xOf = pos => VB_W / 2 + pos * CELL;
+const BLOCK_H = 27, BLOCK_W = 34;
+
+function svgEl(tag, attrs, text) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+  if (text != null) el.textContent = text;
+  return el;
+}
+
+function drawBeam(host, opts) {
+  const mini = !!opts.mini;
+  const snap = opts.snapshot;
+  const fulcrum = snap.fulcrum, blocks = snap.blocks, bias = snap.bias;
+  const vbH = mini ? 168 : 250;
+  const svg = svgEl("svg", { viewBox: `0 0 ${VB_W} ${vbH}`, role: "img", "aria-label": "平衡架示意图" });
+  const NS = "http://www.w3.org/2000/svg";
+
+  // 地面线与支点三角
+  const fx = xOf(fulcrum);
+  svg.appendChild(svgEl("line", { x1: PAD_L - 14, x2: VB_W - PAD_R + 14, y1: BEAM_Y + 58, y2: BEAM_Y + 58,
+    stroke: "var(--baseline)", "stroke-width": 1.5 }));
+  const tri = `${fx - 15},${BEAM_Y + BH / 2 + 1} ${fx + 15},${BEAM_Y + BH / 2 + 1} ${fx},${BEAM_Y + 56}`;
+  svg.appendChild(svgEl("polygon", { points: tri, fill: "var(--ink-2)" }));
+  svg.appendChild(svgEl("text", { x: fx, y: BEAM_Y + 74, "text-anchor": "middle",
+    "font-size": mini ? 11 : 13, fill: "var(--muted)" }, "支点 0"));
+
+  // 横杆
+  const beamX = xOf(POS_MIN) - 12, beamW = (POS_MAX - POS_MIN) * CELL + 24;
+  svg.appendChild(svgEl("rect", { x: beamX, y: BEAM_Y - BH / 2, width: beamW, height: BH, rx: 6,
+    fill: "var(--ink-2)" }));
+
+  // 孔(可点击挂块)
+  for (let p = POS_MIN; p <= POS_MAX; p++) {
+    const cx = xOf(p), isF = p === fulcrum;
+    if (!mini) {
+      const hit = svgEl("g", { class: "clickable", "data-hole": p });
+      hit.appendChild(svgEl("rect", { x: cx - 20, y: BEAM_Y - BH / 2 - 4, width: 40, height: BH + 8,
+        fill: "transparent" }));
+      hit.appendChild(svgEl("circle", { cx, cy: BEAM_Y, r: 3.6,
+        fill: isF ? "var(--surface-1)" : "var(--surface-1)", "fill-opacity": isF ? .95 : .55,
+        stroke: "var(--ink-2)", "stroke-width": 1 }));
+      svg.appendChild(hit);
+    } else {
+      svg.appendChild(svgEl("circle", { cx, cy: BEAM_Y, r: 3,
+        fill: "var(--surface-1)", "fill-opacity": .6 }));
+    }
+    // 距离标签(相对当前支点);支点孔本身不标,避免和支点三角重叠
+    if (!mini && p !== fulcrum) {
+      const d = distOf(p, fulcrum);
+      svg.appendChild(svgEl("text", { x: cx, y: BEAM_Y + 30, "text-anchor": "middle",
+        "font-size": 11.5, fill: "var(--ink-2)" },
+        d > 0 ? "+" + d : String(d)));
+    }
+  }
+
+  // 空杆偏重标记
+  if (bias.on) {
+    const bx = xOf(bias.pos);
+    svg.appendChild(svgEl("circle", { cx: bx, cy: BEAM_Y + BH / 2 + 9, r: 7 + bias.w,
+      fill: "var(--bias)", stroke: "var(--surface-1)", "stroke-width": 2 }));
+    if (!mini) {
+      svg.appendChild(svgEl("text", { x: bx, y: BEAM_Y + BH / 2 + 31, "text-anchor": "middle",
+        "font-size": 11.5, fill: "var(--ink-2)" }, `杆偏 ${bias.w}@${sideName(distOf(bias.pos, fulcrum))}${Math.abs(distOf(bias.pos, fulcrum))}格`));
+    }
+  } else if (!mini) {
+    const bx = xOf(bias.pos);
+    svg.appendChild(svgEl("circle", { cx: bx, cy: BEAM_Y + BH / 2 + 9, r: 7,
+      fill: "none", stroke: "var(--baseline)", "stroke-width": 1.5, "stroke-dasharray": "3 3" }));
+  }
+
+  // 色块:同孔堆叠,自上而下挂
+  const byPos = new Map();
+  for (const b of blocks) {
+    if (!byPos.has(b.pos)) byPos.set(b.pos, []);
+    byPos.get(b.pos).push(b);
+  }
+  for (const [pos, list] of byPos) {
+    const cx = xOf(pos);
+    list.forEach((b, i) => {
+      const topY = BEAM_Y - BH / 2 - 6 - (i + 1) * (BLOCK_H + 4) + 4;
+      const g = svgEl("g", mini ? {} : { class: "clickable", "data-block": b.id });
+      // 挂绳
+      g.appendChild(svgEl("line", { x1: cx, y1: BEAM_Y - BH / 2, x2: cx, y2: topY,
+        stroke: "var(--muted)", "stroke-width": 1.5 }));
+      const fill = b.mystery ? "var(--mystery)" : "var(--known)";
+      g.appendChild(svgEl("rect", { x: cx - BLOCK_W / 2, y: topY, width: BLOCK_W, height: BLOCK_H, rx: 5,
+        fill, stroke: "var(--surface-1)", "stroke-width": 2 }));
+      const label = b.mystery ? (b.revealed ? b.w : "?") : b.w;
+      g.appendChild(svgEl("text", { x: cx, y: topY + 19, "text-anchor": "middle",
+        "font-size": 15, "font-weight": 700, fill: "#fff" }, String(label)));
+      if (!mini) {
+        const d = distOf(pos, fulcrum);
+        g.appendChild(svgEl("text", { x: cx, y: topY - 6, "text-anchor": "middle",
+          "font-size": 11.5, fill: "var(--ink-2)" },
+          d === 0 ? "支点下·0格" : `${sideName(d)}${Math.abs(d)}格`));
+      }
+      svg.appendChild(g);
+    });
+  }
+
+  if (!mini) {
+    // 操作提示(孔位上方一行)
+    svg.appendChild(svgEl("text", { x: xOf(POS_MIN) - 12, y: 26, "font-size": 12.5, fill: "var(--muted)" },
+      "点孔位挂已知块 · 点色块在清单里改"));
+    svg.appendChild(svgEl("text", { x: VB_W - PAD_R - 12, y: 26, "text-anchor": "end",
+      "font-size": 12.5, fill: "var(--muted)" }, "数字为离支点格数"));
+  }
+  host.replaceChildren(svg);
+}
+
+/* 证据里的迷你对照图 */
+function drawMiniBeam(host, snapshot, obsTilt) {
+  drawBeam(host, { mini: true, snapshot });
+  const svg = host.firstChild;
+  // 左上角倾斜结果徽标
+  const badge = svgEl("g", {});
+  const txt = obsTilt < 0 ? "↖ 左倾" : obsTilt > 0 ? "右倾 ↗" : "＝ 持平";
+  const color = obsTilt === 0 ? "var(--good)" : "var(--ink)";
+  badge.appendChild(svgEl("text", { x: 8, y: 24, "font-size": 15, "font-weight": 700, fill: color }, txt));
+  svg.insertBefore(badge, svg.firstChild);
+}
+
+/* ================= 渲染 ================= */
+const $ = id => document.getElementById(id);
+
+function render() {
+  renderFulcrumSelect();
+  renderControls();
+  drawBeam($("beam-host"), { snapshot: { fulcrum: state.fulcrum, blocks: state.blocks, bias: state.bias } });
+  renderBlockList();
+  renderGuess();
+  renderFeedback();
+  renderLedger();
+  renderCandidates();
+  renderEvidence();
+}
+
+function renderFulcrumSelect() {
+  const sel = $("fulcrum-select");
+  if (sel.options.length !== FULCRUM_MAX - FULCRUM_MIN + 1) {
+    sel.replaceChildren();
+    for (let p = FULCRUM_MIN; p <= FULCRUM_MAX; p++) {
+      const o = document.createElement("option");
+      o.value = p;
+      o.textContent = p === 0 ? "中心 0" : (p > 0 ? `右 ${p}` : `左 ${-p}`);
+      sel.appendChild(o);
+    }
+  }
+  sel.value = state.fulcrum;
+}
+
+function renderControls() {
+  $("bias-on").checked = state.bias.on;
+  const bd = distOf(state.bias.pos, state.fulcrum);
+  $("bias-pos-label").textContent = bd === 0
+    ? "支点下(0格)"
+    : `${sideName(bd)} ${Math.abs(bd)} 格 · 孔${state.bias.pos > 0 ? "+" : ""}${state.bias.pos}`;
+  $("bias-w-label").textContent = `${state.bias.w} 单位`;
+  $("cand-min").value = state.candMin;
+  $("cand-max").value = state.candMax;
+  $("obs-select").value = state.obsTilt;
+  const mysteryExists = !!mysteryBlock(state.blocks);
+  document.querySelector('[data-action="addMystery"]').disabled = mysteryExists;
+}
+
+function renderBlockList() {
+  const host = $("block-list");
+  host.replaceChildren();
+  if (!state.blocks.length) {
+    const d = document.createElement("div");
+    d.className = "empty-note";
+    d.textContent = "还没有色块——点横杆上的孔,或用左侧“添加色块”。";
+    host.appendChild(d);
+    return;
+  }
+  for (const b of state.blocks) {
+    const d = distOf(b.pos, state.fulcrum);
+    const row = document.createElement("div");
+    row.className = "block-row";
+
+    const tag = document.createElement("span");
+    tag.className = "tag " + (b.mystery ? "mystery" : "known");
+    tag.textContent = b.mystery ? (b.revealed ? b.w : "?") : b.w;
+    row.appendChild(tag);
+
+    const meta = document.createElement("span");
+    meta.className = "meta";
+    meta.textContent = b.mystery ? "未知块" : "已知块";
+    row.appendChild(meta);
+
+    // 位置步进
+    row.appendChild(stepper("位置", b.pos, v => `孔${v > 0 ? "+" : ""}${v} · ${d === 0 ? "支点下0格" : sideName(d) + Math.abs(d) + "格"}`,
+      () => moveBlock(b.id, -1), () => moveBlock(b.id, 1)));
+    // 重量步进(未知块也允许老师改真值)
+    row.appendChild(stepper("重量", b.w, v => `${v} 单位${b.mystery && !b.revealed ? "(遮住)" : ""}`,
+      () => changeWeight(b.id, -1), () => changeWeight(b.id, 1)));
+
+    // 遮重量 / 看一眼
+    const check = document.createElement("label");
+    check.className = "mini-check";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = b.mystery;
+    cb.disabled = !b.mystery && !!mysteryBlock(state.blocks);
+    cb.title = cb.disabled ? "同时只能有一块未知重量" : "遮住这块的重量,作为未知块";
+    cb.addEventListener("change", () => toggleMystery(b.id));
+    check.appendChild(cb);
+    check.appendChild(document.createTextNode("遮住重量"));
+    row.appendChild(check);
+
+    if (b.mystery) {
+      const peek = document.createElement("button");
+      peek.type = "button";
+      peek.className = "ghost";
+      peek.textContent = b.revealed ? "重新遮住" : "老师看一眼";
+      peek.addEventListener("click", () => revealMystery(b.id));
+      row.appendChild(peek);
+    }
+
+    const grow = document.createElement("span");
+    grow.className = "grow";
+    row.appendChild(grow);
+
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "danger-text";
+    del.textContent = "取下";
+    del.addEventListener("click", () => removeBlock(b.id));
+    row.appendChild(del);
+
+    host.appendChild(row);
+  }
+}
+
+function stepper(label, value, fmt, onMinus, onPlus) {
+  const wrap = document.createElement("span");
+  wrap.className = "stepper";
+  const lab = document.createElement("label");
+  lab.className = "meta";
+  lab.style.marginRight = "2px";
+  lab.textContent = label;
+  wrap.appendChild(lab);
+  const bm = document.createElement("button");
+  bm.type = "button"; bm.textContent = "−";
+  bm.addEventListener("click", onMinus);
+  const val = document.createElement("span");
+  val.className = "meta math";
+  val.style.minWidth = "118px";
+  val.textContent = fmt(value);
+  const bp = document.createElement("button");
+  bp.type = "button"; bp.textContent = "＋";
+  bp.addEventListener("click", onPlus);
+  wrap.append(bm, val, bp);
+  return wrap;
+}
+
+function renderGuess() {
+  document.querySelectorAll(".guess-btn").forEach(btn => {
+    btn.classList.toggle("picked", Number(btn.dataset.tilt) === state.guess);
+    btn.setAttribute("aria-pressed", Number(btn.dataset.tilt) === state.guess);
+  });
+}
+
+function renderFeedback() {
+  const box = $("feedback");
+  const ev = state.evidence.find(e => e.id === state.lastRecordId);
+  if (!ev) { box.className = "feedback"; box.textContent = ""; return; }
+  box.classList.add("show");
+  if (ev.contradiction) {
+    box.className = "feedback show contradiction";
+    box.textContent = `矛盾!这组摆法下没有任何候选值能产生“${tiltLabel(ev.obsTilt)}”——和之前的证据冲突了。撤回这条观测即可恢复。`;
+    return;
+  }
+  if (ev.guess === null || ev.guess === undefined) {
+    box.className = "feedback show miss";
+    box.textContent = `已录入第 ${ev.no} 条观测(本次没先猜)。`;
+    return;
+  }
+  if (ev.guess === ev.obsTilt) {
+    box.className = "feedback show match";
+    box.textContent = `猜对了!你猜的“${tiltLabel(ev.guess)}”和观测一致,已记为第 ${ev.no} 条证据。`;
+  } else {
+    box.className = "feedback show miss";
+    box.textContent = `这次猜的是“${tiltLabel(ev.guess)}”,实际观测是“${tiltLabel(ev.obsTilt)}”。已记录,看看候选被排掉了哪些。`;
+  }
+}
+
+/* ---------- 力矩账本 ---------- */
+function ledgerRows(side) {
+  const rows = [];
+  for (const b of state.blocks) {
+    const d = distOf(b.pos, state.fulcrum);
+    if (side === "left" && d >= 0) continue;
+    if (side === "right" && d <= 0) continue;
+    rows.push({
+      name: b.mystery ? "未知块 ?" : `色块 ${b.w} 单位`,
+      w: b.mystery ? "?" : b.w,
+      d: Math.abs(d),
+      torque: b.mystery ? "?" : b.w * Math.abs(d),
+      mystery: b.mystery,
+    });
+  }
+  if (state.bias.on) {
+    const d = distOf(state.bias.pos, state.fulcrum);
+    if ((side === "left" && d < 0) || (side === "right" && d > 0)) {
+      rows.push({
+        name: "空杆偏重", w: state.bias.w, d: Math.abs(d),
+        torque: state.bias.w * Math.abs(d), bias: true,
+      });
+    }
+  }
+  return rows;
+}
+
+function renderLedger() {
+  for (const side of ["left", "right"]) {
+    const tbody = $(side + "-table").querySelector("tbody");
+    tbody.replaceChildren();
+    const rows = ledgerRows(side);
+    let knownSum = 0, hasMystery = false;
+    for (const r of rows) {
+      const tr = document.createElement("tr");
+      for (const cell of [r.name, r.w, r.d, r.torque]) {
+        const td = document.createElement("td");
+        td.textContent = cell;
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+      if (r.mystery) hasMystery = true;
+      else knownSum += r.torque;
+    }
+    if (!rows.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 4;
+      td.style.color = "var(--muted)";
+      td.textContent = "这一侧没有挂重";
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    }
+    const totalEl = $(side + "-total");
+    totalEl.textContent = hasMystery ? `已知合计 ${knownSum} + ?` : `合计 ${knownSum}`;
+  }
+
+  // 净力矩行(未知块存在时按候选展示)
+  const net = $("net-line");
+  net.replaceChildren();
+  const m = mysteryBlock(state.blocks);
+  const knownNet = netTorque(state.blocks, state.fulcrum, state.bias, 0);
+  const span = document.createElement("span");
+  span.textContent = "已知部分净力矩(右为正):";
+  span.style.color = "var(--ink-2)";
+  net.appendChild(span);
+  const big = document.createElement("span");
+  big.className = "big";
+  big.textContent = knownNet;
+  net.appendChild(big);
+
+  if (m) {
+    const md = distOf(m.pos, state.fulcrum);
+    const eq = document.createElement("span");
+    eq.className = "math";
+    eq.style.color = "var(--ink-2)";
+    eq.textContent = md === 0
+      ? `未知块在支点正下方(距离 0),任何重量都不影响平衡`
+      : `净力矩 = ${knownNet} + ?×${md}(未知块在${sideName(md)}${Math.abs(md)}格)`;
+    net.appendChild(eq);
+
+    // 每个候选的预测
+    for (let v = state.candMin; v <= state.candMax; v++) {
+      const t = tiltForCandidate(v);
+      const pill = document.createElement("span");
+      pill.className = "pill " + (t === 0 ? "balanced" : "tilt");
+      pill.textContent = `若 ?=${v} → ${tiltArrow(t)}`;
+      net.appendChild(pill);
+    }
+  } else {
+    const t = tiltOf(knownNet);
+    const pill = document.createElement("span");
+    pill.className = "pill " + (t === 0 ? "balanced" : "tilt");
+    pill.textContent = `当前摆法 → ${tiltArrow(t)}`;
+    net.appendChild(pill);
+  }
+}
+
+/* ---------- 候选 ---------- */
+function renderCandidates() {
+  const { cands, alive } = recomputeEvidence();
+  const host = $("cand-chips");
+  host.replaceChildren();
+  const m = mysteryBlock(state.blocks);
+
+  for (const v of cands) {
+    const chip = document.createElement("div");
+    const kept = alive.has(v);
+    chip.className = "chip " + (kept ? "kept" : "out");
+    if (kept && alive.size === 1) chip.classList.add("solo");
+
+    const val = document.createElement("span");
+    val.className = "v";
+    val.textContent = v;
+    chip.appendChild(val);
+
+    const pred = document.createElement("span");
+    pred.className = "pred";
+    pred.textContent = m ? tiltArrow(tiltForCandidate(v)) : "无未知块";
+    chip.appendChild(pred);
+
+    if (!kept) {
+      const killer = state.evidence.find(e => e.killed.includes(v));
+      const why = document.createElement("span");
+      why.className = "why";
+      why.textContent = killer ? `第${killer.no}条排掉` : "证据排掉";
+      chip.appendChild(why);
+    }
+    host.appendChild(chip);
+  }
+
+  const sum = $("cand-summary");
+  if (!m) {
+    sum.textContent = "当前没有遮住重量的色块;候选排雷在挂上未知块后生效。";
+  } else if (alive.size === 0) {
+    sum.innerHTML = "";
+    sum.appendChild(document.createTextNode("所有候选都被排掉——证据之间存在矛盾,请检查录错的观测。"));
+  } else if (alive.size === 1) {
+    const v = [...alive][0];
+    sum.innerHTML = "";
+    const b = document.createElement("strong");
+    b.textContent = `唯一答案:未知块 = ${v} 单位`;
+    sum.appendChild(b);
+  } else {
+    sum.innerHTML = "";
+    sum.append(
+      document.createTextNode("还剩 "),
+      Object.assign(document.createElement("strong"), { textContent: String(alive.size) }),
+      document.createTextNode(` 个可能值:${[...alive].join("、")}`)
+    );
+  }
+}
+
+/* ---------- 证据 ---------- */
+function snapshotSummary(snap) {
+  const parts = [];
+  for (const b of snap.blocks) {
+    const d = distOf(b.pos, snap.fulcrum);
+    const where = d === 0 ? "支点下" : `${sideName(d)}${Math.abs(d)}格`;
+    parts.push(`${b.mystery ? "?" : b.w}单位@${where}`);
+  }
+  if (snap.bias.on) {
+    const d = distOf(snap.bias.pos, snap.fulcrum);
+    parts.push(`杆偏${snap.bias.w}@${d === 0 ? "支点下" : sideName(d) + Math.abs(d) + "格"}`);
+  }
+  return parts.join(" · ") || "空杆";
+}
+
+function renderEvidence() {
+  const host = $("evidence-list");
+  host.replaceChildren();
+  if (!state.evidence.length) {
+    const d = document.createElement("div");
+    d.className = "no-evidence";
+    d.textContent = "还没有证据。按上面的步骤录第一条观测后,这里会出现带对照图的证据链。";
+    host.appendChild(d);
+    return;
+  }
+  for (const ev of state.evidence) {
+    const card = document.createElement("div");
+    card.className = "evi" + (ev.contradiction ? " contradiction" : "");
+
+    const miniHost = document.createElement("div");
+    drawMiniBeam(miniHost, ev.snapshot, ev.obsTilt);
+    card.appendChild(miniHost);
+
+    const txt = document.createElement("div");
+    txt.className = "evi-text";
+    const title = document.createElement("div");
+    title.className = "evi-title";
+    const t = document.createElement("span");
+    t.textContent = `观测 #${ev.no}`;
+    title.appendChild(t);
+    const obsPill = document.createElement("span");
+    obsPill.className = "pill " + (ev.obsTilt === 0 ? "balanced" : "tilt");
+    obsPill.textContent = tiltArrow(ev.obsTilt);
+    title.appendChild(obsPill);
+    if (ev.contradiction) {
+      const c = document.createElement("span");
+      c.className = "contradiction-tag";
+      c.textContent = "⚠ 与已有证据矛盾";
+      title.appendChild(c);
+    }
+    txt.appendChild(title);
+
+    const desc = document.createElement("div");
+    desc.textContent = "摆法:" + snapshotSummary(ev.snapshot) + `(支点孔${ev.snapshot.fulcrum > 0 ? "+" : ""}${ev.snapshot.fulcrum})`;
+    txt.appendChild(desc);
+
+    if (ev.guess !== null && ev.guess !== undefined) {
+      const g = document.createElement("div");
+      g.className = "guess-tag";
+      g.textContent = `当时猜:${tiltLabel(ev.guess)}${ev.guess === ev.obsTilt ? "(猜对了)" : "(没猜对)"}`;
+      txt.appendChild(g);
+    }
+    if (ev.killed.length && !ev.contradiction) {
+      const k = document.createElement("div");
+      k.className = "killed";
+      k.textContent = `排掉候选:${ev.killed.join("、")}`;
+      txt.appendChild(k);
+    }
+    card.appendChild(txt);
+
+    const actions = document.createElement("div");
+    actions.className = "evi-actions";
+    const wd = document.createElement("button");
+    wd.type = "button";
+    wd.className = "danger-text";
+    wd.textContent = "撤回这条";
+    wd.addEventListener("click", () => withdrawEvidence(ev.id));
+    actions.appendChild(wd);
+    card.appendChild(actions);
+
+    host.appendChild(card);
+  }
+}
+
+/* ================= 事件绑定 ================= */
+document.addEventListener("click", e => {
+  const btn = e.target.closest("[data-action]");
+  if (!btn || btn.disabled) return;
+  const act = btn.dataset.action;
+  if (act === "loadLesson") {
+    const keep = { min: state.candMin, max: state.candMax };
+    const fresh = lessonState();
+    fresh.candMin = keep.min; fresh.candMax = keep.max;
+    Object.assign(state, fresh);
+    render();
+  } else if (act === "resetAll") {
+    const fresh = lessonState();
+    Object.assign(state, fresh);
+    nextId = 1000; // 重置后新块用新号段,避免和历史快照混淆
+    render();
+  } else if (act === "addKnown") {
+    addBlock(state.fulcrum, false);
+  } else if (act === "addMystery") {
+    addBlock(state.fulcrum, true);
+  } else if (act === "guess") {
+    state.guess = Number(btn.dataset.tilt);
+    renderGuess();
+  } else if (act === "record") {
+    recordObservation();
+  } else if (act === "biasPos") {
+    state.bias.pos = Math.max(POS_MIN, Math.min(POS_MAX, state.bias.pos + Number(btn.dataset.d)));
+    render();
+  } else if (act === "biasW") {
+    state.bias.w = Math.max(1, Math.min(9, state.bias.w + Number(btn.dataset.d)));
+    render();
+  }
+});
+
+// 点孔位挂已知块;Shift+点孔位挂未知块;点色块滚到清单
+$("beam-host").addEventListener("click", e => {
+  const hole = e.target.closest("[data-hole]");
+  if (hole) {
+    addBlock(Number(hole.dataset.hole), e.shiftKey);
+    return;
+  }
+  const block = e.target.closest("[data-block]");
+  if (block) {
+    const id = Number(block.dataset.block);
+    // 高亮并滚动到清单里对应的那一行(按 state.blocks 的顺序对应)
+    const rows = $("block-list").children;
+    const target = state.blocks.findIndex(b => b.id === id);
+    if (rows[target]) {
+      rows[target].scrollIntoView({ behavior: "smooth", block: "nearest" });
+      rows[target].style.transition = "background .3s";
+      rows[target].style.background = "var(--wash)";
+      setTimeout(() => rows[target].style.background = "", 600);
+    }
+  }
+});
+
+$("fulcrum-select").addEventListener("change", e => {
+  state.fulcrum = Number(e.target.value);
+  render();
+});
+$("bias-on").addEventListener("change", e => {
+  state.bias.on = e.target.checked;
+  render();
+});
+$("obs-select").addEventListener("change", e => {
+  state.obsTilt = Number(e.target.value);
+});
+for (const id of ["cand-min", "cand-max"]) {
+  $(id).addEventListener("change", e => {
+    let lo = Math.max(0, Math.min(98, Number($("cand-min").value) || 1));
+    let hi = Math.max(1, Math.min(99, Number($("cand-max").value) || 5));
+    if (lo > hi) [lo, hi] = [hi, lo];
+    state.candMin = lo; state.candMax = hi;
+    render();
+  });
+}
+
+// 主题
+const themeBtn = $("btn-theme");
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  themeBtn.textContent = t === "dark" ? "浅色" : "深色";
+  try { localStorage.setItem("balance-theme", t); } catch (_) {}
+}
+let saved = null;
+try { saved = localStorage.getItem("balance-theme"); } catch (_) {}
+applyTheme(saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+themeBtn.addEventListener("click", () => {
+  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+});
+
+// 帮助
+const dlg = $("help-dialog");
+$("btn-help").addEventListener("click", () => dlg.showModal());
+$("btn-help-close").addEventListener("click", () => dlg.close());
+
+render();
+</script>
+</body>
+</html>
