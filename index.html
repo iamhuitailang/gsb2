@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>四键短码演示键盘</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>四键短码演示键盘</h1>
+    <p class="subtitle">敲两三次表示一个字 · 可切换确认规则 · 短码可以是长码的开头</p>
+  </header>
+
+  <!-- 控制条 -->
+  <section class="controls">
+    <div class="control-group">
+      <span class="ctl-label">确认规则</span>
+      <div class="seg" id="modeSeg">
+        <button data-mode="manual" type="button">人工确认</button>
+        <button data-mode="auto" type="button">接不上才确认</button>
+      </div>
+    </div>
+    <div class="control-group">
+      <span class="ctl-label">码表</span>
+      <div class="seg" id="tableSeg">
+        <button data-table="jia" type="button">甲表</button>
+        <button data-table="yi" type="button">乙表</button>
+      </div>
+    </div>
+    <div class="control-group">
+      <span class="ctl-label">回放速度</span>
+      <div class="seg" id="speedSeg">
+        <button data-speed="600" type="button">慢</button>
+        <button data-speed="300" type="button">中</button>
+        <button data-speed="120" type="button">快</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 已确认输出 -->
+  <section class="panel output-panel">
+    <div class="panel-head">
+      <h2>已确认文字</h2>
+      <span class="hint">切换码表不会重翻这里；退格可整段撤回（连同当时候选）</span>
+    </div>
+    <div class="output" id="committedOutput">
+      <span class="empty">（尚无确认字符）</span>
+    </div>
+  </section>
+
+  <!-- 暂存段 -->
+  <section class="panel staged-panel">
+    <div class="panel-head">
+      <h2>未确认暂存段</h2>
+      <span class="hint" id="stagedTableHint"></span>
+    </div>
+    <div class="staged-keys" id="stagedKeys">
+      <span class="empty">（空）</span>
+    </div>
+    <div class="subrows">
+      <div class="subrow">
+        <span class="sub-label">可选字</span>
+        <div class="candidates" id="candidates"></div>
+      </div>
+      <div class="subrow">
+        <span class="sub-label">还可能接到</span>
+        <div class="continuations" id="continuations"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 键盘 -->
+  <section class="panel keypad-panel">
+    <div class="keypad">
+      <button class="key" data-digit="1" type="button">1</button>
+      <button class="key" data-digit="2" type="button">2</button>
+      <button class="key" data-digit="3" type="button">3</button>
+      <button class="key" data-digit="4" type="button">4</button>
+    </div>
+    <div class="actions">
+      <button id="btnConfirm" class="action primary" type="button">确认</button>
+      <button id="btnBackspace" class="action" type="button">退格</button>
+      <button id="btnCancel" class="action danger" type="button">取消暂存</button>
+      <button id="btnReset" class="action ghost" type="button">全部清空</button>
+    </div>
+    <p class="kbd-hint">物理键盘：数字键 1–4 输入，回车确认，退格键退格，Esc 取消暂存</p>
+  </section>
+
+  <!-- 录制与回放 -->
+  <section class="panel record-panel">
+    <div class="panel-head">
+      <h2>录制 / 回放</h2>
+      <span class="hint">录下完整按键顺序，回放期间可插入一次换表和取消；回放结束逐项核对文字、候选与剩余暂存键</span>
+    </div>
+    <div class="record-actions">
+      <button id="btnRecord" class="action rec" type="button">● 开始录制</button>
+      <button id="btnStop" class="action" type="button" disabled>■ 停止录制</button>
+      <button id="btnReplay" class="action primary" type="button" disabled>▶ 回放</button>
+      <button id="btnStopReplay" class="action danger" type="button" disabled>■ 停止回放</button>
+      <span id="recordStatus" class="record-status">未录制</span>
+    </div>
+    <div class="presets">
+      <span class="sub-label">内置样例：</span>
+      <button class="action small" data-preset="sample5" type="button">题目样例（1→2选咚→退格→1→3）</button>
+      <button class="action small" data-preset="switchCancel" type="button">换表 + 取消回放</button>
+    </div>
+    <ol class="event-list" id="eventList"></ol>
+    <div class="replay-result" id="replayResult"></div>
+  </section>
+
+  <!-- 操作日志 -->
+  <section class="panel log-panel">
+    <div class="panel-head">
+      <h2>操作日志</h2>
+      <button id="btnClearLog" class="action small ghost" type="button">清空日志</button>
+    </div>
+    <ul class="log" id="log"></ul>
+  </section>
+
+  <footer class="rules">
+    <h2>规则说明</h2>
+    <ul>
+      <li><b>人工确认</b>：按键只进暂存段，到码表边界也不落字；点候选或按“确认”才输出。</li>
+      <li><b>接不上才确认</b>：新键既不是当前码的延伸、也没有更长的码以“当前码+新键”开头时，旧段按默认候选先落字，新键自动留给下一段；落字条上会标出被用掉的键。</li>
+      <li><b>退格</b>：有暂存键时退一个键；没有暂存键时撤回上一个完整字符，并恢复它的原码表、按键序列和当时选中的候选。</li>
+      <li><b>换表</b>：已确认文字保持原样不重翻；未确认的暂存段仍按原码表解释，直到它被确认或退空，新段才用新码表。</li>
+    </ul>
+  </footer>
+</main>
+
+<script src="js/tables.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
