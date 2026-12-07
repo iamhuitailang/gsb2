@@ -1,0 +1,16 @@
+{
+  "name": "mic-pickup-zone-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "双话筒扇区拾音范围与走位覆盖演示（纯几何模拟，不采集声音）",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}

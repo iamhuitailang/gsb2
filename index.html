@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>双话筒扇区拾音范围演示</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <h1>双话筒扇区拾音范围 · 走位覆盖演示</h1>
+        <span class="subtitle">纯几何模拟，不采集声音；覆盖区间由方程求根得到，不依赖稀疏取点</span>
+        <span id="selftest-badge" class="badge"></span>
+      </header>
+      <main class="layout">
+        <section class="canvas-wrap">
+          <canvas id="stage"></canvas>
+          <div id="hint" class="hint">拖话筒本体移动 · 拖小圆柄改方向 · 点击路线上的红/黄/绿段查看详情</div>
+        </section>
+        <aside id="panel" class="panel"></aside>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
