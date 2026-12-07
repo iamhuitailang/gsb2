@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>教具连线教具台 · 信号传递模拟</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "PingFang SC", sans-serif; background:#f2f4f8; height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+  #toolbar { display:flex; gap:8px; align-items:center; padding:8px 12px; background:#1f2937; color:#fff; flex-wrap:wrap; }
+  #toolbar button { background:#374151; color:#fff; border:1px solid #4b5563; border-radius:6px; padding:5px 12px; cursor:pointer; font-size:13px; }
+  #toolbar button:hover { background:#4b5563; }
+  #toolbar button.primary { background:#2563eb; border-color:#2563eb; }
+  #toolbar button.warn { background:#b45309; border-color:#b45309; }
+  #toolbar .sep { width:1px; height:20px; background:#4b5563; }
+  #main { flex:1; display:flex; min-height:0; }
+  #palette { width:150px; background:#fff; border-right:1px solid #e5e7eb; padding:10px; overflow:auto; }
+  #palette h3 { font-size:13px; color:#6b7280; margin-bottom:8px; }
+  .pal-item { border:1px solid #d1d5db; border-radius:8px; padding:8px; margin-bottom:8px; cursor:pointer; font-size:13px; background:#f9fafb; }
+  .pal-item:hover { border-color:#2563eb; }
+  .pal-item .ports { font-size:11px; color:#6b7280; margin-top:4px; }
+  #canvasWrap { flex:1; position:relative; overflow:auto; background:
+      linear-gradient(#e5e7eb 1px, transparent 1px) 0 0/24px 24px,
+      linear-gradient(90deg,#e5e7eb 1px, transparent 1px) 0 0/24px 24px, #fbfcfe; }
+  #canvas { position:relative; width:1600px; height:1100px; }
+  #wires { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .card { position:absolute; width:150px; background:#fff; border:2px solid #9ca3af; border-radius:10px; user-select:none; box-shadow:0 2px 6px rgba(0,0,0,.08); }
+  .card.selected { border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.25); }
+  .card.fired { border-color:#16a34a; }
+  .card.firing { border-color:#f59e0b; box-shadow:0 0 0 4px rgba(245,158,11,.3); }
+  .card.blocked { border-color:#dc2626; }
+  .card.cycle { border-color:#9333ea; box-shadow:0 0 0 4px rgba(147,51,234,.3); }
+  .card-head { height:26px; padding:0 10px; font-size:13px; font-weight:600; border-bottom:1px solid #e5e7eb; cursor:move; background:#f3f4f6; border-radius:8px 8px 0 0; display:flex; justify-content:space-between; align-items:center; }
+  .card-head .st { font-size:11px; font-weight:400; color:#6b7280; }
+  .card-body { position:relative; padding:4px 0; }
+  .port-row { height:22px; font-size:11px; color:#374151; display:flex; align-items:center; justify-content:space-between; padding:0 10px; }
+  .port-row .out-label { margin-left:auto; }
+  .port { position:absolute; width:14px; height:14px; border-radius:50%; border:2px solid #6b7280; background:#fff; cursor:crosshair; }
+  .port.signal { border-color:#2563eb; }
+  .port.power  { border-color:#dc2626; }
+  .port.in  { left:-8px; }
+  .port.out { right:-8px; }
+  .port.hover-ok { background:#16a34a; border-color:#16a34a; box-shadow:0 0 0 4px rgba(22,163,74,.35); }
+  .port.hover-bad { background:#dc2626; border-color:#dc2626; box-shadow:0 0 0 4px rgba(220,38,38,.35); }
+  .switch-toggle { font-size:11px; height:18px; margin:4px 10px; padding:0 8px; border-radius:6px; border:1px solid #d1d5db; cursor:pointer; background:#ecfdf5; display:block; }
+  .switch-toggle.off { background:#fef2f2; color:#b91c1c; }
+  #dragTip { position:fixed; pointer-events:none; background:#111827; color:#fff; font-size:12px; padding:4px 8px; border-radius:6px; display:none; z-index:99; max-width:320px; }
+  #dragTip.bad { background:#b91c1c; }
+  #dragTip.ok { background:#15803d; }
+  #side { width:330px; background:#fff; border-left:1px solid #e5e7eb; display:flex; flex-direction:column; }
+  #side h3 { font-size:13px; color:#6b7280; padding:10px 12px 4px; }
+  #statusList { padding:0 12px; font-size:12px; max-height:180px; overflow:auto; }
+  #statusList div { padding:3px 0; border-bottom:1px dashed #f3f4f6; }
+  #log { flex:1; overflow:auto; padding:8px 12px; font-size:12px; font-family:ui-monospace, Menlo, monospace; border-top:1px solid #e5e7eb; white-space:pre-wrap; }
+  .tag { display:inline-block; padding:0 6px; border-radius:4px; font-size:11px; }
+  .tag.wait { background:#fef3c7; color:#92400e; }
+  .tag.fire { background:#dcfce7; color:#166534; }
+  .tag.block { background:#fee2e2; color:#991b1b; }
+  .tag.cyc { background:#f3e8ff; color:#6b21a8; }
+</style>
+</head>
+<body>
+<div id="toolbar">
+  <button class="primary" id="btnDemo">载入固定案例</button>
+  <button id="btnStep">单步模拟 ▶</button>
+  <button id="btnResetSim">重置模拟</button>
+  <div class="sep"></div>
+  <button id="btnCopy">复制选中</button>
+  <button id="btnUndoCopy">撤销复制</button>
+  <div class="sep"></div>
+  <button class="warn" id="btnExRewire">示例：重新接线</button>
+  <button class="warn" id="btnExBlock">示例：模拟阻断</button>
+  <div class="sep"></div>
+  <button id="btnExport">导出</button>
+  <button id="btnImport">导入</button>
+  <input type="file" id="fileInput" accept=".json" style="display:none">
+  <span id="hint" style="font-size:12px;color:#9ca3af"></span>
+</div>
+<div id="main">
+  <div id="palette"><h3>教具卡（点击添加）</h3></div>
+  <div id="canvasWrap">
+    <div id="canvas">
+      <svg id="wires"></svg>
+    </div>
+  </div>
+  <div id="side">
+    <h3>卡片状态</h3>
+    <div id="statusList"></div>
+    <h3>模拟日志</h3>
+    <div id="log"></div>
+  </div>
+</div>
+<div id="dragTip"></div>
+
+<script>
+"use strict";
+/* ================= 数据模型 =================
+ * card: { id, type, x, y, switchOn? }
+ * wire: { id, from:{card,port}, to:{card,port} }   from=输出端口, to=输入端口
+ * 端口类型: signal(蓝) / power(红)，只有同类型且 out→in 可连
+ */
+const TYPES = {
+  source:  { name:'信号源', ins:[], outs:[{id:'out', label:'输出', ptype:'signal', max:2}] },
+  battery: { name:'电池',   ins:[], outs:[{id:'vcc', label:'VCC', ptype:'power',  max:2}] },
+  switch:  { name:'开关',   ins:[{id:'in', label:'输入', ptype:'signal', max:1}],
+                           outs:[{id:'out', label:'输出', ptype:'signal', max:2}] },
+  and:     { name:'与门',   ins:[{id:'a', label:'输入A', ptype:'signal', max:1},
+                                {id:'b', label:'输入B', ptype:'signal', max:1}],
+                           outs:[{id:'out', label:'输出', ptype:'signal', max:2}] },
+  lamp:    { name:'指示灯', ins:[{id:'in', label:'输入', ptype:'signal', max:1}], outs:[] },
+  motor:   { name:'电机',   ins:[{id:'vcc', label:'电源', ptype:'power',  max:1},
+                                {id:'sig', label:'信号', ptype:'signal', max:1}], outs:[] },
+};
+const PORT_ROW_H = 22, HEAD_H = 26;
+
+let state = { cards: [], wires: [] };
+let selection = new Set();
+let lastCopy = null;          // { cardIds:[], wireIds:[] } 用于撤销一次复制
+let sim = null;               // 模拟状态
+let idSeq = 1;
+const nid = p => p + (idSeq++) + '_' + Math.random().toString(36).slice(2,6);
+
+const $ = s => document.querySelector(s);
+const canvas = $('#canvas'), svg = $('#wires'), logEl = $('#log');
+
+const cardById = id => state.cards.find(c => c.id === id);
+const portDef = (card, portId, dir) => (TYPES[card.type][dir === 'in' ? 'ins' : 'outs']).find(p => p.id === portId);
+const portLabel = (card, portId, dir) => TYPES[card.type].name + '·' + portDef(card, portId, dir).label;
+const wiresInto = (cardId, portId) => state.wires.filter(w => w.to.card === cardId && w.to.port === portId);
+const wiresOutOf = (cardId, portId) => state.wires.filter(w => w.from.card === cardId && w.from.port === portId);
+
+/* ================= 连接校验（需求2） ================= */
+function canConnect(from, to, ignoreWireId) {
+  const fc = cardById(from.card), tc = cardById(to.card);
+  if (!fc || !tc) return { ok:false, reason:'端口不存在' };
+  if (fc.id === tc.id) return { ok:false, reason:'不能连接到同一张卡', port: portLabel(tc, to.port, 'in') };
+  const fp = portDef(fc, from.port, 'out'), tp = portDef(tc, to.port, 'in');
+  if (fp.ptype !== tp.ptype)
+    return { ok:false, port: portLabel(tc, to.port, 'in'),
+             reason:`端口类型不兼容：${fp.ptype} → ${tp.ptype}` };
+  const outCount = wiresOutOf(from.card, from.port).filter(w => w.id !== ignoreWireId).length;
+  if (outCount >= fp.max)
+    return { ok:false, port: portLabel(fc, from.port, 'out'),
+             reason:`输出端口连接数超限（${outCount}/${fp.max}）` };
+  const inCount = wiresInto(to.card, to.port).filter(w => w.id !== ignoreWireId).length;
+  if (inCount >= tp.max)
+    return { ok:false, port: portLabel(tc, to.port, 'in'),
+             reason:`输入端口连接数超限（${inCount}/${tp.max}）` };
+  return { ok:true };
+}
+
+/* ================= 渲染 ================= */
+function portPos(card, portId, dir) {
+  const list = TYPES[card.type][dir === 'in' ? 'ins' : 'outs'];
+  const idx = list.findIndex(p => p.id === portId);
+  const rows = Math.max(TYPES[card.type].ins.length, TYPES[card.type].outs.length);
+  const extra = card.type === 'switch' ? 26 : 0;
+  return {
+    x: card.x + (dir === 'in' ? 0 : 150),
+    y: card.y + HEAD_H + extra + idx * PORT_ROW_H + PORT_ROW_H / 2 + 4,
+  };
+}
+
+function render() {
+  // 卡片
+  canvas.querySelectorAll('.card').forEach(e => e.remove());
+  for (const c of state.cards) {
+    const def = TYPES[c.type];
+    const el = document.createElement('div');
+    el.className = 'card';
+    el.dataset.id = c.id;
+    el.style.left = c.x + 'px'; el.style.top = c.y + 'px';
+    if (selection.has(c.id)) el.classList.add('selected');
+    if (sim) {
+      if (sim.firingNow.has(c.id)) el.classList.add('firing');
+      else if (sim.fired.has(c.id)) el.classList.add('fired');
+      if (sim.blocked.has(c.id)) el.classList.add('blocked');
+      if (sim.cycleCards.has(c.id)) el.classList.add('cycle');
+    }
+    const rows = Math.max(def.ins.length, def.outs.length);
+    let html = `<div class="card-head"><span>${def.name}</span><span class="st">${simStatusText(c)}</span></div><div class="card-body">`;
+    for (let i = 0; i < rows; i++) {
+      const ip = def.ins[i], op = def.outs[i];
+      html += `<div class="port-row">` +
+        (ip ? `<span>◦ ${ip.label}</span>` : '<span></span>') +
+        (op ? `<span class="out-label">${op.label} ◦</span>` : '') +
+        `</div>`;
+    }
+    html += '</div>';
+    el.innerHTML = html;
+    if (c.type === 'switch') {
+      const btn = document.createElement('button');
+      btn.className = 'switch-toggle' + (c.switchOn ? '' : ' off');
+      btn.textContent = c.switchOn ? '已闭合' : '已断开';
+      btn.onclick = e => { e.stopPropagation(); c.switchOn = !c.switchOn; resetSim(); render(); };
+      el.querySelector('.card-head').after(btn);
+    }
+    // 端口圆点
+    for (const dir of ['in', 'out']) {
+      for (const p of TYPES[c.type][dir === 'in' ? 'ins' : 'outs']) {
+        const pos = portPos(c, p.id, dir);
+        const dot = document.createElement('div');
+        dot.className = `port ${dir} ${p.ptype}`;
+        dot.style.left = (pos.x - c.x - 7) + 'px';
+        dot.style.top = (pos.y - c.y - 7) + 'px';
+        dot.title = `${def.name}·${p.label}（${p.ptype}，最多${p.max}条）`;
+        dot.dataset.card = c.id; dot.dataset.port = p.id; dot.dataset.dir = dir;
+        dot.addEventListener('mousedown', e => startWireDrag(e, c, p, dir));
+        el.appendChild(dot);
+      }
+    }
+    // 拖动 & 选择
+    el.querySelector('.card-head').addEventListener('mousedown', e => startCardDrag(e, c));
+    el.addEventListener('mousedown', e => {
+      if (e.target.classList.contains('port')) return;
+      if (e.shiftKey) { selection.has(c.id) ? selection.delete(c.id) : selection.add(c.id); }
+      else if (!selection.has(c.id)) selection = new Set([c.id]);
+      render();
+    });
+    canvas.appendChild(el);
+  }
+  renderWires();
+  renderStatus();
+}
+
+function wirePath(a, b) {
+  const dx = Math.max(40, Math.abs(b.x - a.x) / 2);
+  return `M ${a.x} ${a.y} C ${a.x + dx} ${a.y}, ${b.x - dx} ${b.y}, ${b.x} ${b.y}`;
+}
+
+function renderWires() {
+  let html = '';
+  for (const w of state.wires) {
+    const a = portPos(cardById(w.from.card), w.from.port, 'out');
+    const b = portPos(cardById(w.to.card), w.to.port, 'in');
+    const ptype = portDef(cardById(w.from.card), w.from.port, 'out').ptype;
+    let color = ptype === 'power' ? '#dc2626' : '#2563eb';
+    let width = 2.5, dash = '';
+    if (sim) {
+      if (sim.cycleWires.has(w.id)) { color = '#9333ea'; width = 4; }
+      else if (sim.blockWires.has(w.id)) { color = '#dc2626'; width = 4; dash = 'stroke-dasharray="6 4"'; }
+      else if (sim.signaledWires.has(w.id)) { color = '#16a34a'; width = 3.5; }
+    }
+    html += `<path d="${wirePath(a, b)}" fill="none" stroke="${color}" stroke-width="${width}" ${dash}/>`;
+  }
+  if (drag) {
+    const ptype = drag.pdef.ptype;
+    const color = drag.hover ? (drag.hover.ok ? '#16a34a' : '#dc2626') : (ptype === 'power' ? '#dc2626' : '#2563eb');
+    const a = drag.fixedPos, b = drag.mouse;
+    html += `<path d="${wirePath(a, b)}" fill="none" stroke="${color}" stroke-width="2.5" stroke-dasharray="5 4"/>`;
+  }
+  svg.innerHTML = html;
+}
+
+function simStatusText(c) {
+  if (!sim) return '';
+  if (sim.firingNow.has(c.id)) return '⚡ 本步触发';
+  if (sim.fired.has(c.id)) return '✓ 已触发';
+  if (sim.cycleCards.has(c.id)) return '⟳ 回路中';
+  if (sim.blocked.has(c.id)) return '✗ 被阻断';
+  return '… 等待';
+}
+
+function renderStatus() {
+  $('#statusList').innerHTML = state.cards.map(c => {
+    const name = TYPES[c.type].name;
+    if (!sim) return `<div>${name} <span class="tag wait">未模拟</span></div>`;
+    let tag;
+    if (sim.firingNow.has(c.id)) tag = '<span class="tag fire">本步触发</span>';
+    else if (sim.fired.has(c.id)) tag = '<span class="tag fire">已触发</span>';
+    else if (sim.cycleCards.has(c.id)) tag = '<span class="tag cyc">回路</span>';
+    else if (sim.blocked.has(c.id)) tag = `<span class="tag block">阻断</span> ${sim.blockReasons.get(c.id) || ''}`;
+    else tag = '<span class="tag wait">等待</span>';
+    return `<div>${name} ${tag}</div>`;
+  }).join('');
+}
+
+function log(msg) {
+  logEl.textContent += msg + '\n';
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+/* ================= 卡片拖动（需求1：移动卡片） ================= */
+function startCardDrag(e, card) {
+  e.preventDefault();
+  const sx = e.clientX - card.x, sy = e.clientY - card.y;
+  const move = ev => { card.x = Math.max(0, ev.clientX - sx); card.y = Math.max(0, ev.clientY - sy); render(); };
+  const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
+  window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+}
+
+/* ================= 连线 / 重新接线（需求1、2） ================= */
+let drag = null;
+function startWireDrag(e, card, pdef, dir) {
+  e.preventDefault(); e.stopPropagation();
+  let fixed, oldWire = null;
+  if (dir === 'in') {
+    // 按住已连接的输入端口 = 抓起旧线的到达端，进行重新接线
+    oldWire = wiresInto(card.id, pdef.id)[0] || null;
+    if (oldWire) {
+      state.wires = state.wires.filter(w => w.id !== oldWire.id);
+      const src = cardById(oldWire.from.card);
+      fixed = { card: src, portId: oldWire.from.port, pdef: portDef(src, oldWire.from.port, 'out') };
+    } else return; // 输入端口不能作为新线起点
+  } else {
+    fixed = { card, portId: pdef.id, pdef };
+  }
+  drag = {
+    fixed, oldWire,
+    pdef: fixed.pdef,
+    fixedPos: portPos(fixed.card, fixed.portId, 'out'),
+    mouse: { x: e.clientX, y: e.clientY }, hover: null,
+  };
+  resetSim();
+  const move = ev => {
+    const r = canvas.getBoundingClientRect();
+    drag.mouse = { x: ev.clientX - r.left + canvas.parentElement.scrollLeft,
+                   y: ev.clientY - r.top + canvas.parentElement.scrollTop };
+    drag.hover = findHoverPort(ev);
+    updateDragTip(ev);
+    renderWires(); markHoverPort();
+  };
+  const up = ev => {
+    window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
+    finishWireDrag(ev);
+  };
+  window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+  render();
+}
+
+function findHoverPort(ev) {
+  const el = document.elementFromPoint(ev.clientX, ev.clientY);
+  if (!el || !el.classList || !el.classList.contains('port')) return null;
+  if (el.dataset.dir !== 'in') return { ok:false, reason:'只能落到输入端口', el };
+  const to = { card: el.dataset.card, port: el.dataset.port };
+  const res = canConnect({ card: drag.fixed.card.id, port: drag.fixed.portId }, to, drag.oldWire ? drag.oldWire.id : null);
+  return { ...res, el, to };
+}
+
+function updateDragTip(ev) {
+  const tip = $('#dragTip');
+  tip.style.display = 'block';
+  tip.style.left = (ev.clientX + 14) + 'px'; tip.style.top = (ev.clientY + 14) + 'px';
+  const h = drag.hover;
+  if (!h) {
+    tip.className = ''; tip.textContent = '拖到某个输入端口上松开';
+  } else if (h.ok) {
+    tip.className = 'ok'; tip.textContent = '✓ 可以连接';
+  } else {
+    tip.className = 'bad';
+    const where = h.el && h.el.dataset.dir === 'in'
+      ? portLabel(cardById(h.el.dataset.card), h.el.dataset.port, 'in') + '：' : '';
+    tip.textContent = `✗ ${where}${h.reason}`;
+  }
+}
+
+function markHoverPort() {
+  canvas.querySelectorAll('.port').forEach(p => p.classList.remove('hover-ok', 'hover-bad'));
+  if (drag && drag.hover && drag.hover.el)
+    drag.hover.el.classList.add(drag.hover.ok ? 'hover-ok' : 'hover-bad');
+}
+
+function finishWireDrag(ev) {
+  $('#dragTip').style.display = 'none';
+  const h = drag.hover, old = drag.oldWire;
+  if (h && h.ok) {
+    state.wires.push({ id: old ? old.id : nid('w'),
+                       from: { card: drag.fixed.card.id, port: drag.fixed.portId }, to: h.to });
+    log(`连线：${portLabel(drag.fixed.card, drag.fixed.portId, 'out')} → ${portLabel(cardById(h.to.card), h.to.port, 'in')}` + (old ? '（重新接线）' : ''));
+  } else if (old) {
+    state.wires.push(old);  // 无效拖放结束：保留旧线
+    log(`重新接线取消（${h && h.reason ? h.reason : '未落在端口上'}），已恢复原线`);
+  } else if (h && !h.ok) {
+    log(`连接被拒绝：${h.reason}`);
+  }
+  drag = null;
+  render();
+}
+
+/* ================= 单步模拟（需求3） ================= */
+function newSim() {
+  return { step: 0, fired: new Set(), signaledPorts: new Map(), // cardId -> Set(portId)
+           signaledWires: new Set(), firingNow: new Set(),
+           blocked: new Set(), blockReasons: new Map(), blockWires: new Set(),
+           cycleCards: new Set(), cycleWires: new Set(), done: false };
+}
+function resetSim() { sim = null; }
+function sigSet(cardId) {
+  if (!sim.signaledPorts.has(cardId)) sim.signaledPorts.set(cardId, new Set());
+  return sim.signaledPorts.get(cardId);
+}
+function cardReady(c) {
+  if (TYPES[c.type].ins.length === 0) return true;               // 源卡
+  if (c.type === 'switch' && !c.switchOn) return false;          // 开关断开 = 阻断
+  const sig = sim.signaledPorts.get(c.id);
+  return TYPES[c.type].ins.every(p => sig && sig.has(p.id));
+}
+
+function stepSim() {
+  if (!state.cards.length) { log('画布为空，请先「载入固定案例」'); return; }
+  if (!sim) { sim = newSim(); log('—— 开始模拟 ——'); }
+  if (sim.done) { log('模拟已结束，点「重置模拟」重来'); render(); return; }
+  sim.firingNow = new Set();
+  sim.blocked.clear(); sim.blockReasons.clear(); sim.blockWires.clear();
+  sim.cycleCards.clear(); sim.cycleWires.clear();
+
+  const ready = state.cards.filter(c => !sim.fired.has(c.id) && cardReady(c));
+  if (ready.length) {
+    sim.step++;
+    for (const c of ready) {
+      sim.fired.add(c.id); sim.firingNow.add(c.id);
+      for (const p of TYPES[c.type].outs)
+        for (const w of wiresOutOf(c.id, p.id)) {
+          sigSet(w.to.card).add(w.to.port);
+          sim.signaledWires.add(w.id);
+        }
+    }
+    log(`第 ${sim.step} 步：${ready.map(c => TYPES[c.type].name).join('、')} 触发；` +
+        `等待中：${state.cards.filter(c => !sim.fired.has(c.id)).map(c => TYPES[c.type].name).join('、') || '无'}`);
+  } else {
+    const waiting = state.cards.filter(c => !sim.fired.has(c.id));
+    if (!waiting.length) { sim.done = true; log(`全部卡片已触发，共 ${sim.step} 步 ✔`); }
+    else { analyzeBlock(waiting); sim.done = true; }
+  }
+  render();
+}
+
+function analyzeBlock(waiting) {
+  // 回路检测：在等待卡片构成的依赖子图上找环
+  const waitSet = new Set(waiting.map(c => c.id));
+  const upstream = c => state.wires.filter(w => w.to.card === c.id && waitSet.has(w.from.card)).map(w => w.from.card);
+  const color = {}, stack = [];
+  let cycle = null;
+  const dfs = id => {
+    color[id] = 1; stack.push(id);
+    for (const up of upstream(cardById(id))) {
+      if (color[up] === 1) { cycle = stack.slice(stack.indexOf(up)).concat(up); return true; }
+      if (!color[up] && dfs(up)) return true;
+    }
+    color[id] = 2; stack.pop(); return false;
+  };
+  waiting.some(c => !color[c.id] && dfs(c.id));
+
+  if (cycle) {
+    // cycle[i+1] 是 cycle[i] 的上游，信号沿 cycle[i+1] → cycle[i] 流动
+    for (let i = 0; i < cycle.length - 1; i++) {
+      sim.cycleCards.add(cycle[i]);
+      state.wires.filter(w => w.from.card === cycle[i + 1] && w.to.card === cycle[i])
+                 .forEach(w => sim.cycleWires.add(w.id));
+    }
+    log(`✗ 检测到回路，信号无法推进。回路路径：${cycle.map(id => TYPES[cardById(id).type].name).join(' → ')}`);
+  }
+  for (const c of waiting) {
+    if (sim.cycleCards.has(c.id)) continue;
+    sim.blocked.add(c.id);
+    const reasons = [];
+    if (c.type === 'switch' && !c.switchOn) reasons.push('开关处于断开状态');
+    for (const p of TYPES[c.type].ins) {
+      const sig = sim.signaledPorts.get(c.id);
+      if (sig && sig.has(p.id)) continue;
+      const ws = wiresInto(c.id, p.id);
+      if (!ws.length) reasons.push(`端口「${p.label}」未接线`);
+      else for (const w of ws) {
+        if (!sim.fired.has(w.from.card)) {
+          reasons.push(`端口「${p.label}」等待上游 ${TYPES[cardById(w.from.card).type].name}`);
+          sim.blockWires.add(w.id);   // 标红：这条线让下一步执行不了
+        }
+      }
+    }
+    sim.blockReasons.set(c.id, reasons.join('；'));
+    log(`✗ 阻断：${TYPES[c.type].name} — ${reasons.join('；')}`);
+  }
+}
+
+/* ================= 复制 / 撤销（需求4） ================= */
+function copySelection() {
+  const ids = [...selection].filter(id => cardById(id));
+  if (!ids.length) { log('请先用 Shift+点击 选中要复制的卡片'); return; }
+  const idMap = {};
+  const newCards = ids.map(id => {
+    const c = cardById(id);
+    const nc = { ...c, id: nid('c'), x: c.x + 40, y: c.y + 40 };
+    idMap[id] = nc.id; return nc;
+  });
+  // 只复制两端都在选区内的线 —— 原场景其余连线不会连进副本
+  const newWires = state.wires
+    .filter(w => idMap[w.from.card] && idMap[w.to.card])
+    .map(w => ({ id: nid('w'),
+                 from: { card: idMap[w.from.card], port: w.from.port },
+                 to:   { card: idMap[w.to.card],   port: w.to.port } }));
+  state.cards.push(...newCards);
+  state.wires.push(...newWires);
+  lastCopy = { cardIds: newCards.map(c => c.id), wireIds: newWires.map(w => w.id) };
+  selection = new Set(lastCopy.cardIds);
+  resetSim();
+  log(`已复制 ${newCards.length} 张卡，保留内部连线 ${newWires.length} 条（跨选区的线未复制）。可「撤销复制」一次`);
+  render();
+}
+function undoCopy() {
+  if (!lastCopy) { log('没有可撤销的复制'); return; }
+  state.cards = state.cards.filter(c => !lastCopy.cardIds.includes(c.id));
+  state.wires = state.wires.filter(w => !lastCopy.wireIds.includes(w.id));
+  selection.clear();
+  lastCopy = null;
+  resetSim();
+  log('已撤销上一次复制');
+  render();
+}
+
+/* ================= 固定案例 + 操作示例（需求3、5） ================= */
+function loadDemo() {
+  idSeq = 1;
+  state = {
+    cards: [
+      { id: 'S1', type: 'source',  x: 60,  y: 60  },
+      { id: 'S2', type: 'source',  x: 60,  y: 220 },
+      { id: 'SW', type: 'switch',  x: 250, y: 60,  switchOn: true },
+      { id: 'G1', type: 'and',     x: 440, y: 140 },
+      { id: 'L1', type: 'lamp',    x: 640, y: 140 },
+      { id: 'B1', type: 'battery', x: 60,  y: 400 },
+      { id: 'M1', type: 'motor',   x: 440, y: 360 },
+    ],
+    wires: [
+      { id: 'w1', from: { card: 'S1', port: 'out' }, to: { card: 'SW', port: 'in'  } },
+      { id: 'w2', from: { card: 'SW', port: 'out' }, to: { card: 'G1', port: 'a'   } },
+      { id: 'w3', from: { card: 'S2', port: 'out' }, to: { card: 'G1', port: 'b'   } },
+      { id: 'w4', from: { card: 'G1', port: 'out' }, to: { card: 'L1', port: 'in'  } },
+      { id: 'w5', from: { card: 'B1', port: 'vcc' }, to: { card: 'M1', port: 'vcc' } },
+      { id: 'w6', from: { card: 'SW', port: 'out' }, to: { card: 'M1', port: 'sig' } },
+    ],
+  };
+  selection.clear(); lastCopy = null; resetSim();
+  logEl.textContent = '';
+  log('已载入固定案例：信号源→开关→与门→指示灯，电池→电机，开关另送一路信号给电机');
+  log('可点「单步模拟」逐步观察；「示例：重新接线」「示例：模拟阻断」演示对应操作');
+  render();
+}
+
+// 示例：把 指示灯 的输入线从 与门.out 改接到 信号源S1.out（一次重新接线）
+function exampleRewire() {
+  const w = state.wires.find(w => w.id === 'w4') ||
+            state.wires.find(w => w.to.card === 'L1' && w.to.port === 'in');
+  if (!w) { log('示例需要固定案例中的指示灯连线，请先「载入固定案例」'); return; }
+  const check = canConnect({ card: 'S1', port: 'out' }, { card: 'L1', port: 'in' }, w.id);
+  if (!check.ok) { log('示例重新接线被拒绝：' + check.reason); return; }
+  w.from = { card: 'S1', port: 'out' };
+  resetSim();
+  log('示例：指示灯 的输入线已从 与门·输出 改接到 信号源S1·输出（线 id 不变，导出/导入后状态可复现）');
+  render();
+}
+
+// 示例：断开开关制造阻断，并自动走模拟直到停下
+function exampleBlock() {
+  const sw = cardById('SW');
+  if (!sw) { log('示例需要固定案例中的开关，请先「载入固定案例」'); return; }
+  sw.switchOn = false;
+  resetSim();
+  log('示例：开关已断开，开始单步模拟，观察哪条线让下一步执行不了 ——');
+  render();
+  let guard = 0;
+  while (sim === null || !sim.done) { stepSim(); if (++guard > 20) break; }
+}
+
+/* ================= 导出 / 导入（需求5） ================= */
+function exportJSON() {
+  const data = JSON.stringify({ version: 1, cards: state.cards, wires: state.wires }, null, 2);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+  a.download = 'jiaoju-scene.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  log(`已导出 ${state.cards.length} 张卡、${state.wires.length} 条线（含端口与开关状态，线 id 保持不变）`);
+}
+function importJSON(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!Array.isArray(data.cards) || !Array.isArray(data.wires)) throw new Error('格式不正确');
+      for (const c of data.cards) if (!TYPES[c.type]) throw new Error('未知卡片类型: ' + c.type);
+      for (const w of data.wires) {
+        const fc = data.cards.find(c => c.id === w.from.card), tc = data.cards.find(c => c.id === w.to.card);
+        if (!fc || !tc) throw new Error('连线指向不存在的卡片: ' + w.id);
+        if (!portDef(fc, w.from.port, 'out') || !portDef(tc, w.to.port, 'in'))
+          throw new Error('连线端口无效: ' + w.id);
+      }
+      state = { cards: data.cards, wires: data.wires };
+      selection.clear(); lastCopy = null; resetSim();
+      logEl.textContent = '';
+      log(`已导入 ${state.cards.length} 张卡、${state.wires.length} 条线。模拟结果完全由卡片+连线决定，同一条线（id 不变）重开后运行状态相同`);
+      render();
+    } catch (err) { alert('导入失败：' + err.message); }
+  };
+  reader.readAsText(file);
+}
+
+/* ================= 面板 & 事件绑定 ================= */
+function buildPalette() {
+  const pal = $('#palette');
+  for (const [key, t] of Object.entries(TYPES)) {
+    const div = document.createElement('div');
+    div.className = 'pal-item';
+    div.innerHTML = `<b>${t.name}</b><div class="ports">` +
+      t.ins.map(p => `入·${p.label}(${p.ptype},≤${p.max})`).join(' ') +
+      t.outs.map(p => ` 出·${p.label}(${p.ptype},≤${p.max})`).join(' ') + '</div>';
+    div.onclick = () => {
+      state.cards.push({ id: nid('c'), type: key, x: 120 + Math.random() * 300, y: 80 + Math.random() * 300,
+                         ...(key === 'switch' ? { switchOn: true } : {}) });
+      resetSim(); render();
+    };
+    pal.appendChild(div);
+  }
+}
+
+$('#btnDemo').onclick = loadDemo;
+$('#btnStep').onclick = stepSim;
+$('#btnResetSim').onclick = () => { resetSim(); logEl.textContent = ''; log('模拟已重置'); render(); };
+$('#btnCopy').onclick = copySelection;
+$('#btnUndoCopy').onclick = undoCopy;
+$('#btnExRewire').onclick = exampleRewire;
+$('#btnExBlock').onclick = exampleBlock;
+$('#btnExport').onclick = exportJSON;
+$('#btnImport').onclick = () => $('#fileInput').click();
+$('#fileInput').onchange = e => { if (e.target.files[0]) importJSON(e.target.files[0]); e.target.value = ''; };
+canvas.addEventListener('mousedown', e => {
+  if (e.target === canvas || e.target === svg) { selection.clear(); render(); }
+});
+
+buildPalette();
+loadDemo();
+$('#hint').textContent = '拖卡片标题移动；从输出端口拖到输入端口连线；按住已连线的输入端口可重新接线；Shift+点击多选';
+</script>
+</body>
+</html>
