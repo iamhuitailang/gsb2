@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>纸偶提线走位图 · 台前台后双视图</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>纸偶提线走位图</h1>
+      <div id="invariant-bar" class="invariant">
+        编号不变：绳号属于绳本身，台前台后、缩放平移、拖杆换点都不重排；两张图按同一 id 联动选中。
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="views">
+        <div id="view-back" class="view-card">
+          <div class="view-toolbar">
+            <span class="view-title">后台图</span>
+            <button id="zoom-out-back" type="button">－</button>
+            <button id="zoom-in-back" type="button">＋</button>
+            <button id="reset-back" type="button">复位</button>
+          </div>
+          <div class="svg-host"></div>
+        </div>
+        <div id="view-front" class="view-card">
+          <div class="view-toolbar">
+            <span class="view-title">前台图</span>
+            <button id="zoom-out-front" type="button">－</button>
+            <button id="zoom-in-front" type="button">＋</button>
+            <button id="reset-front" type="button">复位</button>
+          </div>
+          <div class="svg-host"></div>
+        </div>
+      </section>
+
+      <aside class="side">
+        <div id="inspector" class="panel"></div>
+        <div id="act-panel" class="panel"></div>
+        <div class="panel">
+          <h3>图例小样</h3>
+          <div id="legend" class="legend-row"></div>
+        </div>
+        <div class="panel">
+          <h3>对照样例（视角切换 / 缩放关系不变）</h3>
+          <div id="reference" class="legend-row"></div>
+        </div>
+        <div id="check-panel" class="panel"></div>
+      </aside>
+    </main>
+
+    <footer>
+      <p class="muted">
+        操作：滚轮缩放（以光标为锚点）、拖拽空白平移、拖杆位横移预览；点绳/杆位/挂点在两张图联动选中；⌘/Ctrl+Z 撤销。
+      </p>
+    </footer>
+
+    <script type="module" src="/dist/web/ui/app.js"></script>
+  </body>
+</html>

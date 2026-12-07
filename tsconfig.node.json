@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "lib": ["ES2022"]
+  },
+  "include": ["src/core/**/*.ts", "src/tools/**/*.ts", "src/tests/**/*.ts"]
+}

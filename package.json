@@ -1,0 +1,23 @@
+{
+  "name": "puppet-wiring-board",
+  "version": "1.0.0",
+  "private": true,
+  "description": "纸偶提线走位图：台前台后双视图、绳号不变、交叉/转向环区分、动作线长调整与走位稿导出",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build:node": "tsc -p tsconfig.node.json",
+    "build:web": "tsc -p tsconfig.web.json",
+    "build": "npm run build:node && npm run build:web",
+    "test": "npm run typecheck && npm run build:node && node --test dist/tests/*.test.js",
+    "dev": "node tools/dev.mjs",
+    "serve": "node tools/dev.mjs",
+    "watch:web": "tsc -p tsconfig.web.json --watch",
+    "export": "npm run build:node && node dist/tools/export.js"
+  },
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^5.9.2"
+  }
+}

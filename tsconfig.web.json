@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist/web",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "sourceMap": false
+  },
+  "include": ["src/core/**/*.ts", "src/ui/**/*.ts"],
+  "exclude": ["src/tests/**/*.ts", "src/tools/**/*.ts"]
+}
