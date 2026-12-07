@@ -1,0 +1,15 @@
+{
+  "name": "tactile-marks-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "build": "node scripts/typecheck.mjs && node scripts/build.mjs",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "generate:samples": "node --experimental-strip-types scripts/generate-samples.ts"
+  },
+  "engines": {
+    "node": ">=22.6"
+  }
+}

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>盲操作记号触感模拟台</title>
+    <link rel="stylesheet" href="/src/ui/styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>盲操作记号触感模拟台</h1>
+      <p class="sub">凸点 · 沟槽 · 空格 —— 在浏览器里用触针「摸」一遍,看相似键形会不会被错认</p>
+    </header>
+
+    <main>
+      <section class="panel" id="panel-left">
+        <h2>① 记号图样</h2>
+        <div class="row">
+          <select id="symbol-select"></select>
+          <button id="btn-duplicate" title="复制为可编辑副本">复制</button>
+          <button id="btn-new">新建空白</button>
+          <button id="btn-delete" class="danger">删除</button>
+        </div>
+        <div class="row" id="rename-row">
+          <input id="symbol-name" type="text" placeholder="图样名称" />
+        </div>
+
+        <h3>编辑工具(点格子做记号)</h3>
+        <div class="row tools">
+          <button data-tool="bump" class="tool active">● 凸点</button>
+          <button data-tool="groove" class="tool">▤ 沟槽</button>
+          <button data-tool="blank" class="tool">□ 空格</button>
+        </div>
+        <p class="hint">编辑某一格后,碰撞表只重新核对涉及该图样的图样对。</p>
+
+        <h3>旋转(不改变记号名字)</h3>
+        <div class="row">
+          <button data-rot="90">顺时针 90°</button>
+          <button data-rot="180">180°</button>
+          <button data-rot="270">270°</button>
+          <button id="btn-rotate-reset">复位</button>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-board">
+        <h2>② 画板与触线</h2>
+        <div class="canvas-wrap">
+          <canvas id="board" width="560" height="520"></canvas>
+        </div>
+        <div class="row">
+          <button id="btn-clear-path">清除触线</button>
+          <button id="btn-replay">▶ 回放触线</button>
+          <span id="replay-info" class="hint"></span>
+        </div>
+        <div class="legend">
+          <span><i class="sw cross"></i>跨过(进入特征区)</span>
+          <span><i class="sw graze"></i>擦边(只碰格界)</span>
+          <span><i class="sw path"></i>触针中心</span>
+        </div>
+        <h3>实际触及顺序</h3>
+        <ol id="touch-list" class="touch-list"></ol>
+      </section>
+
+      <section class="panel" id="panel-right">
+        <h2>③ 触针参数</h2>
+        <label>触针宽度 <span class="val" id="val-width"></span>
+          <input type="range" id="inp-width" min="1" max="44" step="1" />
+        </label>
+        <p class="hint">改动宽度或容差后,点击下方「重新分析」刷新碰撞结论。</p>
+        <div class="row">
+          <button id="btn-thin">细触针</button>
+          <button id="btn-wide">宽触针</button>
+        </div>
+        <label>触线速度(格/秒) <span class="val" id="val-speed"></span>
+          <input type="range" id="inp-speed" min="2" max="80" step="1" />
+        </label>
+        <label>观察视角(度,仅渲染) <span class="val" id="val-view"></span>
+          <input type="range" id="inp-view" min="0" max="60" step="1" />
+        </label>
+        <label>采样步长 <span class="val" id="val-step"></span>
+          <input type="range" id="inp-step" min="0.1" max="2" step="0.05" />
+        </label>
+        <label>碰撞容差(高度) <span class="val" id="val-tol"></span>
+          <input type="range" id="inp-tol" min="0.05" max="1.5" step="0.05" />
+        </label>
+
+        <h3>同尺比较:细 vs 宽触针剖面</h3>
+        <div id="profile-chart"></div>
+
+        <h2>④ 碰撞分析</h2>
+        <div class="row">
+          <label class="inline">测试方向
+            <input id="inp-dirs" type="text" value="" />
+          </label>
+          <button id="btn-analyze">重新分析</button>
+        </div>
+        <p class="hint">方向以度表示、逗号分隔(0=横向,90=纵向)。碰撞对列在最前。</p>
+        <div id="collision-table"></div>
+      </section>
+    </main>
+
+    <section class="panel" id="panel-export">
+      <h2>⑤ 导出实测素材</h2>
+      <p class="hint">两份角落差一格的固定图样(4×4),附两种示例触线方向。SVG 可直接打印,PNG 为 3 倍位图。</p>
+      <div class="row" id="export-row"></div>
+    </section>
+
+    <footer>
+      <button id="btn-export-json">导出工程 JSON</button>
+      <button id="btn-import-json">导入工程 JSON</button>
+      <input type="file" id="import-file" accept="application/json" hidden />
+      <span class="hint">所有参数与最近一条触线自动保存在浏览器,重开页面可原样回放。</span>
+    </footer>
+
+    <script type="module" src="/src/ui/main.ts"></script>
+  </body>
+</html>
