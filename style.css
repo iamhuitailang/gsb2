@@ -1,0 +1,91 @@
+* { box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  margin: 0;
+  background: #f7f7f5;
+  color: #222;
+}
+
+header {
+  padding: 16px 24px 8px;
+}
+header h1 { margin: 0 0 6px; font-size: 22px; }
+header p { margin: 0; color: #555; font-size: 14px; }
+header a { color: #1565c0; }
+
+.legend-dot { color: #444; }
+.legend-hop { color: #444; font-weight: bold; }
+
+main { padding: 8px 24px 40px; }
+
+section.example {
+  background: #fff;
+  border: 1px solid #e2e2e2;
+  border-radius: 8px;
+  padding: 14px 18px;
+  margin: 14px 0;
+}
+section.example h2 { margin: 0 0 4px; font-size: 17px; }
+section.example .note { margin: 0 0 10px; color: #666; font-size: 13px; }
+
+section.example .body {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+svg { background: #fff; border: 1px solid #eee; border-radius: 6px; }
+
+.side { min-width: 320px; flex: 1; max-width: 460px; }
+
+.panel .cond { font-size: 12px; color: #888; margin-bottom: 6px; }
+.panel .sel-line { font-size: 14px; margin-bottom: 6px; }
+.panel .result {
+  font-size: 17px;
+  font-weight: bold;
+  padding: 8px 10px;
+  border-radius: 6px;
+  margin-bottom: 8px;
+}
+.panel .result.ok { background: #e8f5e9; color: #1b5e20; }
+.panel .result.open { background: #fff3e0; color: #b26a00; }
+.panel .result.short { background: #e3f2fd; color: #0d47a1; }
+
+table.branches, table.expected {
+  border-collapse: collapse;
+  font-size: 13px;
+  width: 100%;
+}
+table.branches th, table.branches td,
+table.expected th, table.expected td {
+  border: 1px solid #ddd;
+  padding: 4px 8px;
+  text-align: left;
+}
+table.branches th, table.expected th { background: #f0f0ee; }
+table.branches td.cur { font-variant-numeric: tabular-nums; }
+table.branches td.on { color: #1b5e20; }
+table.branches td.off { color: #999; }
+table.branches tr.zero td { color: #999; }
+table.branches tr.zero td.cur::after { content: "（无读数）"; }
+
+button {
+  margin-top: 10px;
+  padding: 6px 12px;
+  font-size: 13px;
+  border: 1px solid #bbb;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+button:hover { background: #f0f0f0; }
+
+table.expected tr.pass td { background: #f1f8f1; }
+table.expected tr.fail td { background: #fdecea; }
+main#expected h2 { font-size: 16px; margin: 18px 0 8px; }
+
+.summary { font-weight: bold; padding: 8px 12px; border-radius: 6px; }
+.summary.pass { background: #e8f5e9; color: #1b5e20; }
+.summary.fail { background: #fdecea; color: #b71c1c; }
