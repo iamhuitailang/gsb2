@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='11' width='13' height='10' rx='2' fill='%232a78d6'/%3E%3Crect x='16' y='11' width='13' height='10' rx='2' fill='%23eb6834'/%3E%3C/svg%3E"
+    />
+    <title>分段金属条温变伸缩 · 虚拟账面演示</title>
+  </head>
+  <body>
+    <div class="viz-root" id="app">
+      <header class="page-head">
+        <div>
+          <h1>分段金属条温变伸缩演示</h1>
+          <p class="subtitle">
+            不同批次材料拼接 · 事件按序生效 · 夹点约束 · 全程虚拟账面数据
+          </p>
+        </div>
+        <div class="head-actions">
+          <label class="theme-switch">
+            <span class="muted">深色</span>
+            <input type="checkbox" id="theme-toggle" />
+          </label>
+        </div>
+      </header>
+
+      <section class="control-row" id="control-row">
+        <label class="field">
+          <span class="field-label">演示场景</span>
+          <select id="preset-select"></select>
+        </label>
+        <button type="button" id="btn-reset" class="btn">重置本场景</button>
+        <span class="rule" aria-hidden="true"></span>
+        <button type="button" id="btn-capture-a" class="btn btn-ghost">存为快照 A</button>
+        <button type="button" id="btn-capture-b" class="btn btn-ghost">存为快照 B</button>
+        <button type="button" id="btn-clear-snap" class="btn btn-ghost">清空快照</button>
+      </section>
+
+      <section class="card" id="scenario-desc-card">
+        <p class="scenario-desc" id="scenario-desc"></p>
+      </section>
+
+      <div class="grid-2">
+        <section class="card">
+          <h2>温变事件（拖动排序 · 勾选撤回）</h2>
+          <p class="hint">
+            列表顺序即生效顺序；交叠区依次变化。绝对伸缩量按各截<em>当时长度</em>摊派，故换序会改变账面结果。
+          </p>
+          <ol class="event-list" id="event-list"></ol>
+        </section>
+
+        <section class="card">
+          <h2>夹点（钉住材料坐标）</h2>
+          <p class="hint">
+            一个夹点：左右各自朝外伸缩。两个夹点：中间放不下的长度留作冲突带。夹点位置可直接在条形图上拖动。
+          </p>
+          <div class="clamp-controls" id="clamp-controls"></div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>当前各段实际长度与原始编号</h2>
+          <div class="stat-tiles" id="stat-tiles"></div>
+        </div>
+        <div id="bar-chart"></div>
+        <div class="legend" id="bar-legend"></div>
+        <div class="conflict-panel" id="conflict-panel" hidden></div>
+      </section>
+
+      <div class="grid-2">
+        <section class="card">
+          <h2>温变折线 ΔT(u)（拼接处台阶断开）</h2>
+          <div id="temp-chart"></div>
+        </section>
+        <section class="card">
+          <h2>累计应变剖面 ε(u)</h2>
+          <div id="strain-chart"></div>
+        </section>
+      </div>
+
+      <section class="card" id="compare-card" hidden>
+        <h2>两次演示端点对齐比较（按材料坐标身份追踪）</h2>
+        <div id="compare-summary"></div>
+        <div id="compare-view"></div>
+      </section>
+
+      <section class="card">
+        <h2>片段明细表（表格视图）</h2>
+        <div class="table-wrap" id="piece-table"></div>
+      </section>
+
+      <footer class="page-foot muted">
+        所有参数与数字均为虚拟演示数据；u = 材料坐标（测点原始身份），x = 画面世界坐标。
+      </footer>
+
+      <div class="tooltip" id="tooltip" role="status" hidden></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
