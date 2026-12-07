@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cline x1='4' y1='24' x2='28' y2='24' stroke='%232a78d6' stroke-width='3' stroke-linecap='round'/%3E%3Cline x1='16' y1='24' x2='16' y2='8' stroke='%230b0b0b' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='8' r='3' fill='%23fff' stroke='%230b0b0b' stroke-width='2'/%3E%3C/svg%3E">
+<title>影针纸盘模拟器 · 自然课</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page:        #f9f9f7;
+    --surface:     #fcfcfb;
+    --surface-2:   #f3f2ee;
+    --ink:         #0b0b0b;
+    --ink-2:       #52514e;
+    --muted:       #898781;
+    --grid:        #e1e0d9;
+    --baseline:    #c3c2b7;
+    --ring:        rgba(11,11,11,0.10);
+    --blue:        #2a78d6;   /* 盘面配置 A */
+    --orange:      #eb6834;   /* 盘面配置 B */
+    --critical:    #d03b3b;   /* 越界（状态色） */
+    --good:        #0ca30c;   /* 盘内（状态色） */
+    --ray:         #b97c00;   /* 光线注释色（带箭头与文字标注） */
+    --shadow:      #4a4a45;   /* 影子 */
+    --warn-bg:     #fdf0d6;
+    --crit-bg:     #fbe4e4;
+    --good-bg:     #e2f3e2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --page:        #0d0d0d;
+      --surface:     #1a1a19;
+      --surface-2:   #232321;
+      --ink:         #f0efec;
+      --ink-2:       #c3c2b7;
+      --muted:       #898781;
+      --grid:        #2c2c2a;
+      --baseline:    #383835;
+      --ring:        rgba(255,255,255,0.10);
+      --blue:        #3987e5;
+      --orange:      #d95926;
+      --critical:    #e66767;
+      --good:        #35c235;
+      --ray:         #e3b341;
+      --shadow:      #b9b8b0;
+      --warn-bg:     #3a3117;
+      --crit-bg:     #3d2020;
+      --good-bg:     #15301a;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page:        #0d0d0d;
+    --surface:     #1a1a19;
+    --surface-2:   #232321;
+    --ink:         #f0efec;
+    --ink-2:       #c3c2b7;
+    --muted:       #898781;
+    --grid:        #2c2c2a;
+    --baseline:    #383835;
+    --ring:        rgba(255,255,255,0.10);
+    --blue:        #3987e5;
+    --orange:      #d95926;
+    --critical:    #e66767;
+    --good:        #35c235;
+    --ray:         #e3b341;
+    --shadow:      #b9b8b0;
+    --warn-bg:     #3a3117;
+    --crit-bg:     #3d2020;
+    --good-bg:     #15301a;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 24px 48px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--ink-2); margin: 0 0 16px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--ring);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .card h2 { font-size: 15px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  .card h3 { font-size: 13px; margin: 14px 0 6px; color: var(--ink-2); }
+
+  /* 时间控制 */
+  .timebar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .timebar input[type=range] { flex: 1 1 320px; accent-color: var(--blue); }
+  button, select {
+    font: inherit;
+    color: var(--ink);
+    background: var(--surface-2);
+    border: 1px solid var(--ring);
+    border-radius: 8px;
+    padding: 5px 12px;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--muted); }
+  .kfbtns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .kfbtns button { padding: 3px 10px; font-variant-numeric: tabular-nums; }
+  .kfbtns button.active { outline: 2px solid var(--blue); outline-offset: 1px; }
+  .tval { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 5.5em; }
+
+  /* 两盘面配置 */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 980px) { .grid2 { grid-template-columns: 1fr; } }
+  .cfg-card { border-top: 4px solid var(--accent); }
+  .cfg-a { --accent: var(--blue); }
+  .cfg-b { --accent: var(--orange); }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; background: var(--accent); display: inline-block; }
+  .ctrls { display: grid; grid-template-columns: auto 1fr 4.5em; gap: 8px 10px; align-items: center; margin: 8px 0; }
+  .ctrls label { color: var(--ink-2); }
+  .ctrls input[type=range] { accent-color: var(--accent); width: 100%; }
+  .ctrls .num { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .preset-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 4px; }
+  .preset-row button.active { outline: 2px solid var(--accent); outline-offset: 1px; }
+  svg { width: 100%; height: auto; display: block; background: var(--surface); border-radius: 8px; }
+
+  /* 状态徽章 */
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    border-radius: 999px; padding: 3px 10px; font-size: 12.5px; font-weight: 600;
+  }
+  .badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .badge.inside   { color: var(--good);     background: var(--good-bg); }
+  .badge.outside  { color: var(--critical); background: var(--crit-bg); }
+  .badge.parallel, .badge.back { color: var(--ink-2); background: var(--warn-bg); }
+  .measure { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin-top: 10px; font-variant-numeric: tabular-nums; }
+  .measure dt { color: var(--muted); }
+  .measure dd { margin: 0; }
+  .seg-list { margin: 8px 0 0; padding-left: 0; list-style: none; font-size: 13px; }
+  .seg-list li { padding: 2px 0; border-bottom: 1px dashed var(--grid); }
+  .seg-list .none { color: var(--muted); }
+  .cross-tag { color: var(--critical); font-weight: 600; }
+
+  /* 叠看 */
+  .overlay-head { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+  .legend { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+  .legend .missing { color: var(--muted); font-style: italic; }
+
+  /* 表格 */
+  .tablewrap { overflow: auto; max-height: 340px; border: 1px solid var(--ring); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { position: sticky; top: 0; background: var(--surface-2); color: var(--ink-2); font-weight: 600; }
+  tr.cur td { background: color-mix(in srgb, var(--blue) 12%, transparent); }
+  tr.kf td:first-child { font-weight: 700; }
+  .st-inside   { color: var(--good); font-weight: 600; }
+  .st-outside  { color: var(--critical); font-weight: 600; }
+  .st-none     { color: var(--ink-2); }
+
+  /* 自带试样面板 */
+  .sample-box { border: 1px dashed var(--baseline); border-radius: 10px; padding: 12px; margin-top: 12px; }
+  .sample-check { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0; }
+  .sample-check .pass { color: var(--good); font-weight: 700; }
+  .sample-check .fail { color: var(--critical); font-weight: 700; }
+  .note { color: var(--ink-2); font-size: 12.5px; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+  .kbd-hint { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+    <div>
+      <h1>影针纸盘模拟器</h1>
+      <p class="sub">虚构来光样例 · 房间坐标系（x 向右、y 向上，单位 = 盘面 1 格）· 支持平摆与挂墙两种纸盘</p>
+    </div>
+    <button id="themeBtn" type="button" style="white-space:nowrap">🌙 深色</button>
+  </div>
+
+  <!-- 时间与来光 -->
+  <section class="card">
+    <h2>① 模拟时间与来光方向（方向以房间为准，不随纸盘转动）</h2>
+    <div class="timebar">
+      <button id="playBtn" type="button">▶ 播放</button>
+      <span class="tval" id="timeVal">t = 0.00</span>
+      <input type="range" id="timeSlider" min="0" max="4" step="0.05" value="0"
+             aria-label="模拟时间，可在相邻给定来光方向之间查看中间时刻">
+      <span class="kbd-hint">←/→ 微调 · Shift+←/→ 跳到给定时刻</span>
+    </div>
+    <div class="kfbtns" id="kfBtns" style="margin-top:10px"></div>
+    <h3>当前来光方向（房间系）</h3>
+    <div id="lightReadout" class="note"></div>
+    <div class="sample-box">
+      <strong>自带试样（题 5 验收）：</strong>针直立 2 格、盘面水平；来光从左上方，水平与竖直分量等大（45°）。
+      <div class="toolbar" style="margin-top:8px">
+        <button id="loadSample" type="button">加载自带试样（半宽 3 格）</button>
+        <button id="loadSampleNarrow" type="button">把右边界收到 1 格（应标越界）</button>
+        <button id="exitSample" type="button" hidden>退出试样、恢复默认样例</button>
+      </div>
+      <div id="sampleChecks" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <!-- 两套盘面配置 -->
+  <section class="grid2" id="configGrid"></section>
+
+  <!-- 叠看 -->
+  <section class="card">
+    <h2>③ 两套配置叠看同一段影迹</h2>
+    <div class="overlay-head">
+      <label class="legend"><input type="checkbox" id="overlayToggle" checked> 开启叠看</label>
+      <span class="legend"><span class="swatch" style="background:var(--blue)"></span>配置 A 影迹</span>
+      <span class="legend"><span class="swatch" style="background:var(--orange)"></span>配置 B 影迹</span>
+      <span class="legend missing">一侧无落点（平行/背面/越界）时只画另一侧，并分别标注，不互相代用</span>
+    </div>
+    <svg id="overlaySvg" viewBox="0 0 760 420" role="img" aria-label="两套配置影迹叠看图"></svg>
+    <div id="overlayNote" class="note" style="margin-top:8px"></div>
+  </section>
+
+  <!-- 测量记录 -->
+  <section class="card">
+    <h2>④ 逐时刻测量记录（越界/无落点时刻仍保留，可单独测量）</h2>
+    <div class="toolbar" style="margin-bottom:10px">
+      <select id="tableCfg" aria-label="选择查看哪套配置的记录">
+        <option value="A">配置 A 的记录</option>
+        <option value="B">配置 B 的记录</option>
+      </select>
+      <button id="exportCsv" type="button">导出 CSV</button>
+      <span class="kbd-hint">点击任意行跳转到该时刻</span>
+    </div>
+    <div class="tablewrap">
+      <table id="measureTable">
+        <thead>
+          <tr>
+            <th>时刻 t</th><th>状态</th><th>盘内格位 s（格）</th>
+            <th>落点 x</th><th>落点 y</th><th>来光 dx</th><th>来光 dy</th><th>越出/无落点说明</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

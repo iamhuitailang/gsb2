@@ -1,0 +1,11 @@
+{
+  "name": "gnomon-paper-plate",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "影针纸盘模拟器：平摆/挂墙纸盘、可倾影针、虚构来光样例的影子落点与影迹教学工具",
+  "scripts": {
+    "test": "node --test",
+    "serve": "python3 -m http.server 8631"
+  }
+}
