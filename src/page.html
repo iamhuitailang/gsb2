@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>竣工幕墙抽检</title>
+<link rel="stylesheet" href="/app.css">
+<script type="module" src="__APP_ENTRY__"></script></head>
+<body>
+<header><strong>竣工幕墙抽检</strong><span id="health">交接值班</span></header>
+<main class="wrap">
+  <h1>标段交接概览</h1>
+  <div id="bulletin" aria-live="polite"></div>
+  <div class="toolbar">
+    <label for="area">标段</label><select id="area"><option value="central">东楼幕墙</option><option value="north">西塔幕墙</option><option value="south">入口雨棚</option></select>
+    <label for="lookup">探针编号</label><input id="lookup" autocomplete="off" spellcheck="false">
+  </div>
+  <div id="findings" role="status"></div>
+  <article class="box">
+    <h2 id="area-name">正在载入</h2><div id="summary" class="label"></div>
+    <button id="open" type="button">打开抽检依据</button>
+    <button id="download" type="button">导出当前清单</button>
+  </article>
+  <section id="record" class="records" hidden aria-live="polite"></section>
+  <img id="map" src="/site-section.svg" alt="标段宽屏分布图" width="900" height="430">
+  
+</main></body></html>
