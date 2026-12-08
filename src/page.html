@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>设施借还登记</title>
+<link rel="stylesheet" href="/app.css">
+<script type="module" src="__APP_ENTRY__"></script></head>
+<body>
+<header><strong>设施借还登记</strong><span id="health">交接值班</span></header>
+<main class="wrap">
+  <h1>库房交接概览</h1>
+  <div id="bulletin" aria-live="polite"></div>
+  <div class="toolbar">
+    <label for="area">库房</label><select id="area"><option value="central">东门库</option><option value="north">中心库</option><option value="south">户外库</option></select>
+    <label for="lookup">借还编号</label><input id="lookup" autocomplete="off" spellcheck="false">
+  </div>
+  <div id="findings" role="status"></div>
+  <article class="box">
+    <h2 id="area-name">正在载入</h2><div id="summary" class="label"></div>
+    <button id="open" type="button">打开归还差额</button>
+    <button id="download" type="button">导出当前清单</button>
+  </article>
+  <section id="record" class="records" hidden aria-live="polite"></section>
+  
+  
+</main></body></html>
