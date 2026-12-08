@@ -1,0 +1,6 @@
+:root{font:16px/1.55 system-ui,sans-serif;color:#172944;background:#f7f9fd}
+body{margin:0}header{padding:1rem 2rem;background:#182e4f;color:#fff;display:flex;justify-content:space-between}
+main{max-width:760px;margin:2rem auto;padding:0 1.25rem}select,button{font:inherit;padding:.5rem .7rem}
+.release,#panel{padding:1.25rem;margin:1rem 0;border:1px solid #d8e2ee;background:white;border-radius:.5rem}
+#notice:not(:empty){padding:1rem;border:1px solid #deb466;background:#fff6db;margin:.75rem 0}
+h2{margin:.2rem 0}.event{border-top:1px solid #d8e2ee;padding:.5rem 0}

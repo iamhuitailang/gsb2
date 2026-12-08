@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>发布复盘台</title>
+<link rel="stylesheet" href="/app.css">
+<script type="module" src="__APP_ENTRY__"></script>
+</head>
+<body>
+<header><strong>发布复盘台</strong><span id="account">生产环境</span></header>
+<main>
+  <h1>近期发布</h1>
+  <p>按服务查看批次，复核阶段记录或下载交接文件。</p>
+  <div id="notice" aria-live="polite"></div>
+  <label for="service">服务</label>
+  <select id="service"><option value="gateway">支付网关</option><option value="billing">发票服务</option><option value="ledger">账本服务</option></select>
+  <div class="release"><h2 id="release"></h2><p id="version"></p><button id="review">查看复盘</button> <button id="download">下载交接文件</button></div>
+  <section id="panel" aria-live="polite" hidden></section>
+</main>
+</body>
+</html>
