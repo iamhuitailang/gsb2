@@ -22,18 +22,35 @@ const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
 
+const ENTRY_TTL = 20000;
+const entriesCache = new Map();
+
+function loadEntries(area) {
+  const hit = entriesCache.get(area);
+  if (hit && Date.now() - hit.at < ENTRY_TTL) return hit.data;
+  const search = new URLSearchParams({area});
+  const trial = here().searchParams.get('trial');
+  if (trial) search.set('trial', trial);
+  const data = read('/api/entries?' + search).then(response => {
+    entriesCache.set(area, {at: Date.now(), data: Promise.resolve(response)});
+    return response;
+  }, error => {
+    if (entriesCache.get(area)?.data === data) entriesCache.delete(area);
+    throw error;
+  });
+  entriesCache.set(area, {at: Date.now(), data});
+  return data;
+}
+
 async function showEntries(area) {
   const generation = ++panelToken;
   entries.hidden = false;
   entries.textContent = '读取中';
-  const search = new URLSearchParams({area});
-  const trial = here().searchParams.get('trial');
-  if (trial) search.set('trial', trial);
   const base = dataStates.get(area) ?? summaryFor(area);
-  const request = () => read('/api/entries?' + search);
   try {
-  const [release, response] = await Promise.all([base, request()]);
-    const kit = await details();
+    const [release, response, kit] = await Promise.all([base, loadEntries(area), details()]);
+    await kit.paletteReady();
+    if (generation !== panelToken) return;
     kit.renderEntries(entries, release, response.rows);
   } catch (error) {
     if (generation === panelToken) entries.textContent = error.message;

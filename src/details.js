@@ -1,5 +1,19 @@
 import registry from './registry.json';
 
+let palette;
+export function paletteReady() {
+  if (!palette) {
+    palette = new Promise(resolve => {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = '/entry-guide.css';
+      link.onload = link.onerror = () => resolve();
+      document.head.append(link);
+    });
+  }
+  return palette;
+}
+
 export function renderEntries(container, release, rows) {
   const heading = document.createElement('h2');
   heading.textContent = release.name + ' · ' + release.id;
