@@ -1,7 +1,7 @@
 const areaControl = document.querySelector('#area');
 const entries = document.querySelector('#record');
 const openButton = document.querySelector('#open');
-const dataStates = new Map();
+const summaryCache = new Map();
 let active;
 let stateToken = 0;
 let panelToken = 0;
@@ -18,7 +18,16 @@ async function read(url) {
   if (!res.ok) throw new Error('暂时无法读取记录');
   return res.json();
 }
-const summaryFor = area => read('/api/records?area=' + area);
+function summaryFor(area) {
+  const pending = summaryCache.get(area);
+  if (pending) return pending;
+  const request = read('/api/records?area=' + area).catch(error => {
+    summaryCache.delete(area);
+    throw error;
+  });
+  summaryCache.set(area, request);
+  return request;
+}
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
 
@@ -48,7 +57,6 @@ async function present() {
   areaControl.value = area;
   document.querySelector('#download').disabled = true;
   const current = summaryFor(area);
-  dataStates.set(area, current);
   if (url.searchParams.get('view') === 'records') void showEntries(area);
   else {
     ++panelToken;
