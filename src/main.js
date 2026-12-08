@@ -5,6 +5,7 @@ const dataStates = new Map();
 let active;
 let stateToken = 0;
 let panelToken = 0;
+let searchToken = 0;
 
 function here() {
   return new URL(location.href);
@@ -37,7 +38,16 @@ async function showEntries(area) {
     if (generation !== panelToken || area !== selected()) return;
     kit.renderEntries(entries, release, response.rows);
   } catch (error) {
-    if (generation === panelToken) entries.textContent = error.message;
+    if (generation !== panelToken || area !== selected()) return;
+    const message = document.createElement('p');
+    message.textContent = error.message + '，服务恢复后可直接重试。';
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.textContent = '重新读取';
+    retry.addEventListener('click', () => {
+      if (area === selected() && !entries.hidden) void showEntries(area);
+    });
+    entries.replaceChildren(message, retry);
   }
 }
 
@@ -71,7 +81,11 @@ function update(area, panelOpen) {
   void present();
 }
 
-areaControl.addEventListener('change', () => update(areaControl.value, !entries.hidden));
+areaControl.addEventListener('change', () => {
+  ++searchToken;
+  findings.textContent = '';
+  update(areaControl.value, !entries.hidden);
+});
 openButton.addEventListener('click', () => {
   if (!entries.hidden) update(areaControl.value, false);
   else update(areaControl.value, true);
@@ -84,11 +98,18 @@ document.querySelector('#download').addEventListener('click', async () => {
 addEventListener('popstate', () => { void present(); });
 void present();
 const field = document.querySelector('#lookup');
+const findings = document.querySelector('#findings');
 field.addEventListener('input', async () => {
+  const token = ++searchToken;
   const sent = field.value;
   const area = areaControl.value;
-  const output = document.querySelector('#findings');
-  if (!sent.trim()) { output.textContent = ''; return; }
-  const result = await read('/api/search?' + new URLSearchParams({q:sent, area}));
-  output.textContent = result.rows.length ? result.rows.map(row => row.note).join(' · ') : '没有匹配记录';
+  if (!sent.trim()) { findings.textContent = ''; return; }
+  const current = () => token === searchToken && field.value === sent && areaControl.value === area;
+  try {
+    const result = await read('/api/search?' + new URLSearchParams({q:sent, area}));
+    if (!current()) return;
+    findings.textContent = result.rows.length ? result.rows.map(row => row.note).join(' · ') : '没有匹配记录';
+  } catch (error) {
+    if (current()) findings.textContent = error.message;
+  }
 });
