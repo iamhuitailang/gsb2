@@ -1,10 +1,20 @@
 const areaControl = document.querySelector('#area');
 const entries = document.querySelector('#record');
 const openButton = document.querySelector('#open');
+const map = document.querySelector('#map');
+const narrowLayout = matchMedia('(max-width: 620px)');
 const dataStates = new Map();
 let active;
 let stateToken = 0;
 let panelToken = 0;
+
+function syncMap() {
+  if (map.getAttribute('src') || narrowLayout.matches) return;
+  map.src = map.getAttribute('data-src');
+}
+addEventListener('resize', syncMap);
+if (narrowLayout.addEventListener) narrowLayout.addEventListener('change', syncMap);
+syncMap();
 
 function here() {
   return new URL(location.href);
@@ -30,11 +40,9 @@ async function showEntries(area) {
   const trial = here().searchParams.get('trial');
   if (trial) search.set('trial', trial);
   const base = dataStates.get(area) ?? summaryFor(area);
-  const request = () => read('/api/entries?' + search);
+  const request = read('/api/entries?' + search);
   try {
-  const release = await base;
-  const response = await request();
-    const kit = await details();
+    const [release, response, kit] = await Promise.all([base, request, details()]);
     if (generation !== panelToken || area !== selected()) return;
     kit.renderEntries(entries, release, response.rows);
   } catch (error) {
