@@ -2,6 +2,8 @@ const areaControl = document.querySelector('#area');
 const entries = document.querySelector('#record');
 const openButton = document.querySelector('#open');
 const dataStates = new Map();
+const entryCache = new Map();
+const ENTRY_TTL = 20000;
 let active;
 let stateToken = 0;
 let panelToken = 0;
@@ -22,6 +24,23 @@ const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
 
+// 同一请求（含 trial 维度）在 TTL 内只下载一次：复用进行中的请求，成功结果自成功时刻起缓存
+// 20 秒，失败不缓存以便重试。超过 20 秒再次进入会重新向服务端取数。
+function fetchEntries(query) {
+  const target = '/api/entries?' + query;
+  const cached = entryCache.get(target);
+  if (cached && cached.since !== undefined && Date.now() - cached.since < ENTRY_TTL) {
+    return cached.promise;
+  }
+  const promise = read(target);
+  entryCache.set(target, { promise });
+  promise.then(
+    () => { entryCache.set(target, { promise, since: Date.now() }); },
+    () => { if (entryCache.get(target)?.promise === promise) entryCache.delete(target); },
+  );
+  return promise;
+}
+
 async function showEntries(area) {
   const generation = ++panelToken;
   entries.hidden = false;
@@ -29,16 +48,16 @@ async function showEntries(area) {
   const search = new URLSearchParams({area});
   const trial = here().searchParams.get('trial');
   if (trial) search.set('trial', trial);
+  // 批次概览与留样记录两类请求并行发起，记录请求不再等待批次响应。
   const base = dataStates.get(area) ?? summaryFor(area);
-  const request = () => read('/api/entries?' + search);
+  const response = fetchEntries(search);
   try {
-  const release = await base;
-  const response = await request();
+    const [release, detail] = await Promise.all([base, response]);
     const kit = await details();
     if (generation !== panelToken || area !== selected()) return;
-    kit.renderEntries(entries, release, response.rows);
+    kit.renderEntries(entries, release, detail.rows);
   } catch (error) {
-    if (generation === panelToken) entries.textContent = error.message;
+    if (generation === panelToken && area === selected()) entries.textContent = error.message;
   }
 }
 
