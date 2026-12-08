@@ -21,7 +21,6 @@ async function read(url) {
 const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
-void Promise.all([details(), report()]);
 
 async function showEntries(area) {
   const generation = ++panelToken;
@@ -84,11 +83,38 @@ document.querySelector('#download').addEventListener('click', async () => {
 });
 addEventListener('popstate', () => { void present(); });
 void present();
-const check = () => read('/api/heart?area=' + areaControl.value).then(state => {
-  document.querySelector('#health').textContent = state.label;
+const HEART_INTERVAL = 220;
+let heartInFlight = false;
+let heartTimer = 0;
+const check = () => {
+  if (heartInFlight || document.hidden) return;
+  heartInFlight = true;
+  read('/api/heart?area=' + areaControl.value)
+    .then(state => {
+      document.querySelector('#health').textContent = state.label;
+    })
+    .catch(() => {})
+    .finally(() => {
+      heartInFlight = false;
+    });
+};
+function scheduleHeart() {
+  clearTimeout(heartTimer);
+  heartTimer = setTimeout(() => {
+    check();
+    if (!document.hidden) scheduleHeart();
+  }, HEART_INTERVAL);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    clearTimeout(heartTimer);
+  } else {
+    check();
+    scheduleHeart();
+  }
 });
-void check();
-setInterval(() => { void check(); }, 220);
+check();
+scheduleHeart();
 const field = document.querySelector('#lookup');
 field.addEventListener('input', async () => {
   const sent = field.value;
