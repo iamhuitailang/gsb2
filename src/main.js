@@ -82,12 +82,66 @@ document.querySelector('#download').addEventListener('click', async () => {
   if (release) kit.download(release);
 });
 addEventListener('popstate', () => { void present(); });
+
+// 样图只在照片区真正进入视口时才加载，避免首屏之外的照片抢带宽。
+const mediaSection = document.querySelector('.media');
+const lazyImages = [...document.querySelectorAll('.media img[data-src]')];
+function loadSampleImages() {
+  for (const image of lazyImages) {
+    if (!image.dataset.src) continue;
+    image.src = image.dataset.src;
+    delete image.dataset.src;
+  }
+}
+if (mediaSection && 'IntersectionObserver' in window) {
+  // 整个照片区进入视口时一次性补齐，保证一次滚到底也能看全 8 张。
+  const mediaObserver = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    mediaObserver.disconnect();
+    loadSampleImages();
+  });
+  mediaObserver.observe(mediaSection);
+} else {
+  loadSampleImages();
+}
+
 void present();
-const check = () => read('/api/heart?area=' + areaControl.value).then(state => {
-  document.querySelector('#health').textContent = state.label;
-});
-void check();
-setInterval(() => { void check(); }, 220);
+
+// 状态检查只在页面前台发起；同一时刻最多一个请求在等响应，转后台后不再新增。
+let healthRequest = null;
+let healthPending = false;
+const healthLabel = document.querySelector('#health');
+function check() {
+  if (document.visibilityState === 'hidden' || healthRequest) return;
+  healthPending = false;
+  const area = areaControl.value;
+  healthRequest = read('/api/heart?area=' + area)
+    .then(state => {
+      if (document.visibilityState !== 'hidden' && state.area === areaControl.value) {
+        healthLabel.textContent = state.label;
+      }
+    })
+    .catch(() => {})
+    .finally(() => {
+      healthRequest = null;
+      // 回到前台时若恰有请求在途，等它结束再立刻补一次最新检查。
+      if (healthPending && document.visibilityState !== 'hidden') {
+        healthPending = false;
+        check();
+      }
+    });
+}
+function resumeHealth() {
+  if (document.visibilityState === 'hidden') {
+    healthPending = false;
+    return;
+  }
+  if (healthRequest) healthPending = true;
+  else check();
+}
+document.addEventListener('visibilitychange', resumeHealth);
+setInterval(check, 220);
+check();
 const field = document.querySelector('#lookup');
 field.addEventListener('input', async () => {
   const sent = field.value;
