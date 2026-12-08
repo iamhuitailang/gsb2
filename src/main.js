@@ -21,10 +21,6 @@ async function read(url) {
 const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
-void report();
-for (const event of ['pointerenter', 'focus']) {
-  openButton.addEventListener(event, () => { void details(); }, {passive:true});
-}
 
 async function showEntries(area) {
   const generation = ++panelToken;
@@ -37,7 +33,9 @@ async function showEntries(area) {
   const request = () => read('/api/entries?' + search);
   try {
   const [release, response] = await Promise.all([base, request()]);
+    if (generation !== panelToken) return;
     const kit = await details();
+    if (generation !== panelToken) return;
     kit.renderEntries(entries, release, response.rows);
   } catch (error) {
     if (generation === panelToken) entries.textContent = error.message;
