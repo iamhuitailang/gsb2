@@ -32,12 +32,21 @@ async function showEntries(area) {
   const base = dataStates.get(area) ?? summaryFor(area);
   const request = () => read('/api/entries?' + search);
   try {
-  const [release, response] = await Promise.all([base, request()]);
+    const [release, response] = await Promise.all([base, request()]);
     const kit = await details();
     if (generation !== panelToken || area !== selected()) return;
     kit.renderEntries(entries, release, response.rows);
   } catch (error) {
-    if (generation === panelToken) entries.textContent = error.message;
+    if (generation !== panelToken || area !== selected()) return;
+    const message = document.createElement('p');
+    message.textContent = error.message;
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.textContent = '重新获取';
+    retry.addEventListener('click', () => {
+      if (!entries.hidden && area === selected()) void showEntries(area);
+    });
+    entries.replaceChildren(message, retry);
   }
 }
 
@@ -82,7 +91,6 @@ document.querySelector('#download').addEventListener('click', async () => {
   if (release) kit.download(release);
 });
 addEventListener('popstate', () => { void present(); });
-void summaryFor('central');
 void present();
 const field = document.querySelector('#lookup');
 field.addEventListener('input', async () => {
