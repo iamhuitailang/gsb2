@@ -21,7 +21,8 @@ async function read(url) {
 const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
-void Promise.all([details(), report()]);
+const ENTRIES_TTL = 20000;
+const entryCache = new Map();
 
 async function showEntries(area) {
   const generation = ++panelToken;
@@ -31,12 +32,19 @@ async function showEntries(area) {
   const trial = here().searchParams.get('trial');
   if (trial) search.set('trial', trial);
   const base = dataStates.get(area) ?? summaryFor(area);
-  const request = () => read('/api/entries?' + search);
+  const cacheKey = search.toString();
+  const cached = entryCache.get(cacheKey);
+  const request = () => cached && Date.now() - cached.at < ENTRIES_TTL
+    ? Promise.resolve(cached.rows)
+    : read('/api/entries?' + search).then(response => {
+        entryCache.set(cacheKey, {at: Date.now(), rows: response.rows});
+        return response.rows;
+      });
   try {
-  const [release, response] = await Promise.all([base, request()]);
+  const [release, rows] = await Promise.all([base, request()]);
     const kit = await details();
     if (generation !== panelToken || area !== selected()) return;
-    kit.renderEntries(entries, release, response.rows);
+    kit.renderEntries(entries, release, rows);
   } catch (error) {
     if (generation === panelToken) entries.textContent = error.message;
   }
