@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>冷链巡检终端</title>
+<link rel="stylesheet" href="/app.css">
+<script type="module" src="__APP_ENTRY__"></script></head>
+<body>
+<header><strong>冷链巡检终端</strong><span id="health">交接值班</span></header>
+<main class="wrap">
+  <h1>线路交接概览</h1>
+  <div id="bulletin" aria-live="polite"></div>
+  <div class="toolbar">
+    <label for="area">线路</label><select id="area"><option value="central">港湾线</option><option value="north">城区线</option><option value="south">山地线</option></select>
+    <label for="lookup">测温编号</label><input id="lookup" autocomplete="off" spellcheck="false">
+  </div>
+  <div id="findings" role="status"></div>
+  <article class="box">
+    <h2 id="area-name">正在载入</h2><div id="summary" class="label"></div>
+    <button id="open" type="button">打开异常照片</button>
+    <button id="download" type="button">导出当前清单</button>
+  </article>
+  <section id="record" class="records" hidden aria-live="polite"></section>
+  
+  <section class="media" aria-label="现场样图"><figure><img src="/observations/field-01.webp" alt="测温编号现场样图1" width="640" height="360"><figcaption>样图 01</figcaption></figure><figure><img src="/observations/field-02.webp" alt="测温编号现场样图2" width="640" height="360"><figcaption>样图 02</figcaption></figure><figure><img src="/observations/field-03.webp" alt="测温编号现场样图3" width="640" height="360"><figcaption>样图 03</figcaption></figure><figure><img src="/observations/field-04.webp" alt="测温编号现场样图4" width="640" height="360"><figcaption>样图 04</figcaption></figure><figure><img src="/observations/field-05.webp" alt="测温编号现场样图5" width="640" height="360"><figcaption>样图 05</figcaption></figure><figure><img src="/observations/field-06.webp" alt="测温编号现场样图6" width="640" height="360"><figcaption>样图 06</figcaption></figure><figure><img src="/observations/field-07.webp" alt="测温编号现场样图7" width="640" height="360"><figcaption>样图 07</figcaption></figure><figure><img src="/observations/field-08.webp" alt="测温编号现场样图8" width="640" height="360"><figcaption>样图 08</figcaption></figure></section>
+</main></body></html>
