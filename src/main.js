@@ -21,6 +21,7 @@ async function read(url) {
 const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
+void report();
 for (const event of ['pointerenter', 'focus']) {
   openButton.addEventListener(event, () => { void details(); }, {passive:true});
 }
