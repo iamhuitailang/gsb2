@@ -21,7 +21,6 @@ async function read(url) {
 const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
-void Promise.all([details(), report()]);
 
 async function showEntries(area) {
   const generation = ++panelToken;
@@ -47,6 +46,7 @@ async function present() {
   const area = selected(url);
   const generation = ++stateToken;
   areaControl.value = area;
+  resetLookup();
   document.querySelector('#download').disabled = true;
   const current = summaryFor(area);
   dataStates.set(area, current);
@@ -83,14 +83,39 @@ document.querySelector('#download').addEventListener('click', async () => {
   if (release) kit.download(release);
 });
 addEventListener('popstate', () => { void present(); });
-void present();
 const field = document.querySelector('#lookup');
-field.addEventListener('input', async () => {
+const output = document.querySelector('#findings');
+let lookupTimer = 0;
+let lookupToken = 0;
+
+function resetLookup() {
+  clearTimeout(lookupTimer);
+  lookupTimer = 0;
+  lookupToken++;
+  field.value = '';
+  output.textContent = '';
+}
+
+field.addEventListener('input', () => {
+  clearTimeout(lookupTimer);
   const sent = field.value;
   const area = areaControl.value;
-  const output = document.querySelector('#findings');
-  if (!sent.trim()) { output.textContent = ''; return; }
-  const result = await read('/api/search?' + new URLSearchParams({q:sent, area}));
-  if (sent !== field.value || area !== areaControl.value) return;
-  output.textContent = result.rows.length ? result.rows.map(row => row.note).join(' · ') : '没有匹配记录';
+  const generation = ++lookupToken;
+  if (!sent.trim()) {
+    output.textContent = '';
+    return;
+  }
+  lookupTimer = setTimeout(async () => {
+    lookupTimer = 0;
+    try {
+      const result = await read('/api/search?' + new URLSearchParams({q: sent, area}));
+      if (generation !== lookupToken || sent !== field.value || area !== areaControl.value) return;
+      output.textContent = result.rows.length
+        ? result.rows.map(row => row.note).join(' · ')
+        : '没有匹配记录';
+    } catch (error) {
+      if (generation === lookupToken) output.textContent = error.message;
+    }
+  }, 300);
 });
+void present();
