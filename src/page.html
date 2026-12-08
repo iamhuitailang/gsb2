@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>展品借展登记台</title>
+<link rel="stylesheet" href="/app.css">
+<script type="module" src="__APP_ENTRY__"></script></head>
+<body>
+<header><strong>展品借展登记台</strong><span id="health">交接值班</span></header>
+<main class="wrap">
+  <h1>展区交接概览</h1>
+  <div id="bulletin" aria-live="polite"></div>
+  <div class="toolbar">
+    <label for="area">展区</label><select id="area"><option value="central">器物厅</option><option value="north">书画厅</option><option value="south">临展厅</option></select>
+    <label for="lookup">借展编号</label><input id="lookup" autocomplete="off" spellcheck="false">
+  </div>
+  <div id="findings" role="status"></div>
+  <article class="box">
+    <h2 id="area-name">正在载入</h2><div id="summary" class="label"></div>
+    <button id="open" type="button">打开展品履历</button>
+    <button id="download" type="button">导出当前清单</button>
+  </article>
+  <section id="record" class="records" hidden aria-live="polite"></section>
+  
+  
+</main></body></html>
