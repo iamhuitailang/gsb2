@@ -9,7 +9,7 @@ export const routes = {
   },
   '/api/stages': url => {
     const key = url.searchParams.get('service');
-    return { delay: key === 'gateway' ? 260 : 125, data: { stages: [
+    return { delay: key === 'gateway' ? 620 : 125, data: { stages: [
       { time: '21:00', id: key + '-104', label: '制品入库' },
       { time: '21:08', id: key + '-826', label: '灰度核验' },
       { time: '21:18', id: key + '-1811', label: '切换确认' },
