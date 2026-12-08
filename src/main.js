@@ -82,8 +82,28 @@ document.querySelector('#download').addEventListener('click', async () => {
   if (release) kit.download(release);
 });
 addEventListener('popstate', () => { void present(); });
-void summaryFor('central');
 void present();
+
+// 现场样图位于首屏之外，进入视口附近再发起图片请求，避免冷启动拖取整页样图
+const fieldImages = [...document.querySelectorAll('.media img[data-src]')];
+const reveal = img => {
+  if (!img.dataset.src) return;
+  img.src = img.dataset.src;
+  img.removeAttribute('data-src');
+};
+if ('IntersectionObserver' in window) {
+  const imageObserver = new IntersectionObserver(entriesList => {
+    for (const entry of entriesList) {
+      if (!entry.isIntersecting) continue;
+      reveal(entry.target);
+      imageObserver.unobserve(entry.target);
+    }
+  }, { rootMargin: '160px 0px' });
+  for (const img of fieldImages) imageObserver.observe(img);
+} else {
+  fieldImages.forEach(reveal);
+}
+
 const field = document.querySelector('#lookup');
 field.addEventListener('input', async () => {
   const sent = field.value;
