@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>民乐演出交接卡</title>
+<link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/entry-guide.css">
+<script type="module" src="__APP_ENTRY__"></script></head>
+<body>
+<header><strong>民乐演出交接卡</strong><span id="health">交接值班</span></header>
+<main class="wrap">
+  <h1>场次交接概览</h1>
+  <div id="bulletin" aria-live="polite"></div>
+  <div class="toolbar">
+    <label for="area">场次</label><select id="area"><option value="central">上午场</option><option value="north">公益场</option><option value="south">夜间场</option></select>
+    <label for="lookup">席位编号</label><input id="lookup" autocomplete="off" spellcheck="false">
+  </div>
+  <div id="findings" role="status"></div>
+  <article class="box">
+    <h2 id="area-name">正在载入</h2><div id="summary" class="label"></div>
+    <button id="open" type="button">打开调音记录</button>
+    <button id="download" type="button">导出当前清单</button>
+  </article>
+  <section id="record" class="records" hidden aria-live="polite"></section>
+  
+  
+</main></body></html>
