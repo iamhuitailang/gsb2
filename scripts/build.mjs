@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { splitLookup } from './split-lookup.mjs';
 
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist', { recursive: true });
@@ -23,3 +24,4 @@ await writeFile('dist/index.html', template.replace('__APP_ENTRY__', '/' + entry
 try { await cp('public', 'dist', { recursive: true }); }
 catch (error) { if (error.code !== 'ENOENT') throw error; }
 await writeFile('dist/build-metadata.json', JSON.stringify(result.metafile, null, 2));
+await splitLookup();
