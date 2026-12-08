@@ -30,15 +30,35 @@ async function showEntries(area) {
   const trial = here().searchParams.get('trial');
   if (trial) search.set('trial', trial);
   const base = dataStates.get(area) ?? summaryFor(area);
-  const request = () => read('/api/entries?' + search);
+  // 记录请求与批次请求并行发出, 不等待批次响应
+  const rowsRequest = read('/api/entries?' + search);
+  let release;
   try {
-  const release = await base;
-  const response = await request();
+    release = await base;
+    if (generation !== panelToken || area !== selected()) return;
+    // 批次已返回: 先展示标题, 记录仍在加载时保留加载状态
+    const heading = document.createElement('h2');
+    heading.textContent = release.name + ' · ' + release.id;
+    const pending = document.createElement('p');
+    pending.className = 'loading';
+    pending.textContent = '读取中';
+    entries.replaceChildren(heading, pending);
+  } catch (error) {
+    if (generation === panelToken && area === selected()) entries.textContent = error.message;
+    return;
+  }
+  try {
+    const response = await rowsRequest;
     const kit = await details();
     if (generation !== panelToken || area !== selected()) return;
     kit.renderEntries(entries, release, response.rows);
   } catch (error) {
-    if (generation === panelToken) entries.textContent = error.message;
+    if (generation !== panelToken || area !== selected()) return;
+    const heading = entries.querySelector('h2');
+    const notice = document.createElement('p');
+    notice.className = 'error';
+    notice.textContent = error.message;
+    entries.replaceChildren(...(heading ? [heading] : []), notice);
   }
 }
 
@@ -84,6 +104,22 @@ document.querySelector('#download').addEventListener('click', async () => {
 });
 addEventListener('popstate', () => { void present(); });
 void present();
+
+// 首屏以外的现场样图: 初始不带 src, 接近视口时再请求, 避免冷开拉取整组图片
+const mediaImages = document.querySelectorAll('section.media img[data-src]');
+if ('IntersectionObserver' in window) {
+  const imageObserver = new IntersectionObserver(observed => {
+    for (const entry of observed) {
+      if (!entry.isIntersecting) continue;
+      const img = entry.target;
+      img.src = img.dataset.src;
+      imageObserver.unobserve(img);
+    }
+  }, {rootMargin: '200px 0px'});
+  mediaImages.forEach(img => imageObserver.observe(img));
+} else {
+  mediaImages.forEach(img => { img.src = img.dataset.src; });
+}
 const field = document.querySelector('#lookup');
 field.addEventListener('input', async () => {
   const sent = field.value;
