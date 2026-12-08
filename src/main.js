@@ -21,7 +21,8 @@ async function read(url) {
 const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
-const appearance = fetch('/entry-guide.css').then(response => response.text());
+let appearance;
+const loadAppearance = () => appearance ??= fetch('/entry-guide.css').then(response => response.text());
 
 async function showEntries(area) {
   const generation = ++panelToken;
@@ -38,7 +39,7 @@ async function showEntries(area) {
     if (!document.querySelector('#detail-theme')) {
       const style = document.createElement('style');
       style.id = 'detail-theme';
-      style.textContent = await appearance;
+      style.textContent = await loadAppearance();
       document.head.append(style);
     }
     if (generation !== panelToken || area !== selected()) return;
@@ -90,6 +91,24 @@ document.querySelector('#download').addEventListener('click', async () => {
 });
 addEventListener('popstate', () => { void present(); });
 void present();
+
+const revealImage = img => {
+  img.src = img.dataset.src;
+  img.removeAttribute('data-src');
+};
+const mediaObserver = 'IntersectionObserver' in window
+  ? new IntersectionObserver(views => {
+      for (const view of views) {
+        if (!view.isIntersecting) continue;
+        revealImage(view.target);
+        mediaObserver.unobserve(view.target);
+      }
+    }, { rootMargin: '200px 0px' })
+  : null;
+for (const img of document.querySelectorAll('.media img[data-src]')) {
+  if (mediaObserver) mediaObserver.observe(img);
+  else revealImage(img);
+}
 const field = document.querySelector('#lookup');
 field.addEventListener('input', async () => {
   const sent = field.value;
