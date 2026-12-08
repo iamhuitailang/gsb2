@@ -21,9 +21,6 @@ async function read(url) {
 const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
-for (const event of ['pointerenter', 'focus']) {
-  openButton.addEventListener(event, () => { void details(); }, {passive:true});
-}
 
 async function showEntries(area) {
   const generation = ++panelToken;
@@ -85,7 +82,6 @@ document.querySelector('#download').addEventListener('click', async () => {
   if (release) kit.download(release);
 });
 addEventListener('popstate', () => { void present(); });
-void summaryFor('central');
 void present();
 const field = document.querySelector('#lookup');
 field.addEventListener('input', async () => {
