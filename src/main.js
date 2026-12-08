@@ -1,7 +1,6 @@
 const areaControl = document.querySelector('#area');
 const entries = document.querySelector('#record');
 const openButton = document.querySelector('#open');
-const dataStates = new Map();
 let active;
 let stateToken = 0;
 let panelToken = 0;
@@ -18,9 +17,19 @@ async function read(url) {
   if (!res.ok) throw new Error('暂时无法读取记录');
   return res.json();
 }
-const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
+
+// 同一档案室的概览查询复用在途请求，避免一轮状态里发出两份首轮查询
+const summaryPending = new Map();
+function summaryFor(area) {
+  const pending = summaryPending.get(area);
+  if (pending) return pending;
+  const request = read('/api/records?area=' + area);
+  summaryPending.set(area, request);
+  request.finally(() => summaryPending.delete(area));
+  return request;
+}
 
 async function showEntries(area) {
   const generation = ++panelToken;
@@ -48,7 +57,6 @@ async function present() {
   areaControl.value = area;
   document.querySelector('#download').disabled = true;
   const current = summaryFor(area);
-  dataStates.set(area, current);
   if (url.searchParams.get('view') === 'records') void showEntries(area);
   else {
     ++panelToken;
@@ -83,11 +91,42 @@ document.querySelector('#download').addEventListener('click', async () => {
 });
 addEventListener('popstate', () => { void present(); });
 void present();
-const check = () => read('/api/heart?area=' + areaControl.value).then(state => {
-  document.querySelector('#health').textContent = state.label;
+
+// 状态检查：页面可见时才轮询；上一轮请求结束后再排下一轮，保证同一时刻只有一个在途请求；
+// 切回前台立即补一次检查。
+const HEALTH_INTERVAL = 220;
+let healthTimer = 0;
+let healthInFlight = false;
+let healthScheduled = false;
+function scheduleHealth() {
+  if (healthScheduled || document.visibilityState !== 'visible') return;
+  healthScheduled = true;
+  healthTimer = setTimeout(runHealth, HEALTH_INTERVAL);
+}
+async function runHealth() {
+  clearTimeout(healthTimer);
+  healthScheduled = false;
+  if (healthInFlight || document.visibilityState !== 'visible') return;
+  healthInFlight = true;
+  try {
+    const state = await read('/api/heart?area=' + areaControl.value);
+    document.querySelector('#health').textContent = state.label;
+  } catch {
+    // 单次状态检查失败不影响下一轮
+  } finally {
+    healthInFlight = false;
+    scheduleHealth();
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void runHealth();
+  else {
+    clearTimeout(healthTimer);
+    healthScheduled = false;
+  }
 });
-void check();
-setInterval(() => { void check(); }, 220);
+void runHealth();
+
 const field = document.querySelector('#lookup');
 field.addEventListener('input', async () => {
   const sent = field.value;
