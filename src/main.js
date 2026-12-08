@@ -1,10 +1,13 @@
 const areaControl = document.querySelector('#area');
 const entries = document.querySelector('#record');
 const openButton = document.querySelector('#open');
+const field = document.querySelector('#lookup');
+const output = document.querySelector('#findings');
 const dataStates = new Map();
 let active;
 let stateToken = 0;
 let panelToken = 0;
+let lookupToken = 0;
 
 function here() {
   return new URL(location.href);
@@ -21,7 +24,25 @@ async function read(url) {
 const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
-const appearance = fetch('/entry-guide.css').then(response => response.text());
+
+// 巡检依据样式只在首次展开面板时拉取，不打开则零传输
+let guideTheme;
+function loadGuideTheme() {
+  guideTheme ??= fetch('/entry-guide.css')
+    .then(response => response.text())
+    .then(css => {
+      const style = document.createElement('style');
+      style.id = 'detail-theme';
+      style.textContent = css;
+      document.head.append(style);
+    })
+    .catch(error => {
+      guideTheme = undefined;
+      throw error;
+    });
+  guideTheme.catch(() => {}); // 失败已由调用方处理，这里仅兜底避免未处理的拒绝
+  return guideTheme;
+}
 
 async function showEntries(area) {
   const generation = ++panelToken;
@@ -35,12 +56,7 @@ async function showEntries(area) {
   try {
   const [release, response] = await Promise.all([base, request()]);
     const kit = await details();
-    if (!document.querySelector('#detail-theme')) {
-      const style = document.createElement('style');
-      style.id = 'detail-theme';
-      style.textContent = await appearance;
-      document.head.append(style);
-    }
+    await loadGuideTheme();
     if (generation !== panelToken || area !== selected()) return;
     kit.renderEntries(entries, release, response.rows);
   } catch (error) {
@@ -78,7 +94,11 @@ function update(area, panelOpen) {
   void present();
 }
 
-areaControl.addEventListener('change', () => update(areaControl.value, !entries.hidden));
+areaControl.addEventListener('change', () => {
+  ++lookupToken;
+  output.textContent = '';
+  update(areaControl.value, !entries.hidden);
+});
 openButton.addEventListener('click', () => {
   if (!entries.hidden) update(areaControl.value, false);
   else update(areaControl.value, true);
@@ -90,12 +110,19 @@ document.querySelector('#download').addEventListener('click', async () => {
 });
 addEventListener('popstate', () => { void present(); });
 void present();
-const field = document.querySelector('#lookup');
 field.addEventListener('input', async () => {
   const sent = field.value;
   const area = areaControl.value;
-  const output = document.querySelector('#findings');
+  const generation = ++lookupToken;
   if (!sent.trim()) { output.textContent = ''; return; }
-  const result = await read('/api/search?' + new URLSearchParams({q:sent, area}));
-  output.textContent = result.rows.length ? result.rows.map(row => row.note).join(' · ') : '没有匹配记录';
+  try {
+    const result = await read('/api/search?' + new URLSearchParams({q:sent, area}));
+    // 仅接受与当前输入、当前线束对应的最新一次查询
+    if (generation !== lookupToken || sent !== field.value || area !== areaControl.value) return;
+    output.textContent = result.rows.length ? result.rows.map(row => row.note).join(' · ') : '没有匹配记录';
+  } catch (error) {
+    if (generation === lookupToken && sent === field.value && area === areaControl.value) {
+      output.textContent = error.message;
+    }
+  }
 });
