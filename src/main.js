@@ -22,8 +22,18 @@ const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
 
+let guideStyle;
+function mountGuideStyle() {
+  guideStyle ??= Object.assign(document.createElement('link'), {rel: 'stylesheet', href: '/entry-guide.css'});
+  if (!guideStyle.isConnected) document.head.append(guideStyle);
+}
+function unmountGuideStyle() {
+  guideStyle?.remove();
+}
+
 async function showEntries(area) {
   const generation = ++panelToken;
+  mountGuideStyle();
   entries.hidden = false;
   entries.textContent = '读取中';
   const search = new URLSearchParams({area});
@@ -46,6 +56,10 @@ async function present() {
   const area = selected(url);
   const generation = ++stateToken;
   areaControl.value = area;
+  if (area !== lastArea) {
+    lastArea = area;
+    refreshSearch();
+  }
   document.querySelector('#download').disabled = true;
   const current = summaryFor(area);
   dataStates.set(area, current);
@@ -53,6 +67,7 @@ async function present() {
   else {
     ++panelToken;
     entries.hidden = true;
+    unmountGuideStyle();
   }
   const release = await current;
   if (generation !== stateToken) return;
@@ -82,14 +97,32 @@ document.querySelector('#download').addEventListener('click', async () => {
   if (release) kit.download(release);
 });
 addEventListener('popstate', () => { void present(); });
-void present();
 const field = document.querySelector('#lookup');
-field.addEventListener('input', async () => {
+const output = document.querySelector('#findings');
+let searchTimer;
+let searchSeq = 0;
+let lastArea;
+
+async function runSearch() {
+  const seq = ++searchSeq;
   const sent = field.value;
   const area = areaControl.value;
-  const output = document.querySelector('#findings');
   if (!sent.trim()) { output.textContent = ''; return; }
-  const result = await read('/api/search?' + new URLSearchParams({q:sent, area}));
-  if (sent !== field.value || area !== areaControl.value) return;
-  output.textContent = result.rows.length ? result.rows.map(row => row.note).join(' · ') : '没有匹配记录';
-});
+  try {
+    const result = await read('/api/search?' + new URLSearchParams({q: sent, area}));
+    if (seq !== searchSeq || sent !== field.value || area !== areaControl.value) return;
+    output.textContent = result.rows.length ? result.rows.map(row => row.note).join(' · ') : '没有匹配记录';
+  } catch (error) {
+    if (seq === searchSeq) output.textContent = error.message;
+  }
+}
+
+function refreshSearch() {
+  ++searchSeq;
+  clearTimeout(searchTimer);
+  if (!field.value.trim()) { output.textContent = ''; return; }
+  searchTimer = setTimeout(runSearch, 300);
+}
+
+field.addEventListener('input', refreshSearch);
+void present();
