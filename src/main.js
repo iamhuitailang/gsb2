@@ -21,7 +21,15 @@ async function read(url) {
 const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
-const appearance = fetch('/entry-guide.css').then(response => response.text());
+let appearance;
+const loadAppearance = () => appearance ??= fetch('/entry-guide.css').then(response => response.text());
+const map = document.querySelector('#map');
+const wideScreen = matchMedia('(min-width: 621px)');
+function showMap() {
+  if (wideScreen.matches && !map.hasAttribute('src')) map.src = map.dataset.src;
+}
+wideScreen.addEventListener('change', showMap);
+showMap();
 
 async function showEntries(area) {
   const generation = ++panelToken;
@@ -38,7 +46,7 @@ async function showEntries(area) {
     if (!document.querySelector('#detail-theme')) {
       const style = document.createElement('style');
       style.id = 'detail-theme';
-      style.textContent = await appearance;
+      style.textContent = await loadAppearance();
       document.head.append(style);
     }
     if (generation !== panelToken || area !== selected()) return;
