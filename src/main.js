@@ -5,6 +5,7 @@ const dataStates = new Map();
 let active;
 let stateToken = 0;
 let panelToken = 0;
+let guideReady;
 
 function here() {
   return new URL(location.href);
@@ -18,21 +19,41 @@ async function read(url) {
   if (!res.ok) throw new Error('暂时无法读取记录');
   return res.json();
 }
-const summaryFor = area => read('/api/records?area=' + area);
+function ensureGuideStyles() {
+  if (!guideReady) {
+    guideReady = new Promise((resolve, reject) => {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = '/entry-guide.css';
+      link.addEventListener('load', () => resolve(link), { once: true });
+      link.addEventListener('error', () => reject(new Error('调音记录样式加载失败')), { once: true });
+      document.head.append(link);
+    });
+  }
+  return guideReady;
+}
+function summaryFor(area) {
+  let current = dataStates.get(area);
+  if (!current) {
+    current = read('/api/records?area=' + area)
+      .catch(error => { dataStates.delete(area); throw error; });
+    dataStates.set(area, current);
+  }
+  return current;
+}
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
 
-async function showEntries(area) {
+async function showEntries(area, summary) {
   const generation = ++panelToken;
   entries.hidden = false;
   entries.textContent = '读取中';
   const search = new URLSearchParams({area});
   const trial = here().searchParams.get('trial');
   if (trial) search.set('trial', trial);
-  const base = summaryFor(area);
   const request = () => read('/api/entries?' + search);
   try {
-  const [release, response] = await Promise.all([base, request()]);
+    const [release, response] = await Promise.all([summary, request(), ensureGuideStyles()]);
     const kit = await details();
     if (generation !== panelToken || area !== selected()) return;
     kit.renderEntries(entries, release, response.rows);
@@ -48,8 +69,7 @@ async function present() {
   areaControl.value = area;
   document.querySelector('#download').disabled = true;
   const current = summaryFor(area);
-  dataStates.set(area, current);
-  if (url.searchParams.get('view') === 'records') void showEntries(area);
+  if (url.searchParams.get('view') === 'records') void showEntries(area, current);
   else {
     ++panelToken;
     entries.hidden = true;
