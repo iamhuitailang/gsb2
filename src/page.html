@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>会展搭建核验</title>
+<link rel="stylesheet" href="/app.css">
+<script type="module" src="__APP_ENTRY__"></script></head>
+<body>
+<header><strong>会展搭建核验</strong><span id="health">交接值班</span></header>
+<main class="wrap">
+  <h1>展馆交接概览</h1>
+  <div id="bulletin" aria-live="polite"></div>
+  <div class="toolbar">
+    <label for="area">展馆</label><select id="area"><option value="central">A馆</option><option value="north">南侧连廊</option><option value="south">室外围场</option></select>
+    <label for="lookup">展位编号</label><input id="lookup" autocomplete="off" spellcheck="false">
+  </div>
+  <div id="findings" role="status"></div>
+  <article class="box">
+    <h2 id="area-name">正在载入</h2><div id="summary" class="label"></div>
+    <button id="open" type="button">打开核验照片</button>
+    <button id="download" type="button">导出当前清单</button>
+  </article>
+  <section id="record" class="records" hidden aria-live="polite"></section>
+  <img id="map" src="/site-section.svg" alt="展馆宽屏分布图" width="900" height="430">
+  
+</main></body></html>
