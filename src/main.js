@@ -20,7 +20,7 @@ function button(id, label, handler) {
 }
 
 function report(text, values = {}) {
-  status.textContent = text;
+  if (text != null) status.textContent = text;
   for (const [key, value] of Object.entries(values)) status.dataset[key] = value;
 }
 
