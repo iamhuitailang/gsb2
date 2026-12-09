@@ -15,8 +15,13 @@ button{cursor:pointer}button[aria-pressed=true],tr[aria-selected=true]{backgroun
 :focus-visible{outline:2px solid #006c65;outline-offset:2px}
 output{display:block;min-height:1.5em;color:#174e47;margin:10px 0}
 .scroller{height:410px;overflow:auto;overflow-anchor:none;position:relative;background:#fcfdfd}
-table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #d9e4e1;text-align:left;padding:7px 10px}
-tr{height:39px}.active{background:#c5e6db}canvas,img{display:block;max-width:100%}
+.sizer{position:relative;width:100%}
+.vhead,.vrow{display:grid;grid-template-columns:minmax(120px,1fr) minmax(220px,2.4fr) minmax(90px,1fr)}
+.vhead{position:sticky;top:0;height:39px;z-index:2;background:#f0f4f3;font-weight:600}
+.vhead span,.vrow span{border-bottom:1px solid #d9e4e1;padding:7px 10px;min-width:0}
+.vrow{position:absolute;left:0;width:100%;height:39px}
+.vrow[aria-selected=true]{background:#c5e6db}
+.active{background:#c5e6db}canvas,img{display:block;max-width:100%}
 figure{margin:8px 0}figcaption{padding:5px 0}small{color:#49625d}
 </style>
 </head>
