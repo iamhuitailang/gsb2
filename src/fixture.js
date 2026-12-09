@@ -1,4 +1,15 @@
+import { lookupCalibration } from './calibration.js';
+
 export function fixture({ config, stage, query, button, report }) {
+  button('calibration', '查看校准依据', () => {
+    const index = Number(query.value.match(/\d+/)?.[0] ?? 0);
+    const [sample, ...points] = lookupCalibration(index);
+    const panel = document.createElement('p');
+    panel.id = 'calibration-data';
+    panel.textContent = sample + ' · ' + points.join(' / ');
+    stage.querySelector('#calibration-data')?.remove();
+    stage.append(panel);
+  });
   const channelKey = 'verified-records';
   const stored = () => JSON.parse(localStorage.getItem(channelKey) ?? '{"revision":0,"entries":[]}');
   const initial = stored();
