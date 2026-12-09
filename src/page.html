@@ -15,8 +15,11 @@ button{cursor:pointer}button[aria-pressed=true],tr[aria-selected=true]{backgroun
 :focus-visible{outline:2px solid #006c65;outline-offset:2px}
 output{display:block;min-height:1.5em;color:#174e47;margin:10px 0}
 .scroller{height:410px;overflow:auto;overflow-anchor:none;position:relative;background:#fcfdfd}
-table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #d9e4e1;text-align:left;padding:7px 10px}
-tr{height:39px}.active{background:#c5e6db}canvas,img{display:block;max-width:100%}
+table{border-collapse:collapse;width:100%;table-layout:fixed}td,th{border-bottom:1px solid #d9e4e1;text-align:left;padding:7px 10px}
+thead{position:sticky;top:0;z-index:1}th{background:#eef4f2}
+tbody{position:relative;display:block}
+.virtual-spacer{position:relative;display:block;width:100%}
+tr.virtual-row{position:absolute;left:0;top:0;width:100%;display:table;table-layout:fixed}.active{background:#c5e6db}canvas,img{display:block;max-width:100%}
 figure{margin:8px 0}figcaption{padding:5px 0}small{color:#49625d}
 </style>
 </head>
