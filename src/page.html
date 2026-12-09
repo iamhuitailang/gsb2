@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>潮汐倒灌断点回看</title>
+<style>
+:root{font:16px/1.5 system-ui,sans-serif;color:#182b2a;background:#f0f4f3}
+*{box-sizing:border-box}body{margin:0}main{max-width:1080px;margin:auto;padding:32px 20px}
+h1{font-size:clamp(1.45rem,5vw,2.2rem);margin:0 0 20px}h2{font-size:1.08rem}
+section{background:white;border:1px solid #bdceca;border-radius:10px;padding:18px;min-width:0}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+button,input,select{padding:.55em .8em;font:inherit;background:white;color:inherit;border:1px solid #597673;border-radius:5px}
+button{cursor:pointer}button[aria-pressed=true],tr[aria-selected=true]{background:#c5e6db}
+:focus-visible{outline:2px solid #006c65;outline-offset:2px}
+output{display:block;min-height:1.5em;color:#174e47;margin:10px 0}
+.scroller{height:410px;overflow:auto;overflow-anchor:none;position:relative;background:#fcfdfd}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #d9e4e1;text-align:left;padding:7px 10px}
+tr{height:39px}.active{background:#c5e6db}canvas,img{display:block;max-width:100%}
+figure{margin:8px 0}figcaption{padding:5px 0}small{color:#49625d}
+</style>
+</head>
+<body>
+<main>
+<h1>潮汐倒灌断点回看</h1>
+<section aria-label="样本复核">
+<div class="toolbar" id="controls"><label for="query">测井序列</label><input id="query" aria-label="测井序列" value="A-017"><button id="quick">标记</button><span id="quick-count" aria-label="标记次数">0</span></div>
+<output id="status" aria-live="polite"></output>
+<div id="stage"></div>
+</section>
+</main>
+<script type="module" src="__APP_ENTRY__"></script>
+</body>
+</html>
