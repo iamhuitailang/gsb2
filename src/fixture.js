@@ -1,3 +1,5 @@
+import { createSync } from './sync.js';
+
 export function fixture({ config, stage, query, button, report }) {
   const channelKey = 'verified-records';
   const stored = () => JSON.parse(localStorage.getItem(channelKey) ?? '{"revision":0,"entries":[]}');
@@ -7,6 +9,7 @@ export function fixture({ config, stage, query, button, report }) {
   let group = 'A';
   let current = null;
   let reads = 0;
+  let sync = null;
 
   function show() {
     const list = document.createElement('ul');
@@ -27,12 +30,25 @@ export function fixture({ config, stage, query, button, report }) {
     localStorage.setItem(channelKey, JSON.stringify({ entries, revision }));
     show();
   }
+  // 只接受当前区、且恰好是下一版本的广播，避免跨区数据或跳版本覆盖本地状态。
+  function handleIncoming(resource, payload) {
+    if (payload?.key !== group || payload.revision !== revision + 1) return;
+    current = payload;
+    show();
+  }
+  sync = createSync({
+    fetchRevision: (key, rev) => fetch('/api/read?key=' + key + '&rev=' + rev).then(response => {
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return response.json();
+    }),
+    onData: handleIncoming,
+  });
   async function refresh() {
     reads++;
     try {
-      const response = await fetch('/api/read?key=' + group + '&rev=' + (revision + 1));
-      if (!response.ok) return;
-      current = await response.json();
+      // 同区同版本整套记录在标签间共享，最多走一次网络完整读取。
+      const payload = await sync.coordinate(group, revision + 1);
+      current = payload;
       show();
     } catch {
       report('同步断开 · ' + group);
@@ -48,6 +64,7 @@ export function fixture({ config, stage, query, button, report }) {
     show();
   });
   window.addEventListener('online', refresh);
+  window.addEventListener('pagehide', () => sync.close());
   button('confirm', '确认读数', confirm);
   button('refresh', '读取当前修订', refresh);
   button('change', '切换当前组', () => { group = group === 'A' ? 'B' : 'A'; refresh(); });
