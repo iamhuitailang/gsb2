@@ -28,7 +28,7 @@ async function route(req, res, url) {
   try { info = await stat(file); }
   catch { return send(res, 'Not found', 404, 'text/plain'); }
   if (!info.isFile()) return send(res, 'Not found', 404, 'text/plain');
-  if (pathname.startsWith('/sample-')) await wait(Number(url.searchParams.get('sample')) === 1 ? 305 : 35);
+  if (url.pathname.startsWith('/sample-')) await wait(Number(url.searchParams.get('sample')) === 1 ? 305 : 35);
   const type = types[extname(file)] ?? 'application/octet-stream';
   if (/^(text\/|application\/javascript)/.test(type) && /gzip/.test(req.headers['accept-encoding'] ?? '')) {
     const chunks = [];
