@@ -1,32 +1,10 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>机房开机演练面板 · 可回放</title>
-  <link rel="stylesheet" href="styles.css" />
-</head>
-<body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-dot"></span>
-      <div>
-        <h1>机房开机演练面板</h1>
-        <p>模拟开关 · 单步/暂停/继续 · 差异拦截 · 全程可回放</p>
-      </div>
-    </div>
-    <nav class="tabs" id="tabs">
-      <button data-view="console" class="tab active">演练控制台</button>
-      <button data-view="editor" class="tab">步骤清单编辑</button>
-      <button data-view="history" class="tab">历史记录</button>
-    </nav>
-  </header>
-
-  <main id="app"></main>
-
-  <div id="modal-root"></div>
-
-  <script src="core.js"></script>
-  <script src="app.js"></script>
-</body>
-</html>
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>联锁演练回放</title>
+<style>body{font:16px system-ui;max-width:740px;margin:30px auto;padding:0 20px}form{display:flex;gap:12px;flex-wrap:wrap}output{display:block;margin-top:16px}.board{font:14px monospace;overflow-wrap:anywhere}</style>
+<script type="module" src="/app.mjs"></script></head>
+<body><h1>联锁演练回放</h1><form>
+<label>演练<select id="revision"><option value="0">交班前</option><option value="1">交班后</option></select></label>
+<label>步骤<input id="frame" type="number" min="0" max="90000" value="0"></label>
+<label><input id="override" type="checkbox">灯组手动拨动</label><button>定位</button>
+</form><output id="step" aria-live="polite"></output><p id="board" class="board"></p></body></html>
