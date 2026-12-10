@@ -12,3 +12,9 @@ input,button,select{font:inherit;min-height:2.6rem;padding:.3rem .65rem}button{b
 .media img{width:100%;height:auto;display:block}.media figure{margin:.4rem 0}
 @media(max-width:620px){#map{display:none}header{padding:.75rem 1rem}.records .line{grid-template-columns:4em 1fr}}
 #bulletin{min-height:3.4rem;margin:.85rem 0}
+.panel-tip{color:#4c6280;padding:.35rem 0}
+.panel-error{display:flex;flex-wrap:wrap;align-items:center;gap:.9rem;padding:.5rem 0}
+.panel-error-text{margin:0;color:#8a2b2b;font-weight:600}
+.panel-retry{background:#233454;border-color:#233454;color:#fff}
+.panel-retry:hover{background:#2f4770;border-color:#2f4770}
+.panel-retry:focus-visible{outline:3px solid #7ea4e0;outline-offset:2px}
