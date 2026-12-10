@@ -18,6 +18,10 @@ output{display:block;min-height:1.5em;color:#174e47;margin:10px 0}
 table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #d9e4e1;text-align:left;padding:7px 10px}
 tr{height:39px}.active{background:#c5e6db}canvas,img{display:block;max-width:100%}
 figure{margin:8px 0}figcaption{padding:5px 0}small{color:#49625d}
+.pair-wait{display:flex;align-items:center;gap:.6em;margin:8px 0;padding:.7em .9em;border:1px dashed #597673;border-radius:5px;background:#eef6f4;color:#174e47;font-size:.95rem}
+.pair-wait::before{content:"";width:.95em;height:.95em;flex:none;border:2px solid #9db8b2;border-top-color:#006c65;border-radius:50%;animation:pair-spin .8s linear infinite}
+@keyframes pair-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.pair-wait::before{animation:none;border-top-color:#597673}}
 </style>
 </head>
 <body>
