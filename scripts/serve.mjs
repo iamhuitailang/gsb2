@@ -6,6 +6,7 @@ import { gzipSync } from 'node:zlib';
 
 const root = resolve('dist');
 const types = {
+  '.wav': 'audio/wav',
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8', '.png': 'image/png', '.css': 'text/css',
 };
