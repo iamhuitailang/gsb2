@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>吊轨换位时刻表</title>
+<style>
+:root { color-scheme:light; background:#eef2ef; color:#182d27; font:15px/1.55 system-ui,sans-serif }
+* { box-sizing:border-box }
+body { margin:0 }
+main { max-width:980px; margin:auto; padding:28px 16px 50px }
+h1 { font-size:1.75rem; line-height:1.2; margin:0 0 1.2rem }
+section { margin:.8rem 0; padding:14px; border:1px solid #c5d2cb; background:#fbfdfb; border-radius:9px }
+button,select,input,textarea { font:inherit; color:inherit; margin:2px; max-width:100% }
+button { padding:5px 9px; border:1px solid #7c968a; border-radius:5px; background:#f0f7f2; cursor:pointer }
+button:focus-visible, a:focus-visible { outline:2px solid #126b4b; outline-offset:2px }
+output { display:block; min-height:1.6em; margin-top:8px; font-variant-numeric:tabular-nums }
+[hidden] { display:none !important }
+#track { overflow:auto; width:100%; height:370px; border:1px solid #9caca4 }
+#board { position:relative; min-width:1450px; background:repeating-linear-gradient(90deg,#e0e9e3 0 1px,transparent 1px 38px) }
+.lane { position:relative; height:40px; width:100%; border-bottom:1px solid #cbd9d0 }
+.slot { position:absolute; top:5px; width:44px; height:28px; padding:0; background:#ffdf8c; touch-action:none }
+.slot.moving { z-index:1; background:#ffd16c }
+</style>
+</head>
+<body><main><h1>吊轨换位时刻表</h1>
+<section>
+  <button id="zoom">拉宽时间轴</button>
+  <p>拖动时刻牌，按Esc放弃本次换位。</p>
+  <div id="track" tabindex="0" aria-label="吊轨时刻表"><div id="board"></div></div>
+  <output id="status"></output>
+</section>
+
+</main><script type="module" src="__APP_ENTRY__"></script></body>
+</html>
