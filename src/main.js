@@ -21,7 +21,22 @@ async function read(url) {
 const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
-const appearance = fetch('/entry-guide.css').then(response => response.text());
+let appearance;
+const theme = () => appearance ??= fetch('/entry-guide.css').then(response => response.text());
+const entriesStates = new Map();
+const ENTRIES_TTL = 3000;
+function entriesFor(search) {
+  const key = String(search);
+  const cached = entriesStates.get(key);
+  if (cached && (!cached.expires || Date.now() < cached.expires)) return cached.promise;
+  const state = {expires: 0, promise: read('/api/entries?' + search)};
+  entriesStates.set(key, state);
+  state.promise.then(
+    () => { state.expires = Date.now() + ENTRIES_TTL; },
+    () => { if (entriesStates.get(key) === state) entriesStates.delete(key); },
+  );
+  return state.promise;
+}
 
 async function showEntries(area) {
   const generation = ++panelToken;
@@ -31,14 +46,13 @@ async function showEntries(area) {
   const trial = here().searchParams.get('trial');
   if (trial) search.set('trial', trial);
   const base = dataStates.get(area) ?? summaryFor(area);
-  const request = () => read('/api/entries?' + search);
   try {
-  const [release, response] = await Promise.all([base, request()]);
+  const [release, response] = await Promise.all([base, entriesFor(search)]);
     const kit = await details();
     if (!document.querySelector('#detail-theme')) {
       const style = document.createElement('style');
       style.id = 'detail-theme';
-      style.textContent = await appearance;
+      style.textContent = await theme();
       document.head.append(style);
     }
     if (generation !== panelToken || area !== selected()) return;
