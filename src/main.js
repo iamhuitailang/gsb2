@@ -21,7 +21,8 @@ async function read(url) {
 const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
-const appearance = fetch('/entry-guide.css').then(response => response.text());
+let appearance;
+const loadAppearance = () => appearance ??= fetch('/entry-guide.css').then(response => response.text());
 
 async function showEntries(area) {
   const generation = ++panelToken;
@@ -31,18 +32,18 @@ async function showEntries(area) {
   const trial = here().searchParams.get('trial');
   if (trial) search.set('trial', trial);
   const base = dataStates.get(area) ?? summaryFor(area);
-  const request = () => read('/api/entries?' + search);
+  const kit = details();
+  const theme = loadAppearance();
   try {
-  const [release, response] = await Promise.all([base, request()]);
-    const kit = await details();
+    const [release, response] = await Promise.all([base, read('/api/entries?' + search)]);
     if (!document.querySelector('#detail-theme')) {
       const style = document.createElement('style');
       style.id = 'detail-theme';
-      style.textContent = await appearance;
+      style.textContent = await theme;
       document.head.append(style);
     }
     if (generation !== panelToken || area !== selected()) return;
-    kit.renderEntries(entries, release, response.rows);
+    (await kit).renderEntries(entries, release, response.rows);
   } catch (error) {
     if (generation === panelToken) entries.textContent = error.message;
   }
@@ -54,6 +55,8 @@ async function present() {
   const generation = ++stateToken;
   areaControl.value = area;
   document.querySelector('#download').disabled = true;
+  document.querySelector('#area-name').textContent = '正在载入';
+  document.querySelector('#summary').textContent = '';
   const current = summaryFor(area);
   dataStates.set(area, current);
   if (url.searchParams.get('view') === 'records') void showEntries(area);
@@ -89,7 +92,6 @@ document.querySelector('#download').addEventListener('click', async () => {
   if (release) kit.download(release);
 });
 addEventListener('popstate', () => { void present(); });
-void summaryFor('central');
 void present();
 const field = document.querySelector('#lookup');
 field.addEventListener('input', async () => {
