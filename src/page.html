@@ -8,14 +8,31 @@
 :root { color-scheme:light; background:#eef2ef; color:#182d27; font:15px/1.55 system-ui,sans-serif }
 * { box-sizing:border-box }
 body { margin:0 }
-main { max-width:980px; margin:auto; padding:28px 16px 50px }
-h1 { font-size:1.75rem; line-height:1.2; margin:0 0 1.2rem }
-section { margin:.8rem 0; padding:14px; border:1px solid #c5d2cb; background:#fbfdfb; border-radius:9px }
+main { width:390px; max-width:100%; min-height:680px; margin:0 auto; padding:10px 8px 20px }
+h1 { font-size:1.25rem; line-height:1.2; margin:0 0 .6rem }
+section { margin:.5rem 0; padding:10px; border:1px solid #c5d2cb; background:#fbfdfb; border-radius:9px }
 button,select,input,textarea { font:inherit; color:inherit; margin:2px; max-width:100% }
 button { padding:5px 9px; border:1px solid #7c968a; border-radius:5px; background:#f0f7f2; cursor:pointer }
+button:disabled { opacity:.45; cursor:default }
 button:focus-visible, a:focus-visible { outline:2px solid #126b4b; outline-offset:2px }
-output { display:block; min-height:1.6em; margin-top:8px; font-variant-numeric:tabular-nums }
+output { display:block; min-height:1.6em; margin-top:6px; font-variant-numeric:tabular-nums }
 [hidden] { display:none !important }
+
+/* 虚拟滚动容器：固定高度，仅可视窗口内的行持有本地预览地址 */
+#attachments {
+  height:430px; margin:6px 0 0;
+  overflow-y:auto; border:1px solid #d3ddd7; border-radius:6px; background:#fff;
+}
+/* 撑高滚动区并作为行的定位上下文;行在其内部绝对定位、随内容滚动 */
+#scroller-spacer { position:relative; width:100% }
+.row {
+  position:absolute; left:0; right:0; height:64px;
+  display:flex; align-items:center; gap:8px;
+  padding:4px 8px; border-bottom:1px solid #e6ece9; background:#fff;
+}
+.row img { width:75px; height:45px; flex:0 0 auto; object-fit:cover; border:1px solid #d3ddd7; border-radius:3px; background:#f3f6f4 }
+.row .name { flex:1 1 auto; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:13px }
+.row button { flex:0 0 auto }
 </style>
 </head>
 <body><main><h1>压纹样片附件袋</h1>
@@ -24,7 +41,7 @@ output { display:block; min-height:1.6em; margin-top:8px; font-variant-numeric:t
   <label>添加样片 <input id="files" type="file" accept="image/*" multiple></label>
   <button id="sample">加入样例图</button><button id="undo">撤销删除</button><button id="close">关闭 / 打开附件袋</button>
   <output id="status">可以加入本地图片</output>
-  <ol id="attachments"></ol>
+  <div id="attachments"><div id="scroller-spacer"></div></div>
 </section>
 
 </main><script type="module" src="__APP_ENTRY__"></script></body>
