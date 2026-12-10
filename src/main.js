@@ -1,3 +1,5 @@
+import { download } from './csv.js';
+
 const areaControl = document.querySelector('#area');
 const entries = document.querySelector('#record');
 const openButton = document.querySelector('#open');
@@ -20,7 +22,6 @@ async function read(url) {
 }
 const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
-const report = () => import('./csv.js');
 
 async function showEntries(area) {
   const generation = ++panelToken;
@@ -76,10 +77,9 @@ openButton.addEventListener('click', () => {
   if (!entries.hidden) update(areaControl.value, false);
   else update(areaControl.value, true);
 });
-document.querySelector('#download').addEventListener('click', async () => {
+document.querySelector('#download').addEventListener('click', () => {
   const release = active;
-  const kit = await report();
-  if (release) kit.download(release);
+  if (release) download(release);
 });
 addEventListener('popstate', () => { void present(); });
 void present();
