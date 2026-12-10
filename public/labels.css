@@ -1,0 +1,5 @@
+#sheets article { display:flex; gap:12px; align-items:center; height:44mm; margin:0; border-bottom:1px dashed #777 }
+#sheets img { width:55mm; height:32mm; object-fit:contain }
+#sheets p { max-width:120px; white-space:nowrap; overflow:hidden }
+@page { size:A4; margin:16mm }
+@media print { main { padding:0 } h1,#chooser,#tools { display:none } }

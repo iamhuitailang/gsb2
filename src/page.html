@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>光学样片标签出纸</title>
+<style>
+:root { color-scheme:light; background:#eef2ef; color:#182d27; font:15px/1.55 system-ui,sans-serif }
+* { box-sizing:border-box }
+body { margin:0 }
+main { max-width:980px; margin:auto; padding:28px 16px 50px }
+h1 { font-size:1.75rem; line-height:1.2; margin:0 0 1.2rem }
+section { margin:.8rem 0; padding:14px; border:1px solid #c5d2cb; background:#fbfdfb; border-radius:9px }
+button,select,input,textarea { font:inherit; color:inherit; margin:2px; max-width:100% }
+button { padding:5px 9px; border:1px solid #7c968a; border-radius:5px; background:#f0f7f2; cursor:pointer }
+button:focus-visible, a:focus-visible { outline:2px solid #126b4b; outline-offset:2px }
+output { display:block; min-height:1.6em; margin-top:8px; font-variant-numeric:tabular-nums }
+[hidden] { display:none !important }
+</style>
+<link rel="preload" href="/plate-art.svg" as="image">
+<link rel="stylesheet" href="/labels.css">
+</head>
+<body><main><h1>光学样片标签出纸</h1>
+<section id="chooser">
+  <p>选择要出纸的样片，每张标签对应一个现有条目。</p>
+  <div id="items"></div>
+  <button id="preview">打开出纸预览</button>
+</section>
+<section id="preview-pane" hidden>
+  <div id="tools"><button id="print">打印</button><button id="close">关闭</button></div>
+  <div id="sheets"></div>
+</section>
+
+</main><script type="module" src="__APP_ENTRY__"></script></body>
+</html>
