@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>站台播报剪段核听</title>
+<style>
+:root { color-scheme:light; background:#eef2ef; color:#182d27; font:15px/1.55 system-ui,sans-serif }
+* { box-sizing:border-box }
+body { margin:0 }
+main { max-width:980px; margin:auto; padding:28px 16px 50px }
+h1 { font-size:1.75rem; line-height:1.2; margin:0 0 1.2rem }
+section { margin:.8rem 0; padding:14px; border:1px solid #c5d2cb; background:#fbfdfb; border-radius:9px }
+button,select,input,textarea { font:inherit; color:inherit; margin:2px; max-width:100% }
+button { padding:5px 9px; border:1px solid #7c968a; border-radius:5px; background:#f0f7f2; cursor:pointer }
+button:focus-visible, a:focus-visible { outline:2px solid #126b4b; outline-offset:2px }
+output { display:block; min-height:1.6em; margin-top:8px; font-variant-numeric:tabular-nums }
+[hidden] { display:none !important }
+</style>
+</head>
+<body><main><h1>站台播报剪段核听</h1>
+<section aria-label="站台目录">
+  <label>站台 <select id="station"><option value="east">东港台</option><option value="west">河西台</option></select></label>
+  <label>播报 <select id="cue"><option value="0">首班提示</option><option value="1">换乘提示</option></select></label>
+  <button id="play">试听</button><button id="stop">停止</button><button id="close">收起试听</button>
+  <output id="status" aria-live="polite">请选择播报</output>
+  <audio id="audio" controls preload="none" hidden></audio>
+</section>
+
+</main><script type="module" src="__APP_ENTRY__"></script></body>
+</html>
