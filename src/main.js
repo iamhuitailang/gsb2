@@ -22,15 +22,36 @@ async function read(url) {
 const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
-const fragments = new Map();
-for (const row of lookupData) {
-  const normalized = row.label.normalize('NFKC').toLowerCase();
-  for (let end = 1; end <= normalized.length; end++) {
-    const key = normalized.slice(0, end);
-    fragments.set(key, [...(fragments.get(key) ?? []), row.key]);
+const lookupKeys = lookupData.map(row => row.key);
+const lookupLabels = lookupData.map(row => row.label.normalize('NFKC').toLowerCase());
+const lookupOrder = lookupLabels
+  .map((_, index) => index)
+  .sort((a, b) => lookupLabels[a] < lookupLabels[b] ? -1 : lookupLabels[a] > lookupLabels[b] ? 1 : 0);
+const sortedLabels = lookupOrder.map(index => lookupLabels[index]);
+const lookupCache = new Map();
+window.lookupMatches = input => {
+  const prefix = input.normalize('NFKC').toLowerCase();
+  const cached = lookupCache.get(prefix);
+  if (cached) return cached;
+  let matches = [];
+  if (prefix) {
+    let lo = 0;
+    let hi = sortedLabels.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (sortedLabels[mid] < prefix) lo = mid + 1;
+      else hi = mid;
+    }
+    const matched = [];
+    for (let i = lo; i < sortedLabels.length && sortedLabels[i].startsWith(prefix); i++) {
+      matched.push(lookupOrder[i]);
+    }
+    matched.sort((a, b) => a - b);
+    matches = matched.map(index => lookupKeys[index]);
   }
-}
-window.lookupMatches = input => fragments.get(input.normalize('NFKC').toLowerCase()) ?? [];
+  lookupCache.set(prefix, matches);
+  return matches;
+};
 
 async function showEntries(area) {
   const generation = ++panelToken;
