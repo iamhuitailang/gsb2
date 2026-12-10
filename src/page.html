@@ -14,6 +14,9 @@ button,input,select{padding:.55em .8em;font:inherit;background:white;color:inher
 button{cursor:pointer}button[aria-pressed=true],tr[aria-selected=true]{background:#c5e6db}
 :focus-visible{outline:2px solid #006c65;outline-offset:2px}
 output{display:block;min-height:1.5em;color:#174e47;margin:10px 0}
+.progress-line{display:flex;align-items:center;gap:10px;margin:8px 0}
+progress{flex:1;max-width:420px;height:14px}
+.progress-text{color:#49625d;font-variant-numeric:tabular-nums}
 .scroller{height:410px;overflow:auto;overflow-anchor:none;position:relative;background:#fcfdfd}
 table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #d9e4e1;text-align:left;padding:7px 10px}
 tr{height:39px}.active{background:#c5e6db}canvas,img{display:block;max-width:100%}
@@ -26,6 +29,10 @@ figure{margin:8px 0}figcaption{padding:5px 0}small{color:#49625d}
 <section aria-label="样本复核">
 <div class="toolbar" id="controls"><label for="query">筛孔组</label><input id="query" aria-label="筛孔组" value="A-017"><button id="quick">标记</button><span id="quick-count" aria-label="标记次数">0</span></div>
 <output id="status" aria-live="polite"></output>
+<div class="progress-line">
+<progress id="progress" max="180000" value="0" aria-label="统计进度"></progress>
+<span id="progress-text" class="progress-text" aria-live="off">尚未开始统计</span>
+</div>
 <div id="stage"></div>
 </section>
 </main>
