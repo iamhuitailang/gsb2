@@ -22,12 +22,22 @@ async function read(url) {
 const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
+// 历史样本前缀索引：key 为 NFKC 归一化并小写后的标签前缀，
+// value 为按 lookupData 原始顺序累积的车辆编号列表。
+// 每个前缀桶只做一次 push（总工作量与全部标签前缀数同阶），
+// 不能用展开旧数组再追加的写法——那会让共享短前缀的桶反复整体拷贝，
+// 在万条样本上形成 O(n^2) 的主线程长任务。
 const fragments = new Map();
 for (const row of lookupData) {
   const normalized = row.label.normalize('NFKC').toLowerCase();
   for (let end = 1; end <= normalized.length; end++) {
     const key = normalized.slice(0, end);
-    fragments.set(key, [...(fragments.get(key) ?? []), row.key]);
+    let bucket = fragments.get(key);
+    if (bucket === undefined) {
+      bucket = [];
+      fragments.set(key, bucket);
+    }
+    bucket.push(row.key);
   }
 }
 window.lookupMatches = input => fragments.get(input.normalize('NFKC').toLowerCase()) ?? [];
