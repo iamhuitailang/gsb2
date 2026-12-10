@@ -21,9 +21,6 @@ async function read(url) {
 const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
-for (const event of ['pointerenter', 'focus']) {
-  openButton.addEventListener(event, () => { void details(); }, {passive:true});
-}
 
 async function showEntries(area) {
   const generation = ++panelToken;
@@ -96,3 +93,19 @@ field.addEventListener('input', async () => {
   if (sent !== field.value || area !== areaControl.value) return;
   output.textContent = result.rows.length ? result.rows.map(row => row.note).join(' · ') : '没有匹配记录';
 });
+
+const lazyImages = document.querySelectorAll('img[data-src]');
+if ('IntersectionObserver' in window) {
+  const imageObserver = new IntersectionObserver(entriesView => {
+    for (const entry of entriesView) {
+      if (!entry.isIntersecting) continue;
+      const image = entry.target;
+      image.src = image.dataset.src;
+      image.removeAttribute('data-src');
+      imageObserver.unobserve(image);
+    }
+  });
+  lazyImages.forEach(image => imageObserver.observe(image));
+} else {
+  lazyImages.forEach(image => { image.src = image.dataset.src; image.removeAttribute('data-src'); });
+}
