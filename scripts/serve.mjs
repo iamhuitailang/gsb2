@@ -32,8 +32,45 @@ async function route(req, res, url) {
       'Cache-Control': 'no-cache', 'Vary': 'Accept-Encoding' });
     return res.end(body);
   }
-  res.writeHead(200, { 'Content-Type': type, 'Content-Length': info.size, 'Cache-Control': 'no-cache' });
+  const range = parseRange(req.headers.range, info.size);
+  if (range) {
+    if (range.unsatisfiable) {
+      res.writeHead(416, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Range': `bytes */${info.size}`,
+        'Cache-Control': 'no-cache' });
+      return res.end('Range Not Satisfiable');
+    }
+    res.writeHead(206, {
+      'Content-Type': type,
+      'Content-Length': range.end - range.start + 1,
+      'Content-Range': `bytes ${range.start}-${range.end}/${info.size}`,
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'no-cache',
+    });
+    return createReadStream(file, { start: range.start, end: range.end }).pipe(res);
+  }
+  res.writeHead(200, { 'Content-Type': type, 'Content-Length': info.size,
+    'Cache-Control': 'no-cache', 'Accept-Ranges': 'bytes' });
   createReadStream(file).pipe(res);
+}
+
+function parseRange(header, size) {
+  const match = /^bytes=(\d*)-(\d*)$/.exec((header ?? '').trim());
+  if (!match) return null;
+  const [, startText, endText] = match;
+  if (startText === '') {
+    if (endText === '') return null;
+    const length = Math.min(Number(endText), size);
+    return { start: size - length, end: size - 1 };
+  }
+  const start = Number(startText);
+  if (!Number.isSafeInteger(start)) return null;
+  if (endText === '') {
+    // 开区间越界属于不可满足范围,交由上层回 416,而不是当作没有 Range 头。
+    return start >= size ? { unsatisfiable: true } : { start, end: size - 1 };
+  }
+  const end = Number(endText);
+  if (!Number.isSafeInteger(end) || start > end) return null;
+  return start >= size ? { unsatisfiable: true } : { start, end: Math.min(end, size - 1) };
 }
 
 createServer(async (req, res) => {
