@@ -22,28 +22,51 @@ const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
 
+const entryRequests = new Map();
+function entriesFor(area) {
+  const trial = here().searchParams.get('trial');
+  const key = area + '\u0000' + (trial ?? '');
+  let request = entryRequests.get(key);
+  if (!request) {
+    const search = new URLSearchParams({area});
+    if (trial) search.set('trial', trial);
+    request = read('/api/entries?' + search);
+    entryRequests.set(key, request);
+    const settle = () => {
+      if (entryRequests.get(key) === request) entryRequests.delete(key);
+    };
+    request.then(settle, settle);
+  }
+  return request;
+}
+
 async function showEntries(area) {
   const generation = ++panelToken;
   entries.hidden = false;
   entries.textContent = '读取中';
-  const search = new URLSearchParams({area});
-  const trial = here().searchParams.get('trial');
-  if (trial) search.set('trial', trial);
   const base = dataStates.get(area) ?? summaryFor(area);
-  const request = () => read('/api/entries?' + search);
   try {
-  const [release, response] = await Promise.all([base, request()]);
+    const [release, response] = await Promise.all([base, entriesFor(area)]);
     const kit = await details();
+    if (generation !== panelToken || entries.hidden || selected() !== area) return;
     kit.renderEntries(entries, release, response.rows);
   } catch (error) {
-    if (generation === panelToken) entries.textContent = error.message;
+    if (generation === panelToken && !entries.hidden) entries.textContent = error.message;
   }
 }
 
+let shownArea;
 async function present() {
   const url = here();
   const area = selected(url);
   const generation = ++stateToken;
+  if (area !== shownArea) {
+    shownArea = area;
+    active = undefined;
+    const label = [...areaControl.options].find(option => option.value === area)?.textContent ?? '';
+    document.querySelector('#area-name').textContent = label;
+    document.querySelector('#summary').textContent = '正在载入';
+  }
   areaControl.value = area;
   document.querySelector('#download').disabled = true;
   const current = summaryFor(area);
@@ -54,7 +77,7 @@ async function present() {
     entries.hidden = true;
   }
   const release = await current;
-  if (generation !== stateToken) return;
+  if (generation !== stateToken || selected() !== area) return;
   active = release;
   document.querySelector('#area-name').textContent = release.name;
   document.querySelector('#summary').textContent = release.id + ' · ' + release.status;
