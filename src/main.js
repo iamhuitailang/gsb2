@@ -1,4 +1,4 @@
-import lookupData from './lookup-data.json';
+import { lookupMatches, indexReady } from './lookup.js';
 const areaControl = document.querySelector('#area');
 const entries = document.querySelector('#record');
 const openButton = document.querySelector('#open');
@@ -19,18 +19,22 @@ async function read(url) {
   if (!res.ok) throw new Error('暂时无法读取记录');
   return res.json();
 }
-const summaryFor = area => read('/api/records?area=' + area);
+// Share the in-flight records request so the overview and the records panel never
+// read the same batch twice on a cold open. Failed reads are evicted so a later
+// navigation can retry instead of replaying a rejected promise.
+const recordsInFlight = new Map();
+function summaryFor(area) {
+  const existing = recordsInFlight.get(area);
+  if (existing) return existing;
+  const request = read('/api/records?area=' + area)
+    .finally(() => recordsInFlight.delete(area));
+  recordsInFlight.set(area, request);
+  return request;
+}
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
-const fragments = new Map();
-for (const row of lookupData) {
-  const normalized = row.label.normalize('NFKC').toLowerCase();
-  for (let end = 1; end <= normalized.length; end++) {
-    const key = normalized.slice(0, end);
-    fragments.set(key, [...(fragments.get(key) ?? []), row.key]);
-  }
-}
-window.lookupMatches = input => fragments.get(input.normalize('NFKC').toLowerCase()) ?? [];
+window.lookupMatches = lookupMatches;
+window.indexReady = indexReady;
 
 async function showEntries(area) {
   const generation = ++panelToken;
