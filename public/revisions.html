@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>已发布修订</title>
+<main><h1>已发布修订</h1><p>两间房的值班修订从这里发布。</p>
+<button id="publish">发布制版间新修订</button><output id="notice"></output>
+</main>
+<script>
+document.querySelector('#publish').onclick = async () => {
+  const response = await fetch('/revision?room=B', { method:'POST' });
+  document.querySelector('#notice').textContent = '已发布 R' + (await response.json()).revision;
+};
+</script>
+</html>
