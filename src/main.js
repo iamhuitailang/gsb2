@@ -83,11 +83,40 @@ document.querySelector('#download').addEventListener('click', async () => {
 });
 addEventListener('popstate', () => { void present(); });
 void present();
-const check = () => read('/api/heart?area=' + areaControl.value).then(state => {
-  document.querySelector('#health').textContent = state.label;
+let heartBusy = false;
+let heartRefreshDue = false;
+let heartTimer;
+async function checkHealth() {
+  const area = areaControl.value;
+  try {
+    const state = await read('/api/heart?area=' + area);
+    if (area === areaControl.value) document.querySelector('#health').textContent = state.label;
+  } catch {
+    // 单次状态检查失败不改写当前状态, 等下一轮
+  }
+}
+function scheduleHeart(delay) {
+  clearTimeout(heartTimer);
+  heartTimer = setTimeout(heartTick, delay);
+}
+async function heartTick() {
+  if (document.hidden || heartBusy) return; // 后台不发新请求; 同一时刻只允许一个检查在途
+  heartBusy = true;
+  try {
+    await checkHealth();
+  } finally {
+    heartBusy = false;
+  }
+  if (document.hidden) return; // 进入后台则停止续轮询, 等 visibilitychange 唤醒
+  scheduleHeart(heartRefreshDue ? 0 : 220);
+  heartRefreshDue = false;
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (heartBusy) heartRefreshDue = true; // 在途请求落地后立即补一次, 不并飞
+  scheduleHeart(0); // 回到前台立即检查, 不等下一个轮询周期
 });
-void check();
-setInterval(() => { void check(); }, 220);
+scheduleHeart(0);
 const field = document.querySelector('#lookup');
 field.addEventListener('input', async () => {
   const sent = field.value;
