@@ -1,3 +1,5 @@
+import { describeHit } from './search-assist.js';
+
 const areaControl = document.querySelector('#area');
 const entries = document.querySelector('#record');
 const openButton = document.querySelector('#open');
@@ -91,5 +93,5 @@ field.addEventListener('input', async () => {
   const output = document.querySelector('#findings');
   if (!sent.trim()) { output.textContent = ''; return; }
   const result = await read('/api/search?' + new URLSearchParams({q:sent, area}));
-  output.textContent = result.rows.length ? result.rows.map(row => row.note).join(' · ') : '没有匹配记录';
+  output.textContent = result.rows.length ? result.rows.map(row => describeHit(area, row)).join(' · ') : '没有匹配记录';
 });
