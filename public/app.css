@@ -12,3 +12,7 @@ input,button,select{font:inherit;min-height:2.6rem;padding:.3rem .65rem}button{b
 .media img{width:100%;height:auto;display:block}.media figure{margin:.4rem 0}
 @media(max-width:620px){#map{display:none}header{padding:.75rem 1rem}.records .line{grid-template-columns:4em 1fr}}
 #bulletin{min-height:3.4rem;margin:.85rem 0}
+
+#health-history { display: grid; grid-template-columns: repeat(auto-fill, minmax(7px, 1fr)); gap: 2px; }
+#health-history span { min-height: 5px; background: #699879; border-radius: 1px; }
+#health-history .alert { background: #b65c42; }

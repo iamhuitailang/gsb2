@@ -83,8 +83,23 @@ document.querySelector('#download').addEventListener('click', async () => {
 });
 addEventListener('popstate', () => { void present(); });
 void present();
+const historyView = document.querySelector('#health-history');
+
+function showHealthHistory(state) {
+  historyView.replaceChildren();
+  historyView.setAttribute('aria-label', state.label + '，最近720个样本');
+  for (const [index, reading] of state.samples.entries()) {
+    const sample = document.createElement('span');
+    sample.title = '样本 ' + (index + 1) + ' · ' + reading;
+    sample.classList.toggle('alert', reading >= 75);
+    historyView.append(sample);
+    sample.style.height = Math.max(5, Math.round(sample.getBoundingClientRect().width / 2)) + 'px';
+  }
+}
+
 const check = () => read('/api/heart?area=' + areaControl.value).then(state => {
   document.querySelector('#health').textContent = state.label;
+  showHealthHistory(state);
 });
 void check();
 setInterval(() => { void check(); }, 220);

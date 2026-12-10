@@ -19,7 +19,13 @@ export const routes = {
     return {delay: area === 'central' ? 260 : area === 'north' ? 100 : 140, data: {rows:details[area]}};
   },
   '/api/board-message': () => ({delay: 410, data:{message: "今日换热站会涉及交接班，请在本班结束前完成记录核验。"}}),
-  '/api/heart': url => ({delay: 340, data:{area:group(url),label:'服务状态正常'}}),
+  '/api/heart': url => {
+    const area = group(url);
+    const offset = Object.keys(records).indexOf(area) + 1;
+    const samples = Array.from({length: 720}, (_, i) => (i * 13 + offset * 19) % 101);
+    const label = records[area].name + (samples.at(-1) >= 75 ? ' · 待复核' : ' · 正常');
+    return {delay: area === 'central' ? 395 : 315, data:{area, label, samples}};
+  },
   '/api/search': url => {
     const q = (url.searchParams.get('q') ?? '').toUpperCase();
     const area = group(url);
