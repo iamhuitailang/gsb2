@@ -2,6 +2,8 @@ const areaControl = document.querySelector('#area');
 const entries = document.querySelector('#record');
 const openButton = document.querySelector('#open');
 const dataStates = new Map();
+const ENTRIES_TTL = 20000;
+const entryCache = new Map();
 let active;
 let stateToken = 0;
 let panelToken = 0;
@@ -22,17 +24,24 @@ const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
 
+function entriesFor(area, trial) {
+  const key = area + '|' + (trial ?? '');
+  const cached = entryCache.get(key);
+  if (cached && performance.now() - cached.savedAt < ENTRIES_TTL) return cached.promise;
+  const promise = read('/api/entries?' + new URLSearchParams(trial ? {area, trial} : {area}));
+  entryCache.set(key, {promise, savedAt: performance.now()});
+  promise.catch(() => entryCache.delete(key));
+  return promise;
+}
+
 async function showEntries(area) {
   const generation = ++panelToken;
   entries.hidden = false;
   entries.textContent = '读取中';
-  const search = new URLSearchParams({area});
   const trial = here().searchParams.get('trial');
-  if (trial) search.set('trial', trial);
   const base = dataStates.get(area) ?? summaryFor(area);
-  const request = () => read('/api/entries?' + search);
   try {
-  const [release, response] = await Promise.all([base, request()]);
+  const [release, response] = await Promise.all([base, entriesFor(area, trial)]);
     const kit = await details();
     if (generation !== panelToken || area !== selected()) return;
     kit.renderEntries(entries, release, response.rows);

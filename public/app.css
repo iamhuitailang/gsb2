@@ -5,7 +5,8 @@
 input,button,select{font:inherit;min-height:2.6rem;padding:.3rem .65rem}button{background:#edf2f9;border:1px solid #aabbce;border-radius:5px;color:#172944;cursor:pointer}
 .box,.records{background:#fff;border:1px solid #d3deea;padding:1rem;margin:1rem 0;border-radius:7px}
 .box{min-height:136px}#area-name{height:1.55em}#summary{min-height:1.55em}
-#bulletin:not(:empty){margin:.85rem 0;padding:.75rem;background:#fff5cf;color:#413807;border-radius:4px}
+#bulletin{min-height:calc(49.6px + 1.5rem);margin:.85rem 0;padding:.75rem;border-radius:4px}
+#bulletin:not(:empty){background:#fff5cf;color:#413807}
 #findings{min-height:2.6rem;overflow-wrap:anywhere}
 .records .line{display:grid;grid-template-columns:5em 1fr 1fr;gap:.75em;border-top:1px solid #e6edf5;padding:.55rem 0}
 #map{max-width:100%;height:auto}.media{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin-top:2rem}
