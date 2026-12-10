@@ -5,6 +5,9 @@ const dataStates = new Map();
 let active;
 let stateToken = 0;
 let panelToken = 0;
+let healthToken = 0;
+let healthInFlight = false;
+let healthAbort = null;
 
 function here() {
   return new URL(location.href);
@@ -13,8 +16,8 @@ function selected(url = here()) {
   const area = url.searchParams.get('area');
   return [...areaControl.options].some(option => option.value === area) ? area : 'central';
 }
-async function read(url) {
-  const res = await fetch(url);
+async function read(url, signal) {
+  const res = await fetch(url, signal ? {signal} : undefined);
   if (!res.ok) throw new Error('暂时无法读取记录');
   return res.json();
 }
@@ -30,11 +33,11 @@ async function showEntries(area) {
   const trial = here().searchParams.get('trial');
   if (trial) search.set('trial', trial);
   const base = dataStates.get(area) ?? summaryFor(area);
-  const request = () => read('/api/entries?' + search);
+  // 船期明细与泊位状态互不依赖, 并行发起避免等状态返回后才请求明细的瀑布
+  const entryResponse = read('/api/entries?' + search);
+  const kitReady = details();
   try {
-  const release = await base;
-  const response = await request();
-    const kit = await details();
+    const [release, response, kit] = await Promise.all([base, entryResponse, kitReady]);
     if (generation !== panelToken || area !== selected()) return;
     kit.renderEntries(entries, release, response.rows);
   } catch (error) {
@@ -56,7 +59,7 @@ async function present() {
     entries.hidden = true;
   }
   const release = await current;
-  if (generation !== stateToken) return;
+  if (generation !== stateToken || area !== selected()) return;
   active = release;
   document.querySelector('#area-name').textContent = release.name;
   document.querySelector('#summary').textContent = release.id + ' · ' + release.status;
@@ -84,11 +87,36 @@ document.querySelector('#download').addEventListener('click', async () => {
 });
 addEventListener('popstate', () => { void present(); });
 void present();
-const check = () => read('/api/heart?area=' + areaControl.value).then(state => {
-  document.querySelector('#health').textContent = state.label;
+
+// 状态检查: 标签后台时不新增请求; 在途最多一个; 响应按区域和代次守卫, 迟到结果不会覆盖当前泊位
+async function checkHealth() {
+  if (document.hidden || healthInFlight) return;
+  healthInFlight = true;
+  const generation = ++healthToken;
+  const area = areaControl.value;
+  healthAbort = new AbortController();
+  try {
+    const state = await read('/api/heart?area=' + area, healthAbort.signal);
+    if (generation === healthToken && area === areaControl.value) {
+      document.querySelector('#health').textContent = state.label;
+    }
+  } catch {
+    // 中止或单次检查失败都保留原状态, 等下一轮
+  } finally {
+    healthInFlight = false;
+    healthAbort = null;
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    // 标签进入后台: 中止在途检查, 后台期间不再产生状态请求
+    healthAbort?.abort();
+  } else {
+    void checkHealth();
+  }
 });
-void check();
-setInterval(() => { void check(); }, 220);
+void checkHealth();
+setInterval(() => { void checkHealth(); }, 220);
 const field = document.querySelector('#lookup');
 field.addEventListener('input', async () => {
   const sent = field.value;
