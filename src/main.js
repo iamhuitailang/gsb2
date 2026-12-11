@@ -1,53 +1,124 @@
 import './inspection.js';
-import { config } from './config.js';
 import { button, node, report, stage } from './ui.js';
+import { registerCurrentRecord } from './records.js';
 
-const results=node('pre',{id:'ledger'});
+const results = node('pre', { id: 'ledger' });
 stage.append(results);
-let current='A'; let complete=0; let counter=0; let operation;
-async function post(url,body) {
-  const reply=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  return {ok:reply.ok,...await reply.json()};
+const KEYS = ['A', 'B'];
+let current = 'A';
+let counter = 0;
+let complete = 0;
+
+// 每个截面各自维护确认与复查状态；各自的序号单调递增，迟到回包按序号作废，
+// 任何一个修订的失败都无法抹掉另一个修订已成功的提示。
+const state = Object.fromEntries(KEYS.map(key => [key, ({
+  writeSeq: 0, lookupSeq: 0, write: 'idle', lookup: 'idle',
+})]));
+// 复查在途去重：同一截面在途期间重复点击复用同一个请求
+const inflight = new Map();
+
+registerCurrentRecord(() => current);
+
+async function post(url, body) {
+  const reply = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return { ok: reply.ok, ...await reply.json().catch(() => ({})) };
 }
-async function ledger() {
-  const record=await (await fetch('/api/ledger')).json();
-  results.textContent=JSON.stringify(record.items);
-  report(`当前 ${current} · 已落盘 ${record.items.length}`,{current,complete,count:record.items.length});
+
+function describe(phase, value) {
+  if (value === 'ok') return `${phase}成功`;
+  if (value === 'error') return `${phase}失败`;
+  if (value === 'pending') return `${phase}中`;
+  return '';
 }
-async function lookup(key) {
-  const response=await fetch(`/api/result?key=${key}`);
-  const result=await response.json();
-  results.textContent=`当前 ${current} · ${result.key} · ${response.ok?'成功':'失败'}`;
-  report(results.textContent,{current,lookupKey:result.key,lookupResult:response.ok?'ok':'error',complete:++complete});
+
+function render() {
+  const s = state[current];
+  const parts = [`当前 ${current}`];
+  const write = describe('确认', s.write);
+  const lookup = describe('复查', s.lookup);
+  if (write) parts.push(write);
+  if (lookup) parts.push(lookup);
+  if (!write && !lookup) parts.push('等待签认');
+  report(parts.join(' · '), { current, complete });
+  results.textContent = JSON.stringify(KEYS.map(key => ({ key, 确认: state[key].write, 复查: state[key].lookup })));
 }
-async function save() {
-  const key=current;
-  operation='attempt-'+(++counter);
-  const result=await post('/api/write',{keys:config.index===3?['A','B']:[key], key, operation});
-  if (config.index===1) {
-    await Promise.all(Array.from({length:4},()=>lookup(key)));
-    return;
+
+// 服务端 ledger 是持久化事实来源：只按落盘结果升级为成功，不做降级
+async function refreshLedger() {
+  const record = await (await fetch('/api/ledger')).json();
+  results.textContent = JSON.stringify(record.items);
+  for (const item of record.items) {
+    if (state[item.key]) state[item.key].write = 'ok';
   }
-  complete++;
-  report(result.failed?.length?`未写入 ${result.failed.join('、')}`:'回执已到',{complete,returned:key});
-  await ledger();
+  render();
+  return record.items.length;
 }
-button('run','确认当前记录',()=>save());
-button('change','切到另一记录',()=>{current=current==='A'?'B':'A';report(`当前 ${current}`,{current});});
-button('cancel','取消确认',()=>{
-  report('草稿仍在',{cancelled:1});
-  ledger(); ledger(); ledger();
+
+async function save() {
+  const key = current;
+  const s = state[key];
+  const seq = ++s.writeSeq;
+  const operation = 'attempt-' + (++counter);
+  s.write = 'pending';
+  render();
+  let result;
+  try {
+    result = await post('/api/write', { keys: [key], key, operation });
+  } catch {
+    result = { ok: false };
+  }
+  if (seq !== s.writeSeq) return; // 同截面已有更新的确认，本回包作废
+  s.write = result.ok && !result.failed?.length ? 'ok' : 'error';
+  complete++;
+  render();
+  await refreshLedger();
+}
+
+function lookup(key) {
+  const pending = inflight.get(key);
+  if (pending) return pending; // 在途相同复查合并，不再发起业务查询
+  const s = state[key];
+  const seq = ++s.lookupSeq;
+  s.lookup = 'pending';
+  render();
+  const task = (async () => {
+    let ok = false;
+    try {
+      const response = await fetch(`/api/result?key=${key}`);
+      await response.json().catch(() => ({}));
+      ok = response.ok;
+    } catch {
+      ok = false;
+    }
+    inflight.delete(key);
+    if (seq !== s.lookupSeq) return; // 迟到回包不得覆盖任何截面的现有提示
+    s.lookup = ok ? 'ok' : 'error';
+    complete++;
+    render();
+  })();
+  inflight.set(key, task);
+  return task;
+}
+
+button('run', '确认当前记录', () => { void save(); });
+button('change', '切到另一记录', () => {
+  current = current === 'A' ? 'B' : 'A';
+  render();
 });
-button('retry','补试未确认',async()=>{
-  if(config.index===3) {
-    const id=operation;
-    await Promise.all([post('/api/write',{key:'A',operation:id}),post('/api/write',{key:'B',operation:id})]);
-    complete++; await ledger();
-  } else save();
+button('cancel', '取消确认', () => {
+  report('草稿仍在', { current, cancelled: 1 });
+  void refreshLedger();
 });
-button('uncertain','确认后模拟丢回执',async()=>{
-  await post('/api/write',{key:current,operation:operation='attempt-'+(++counter),lose:true});
-  report('未获得回执',{uncertain:1});
+button('retry', '补试未确认', () => { void save(); });
+button('uncertain', '确认后模拟丢回执', async () => {
+  const key = current;
+  const operation = 'attempt-' + (++counter);
+  await post('/api/write', { key, operation, lose: true }).catch(() => {});
+  report('未获得回执', { current, uncertain: 1 });
+  await refreshLedger(); // 服务端可能已落盘，以 ledger 为准对齐
 });
-button('lookup','复查',()=>lookup(current));
-report('等待签认',{current,count:0,complete:0});
+button('lookup', '复查', () => { void lookup(current); });
+
+// 冷开只拉当前记录相关状态，并与重开后的持久结果保持一致
+await refreshLedger();
+render();
