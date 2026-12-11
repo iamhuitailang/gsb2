@@ -32,6 +32,8 @@ async function route(req,res) {
     return;
   }
   const relative=url.pathname==='/'?'/index.html':decodeURIComponent(url.pathname);
+  if(relative==='/reference/inspection-A.mjs')await wait(640);
+  if(relative==='/reference/inspection-B.mjs')await wait(100);
   const file=resolve(root,'.'+relative);
   if(!file.startsWith(root+sep))return reply(res,404,{message:'找不到资源'});
   let body;
