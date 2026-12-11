@@ -20,8 +20,9 @@ function get(url, key, fallback = '') { return url.searchParams.get(key) ?? fall
 
 async function family(req,res,url) {
   if (url.pathname !== '/api/notice') return;
-  await wait(700);
-  return reply(res,200,{revision:2,text:'扩展说明 · 样本 K-17 · 二次核对完成 · 正面方向以本批刻线为准',width:640,height:240});
+  const edition=get(url,'edition','A');
+  await wait(edition==='A'?700:140);
+  return reply(res,200,{edition,revision:2,text:edition+' 卷 · 扩展说明 · 样本 K-17 · 二次核对完成 · 正面方向以本批刻线为准',width:640,height:240});
 }
 
 
