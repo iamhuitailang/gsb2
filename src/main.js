@@ -10,7 +10,9 @@ const fixtures = [
 ];
 const view = node('div', { class: 'scrollbox' });
 const table = node('ol', { id:'rows' });
-view.append(table); stage.append(node('h2', {id:'summary'},'待重算'),view);
+view.append(table);
+const ruler = node('p', { id: 'ruler' }, '仪器箱签 C1 0–9 / C2 10–19 / C3 20–30');
+stage.append(ruler, node('h2', {id:'summary'},'待重算'),view);
 let marks=0;
 const input=fixtures[config.index];
 function samples(size) {
