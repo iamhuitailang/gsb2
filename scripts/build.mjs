@@ -6,7 +6,7 @@ await rm('dist', { recursive: true, force: true });
 await mkdir('dist/assets', { recursive: true });
 const result = await build({ entryPoints: { main: 'src/main.js' }, outdir: 'dist/assets',
   entryNames: '[name]-[hash]', chunkNames: '[name]-[hash]', bundle: true, splitting: true,
-  format: 'esm', minify: true, target: 'chrome120', metafile: true });
+  format: 'esm', minify: true, target: 'chrome120', metafile: true, external: ['/reference/*'] });
 const entry = Object.entries(result.metafile.outputs).find(([, info]) => info.entryPoint === 'src/main.js')[0];
 const html = (await readFile('src/page.html', 'utf8')).replaceAll('__TITLE__', config.title).replace('__ENTRY__', '/' + entry.slice(5));
 await writeFile('dist/index.html', html);
@@ -57,4 +57,15 @@ if (config.family === 'assets') {
   } else {
     await copyFile('assets/review.woff2', `${folder}/review.woff2`);
   }
+}
+
+await mkdir('dist/reference',{recursive:true});
+for(const group of ['A','B']) {
+  let state=(config.uid*12857)+(group==='A'?21:933);
+  const labels=Array.from({length:510},(_,i)=>{
+    const bytes=Buffer.alloc(59);
+    for(let j=0;j<bytes.length;j++){state^=state<<13;state^=state>>>17;state^=state<<5;bytes[j]=state&255;}
+    return {key:`${group}-${i+1}`,reading:(i*37+(group==='A'?11:23))%190,band:bytes.toString('base64')};
+  });
+  await writeFile(`dist/reference/inspection-${group}.mjs`,`export const group=${JSON.stringify(group)};export const labels=${JSON.stringify(labels)};`);
 }

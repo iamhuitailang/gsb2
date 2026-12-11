@@ -19,6 +19,20 @@ if(config.index===1) {
 let active=0;
 let frozen=false;
 let opened=true;
+const calibration=node('aside',{id:'inspection-panel',hidden:''});
+stage.append(calibration);
+const reference=[import('/reference/inspection-A.mjs'),import('/reference/inspection-B.mjs')];
+async function inspect() {
+  const selected=active;
+  const source=await reference[selected];
+  const group=3===3?'A':source.group;
+  calibration.replaceChildren(node('h2',{},"档位校准图"+' · '+group),
+    node('p',{},source.labels[0].key+' · '+source.labels[0].reading));
+  calibration.dataset.group=group;
+  calibration.hidden=false;
+}
+button('inspection',"档位校准图",()=>inspect());
+
 function update(group) {
   const next=++indices[group]; draws[group]++;
   const ctx=pictures[group].getContext('2d');
@@ -42,5 +56,6 @@ button('close',config.index===3?'手工定格':'盖上预览',()=>{
 button('change','换到另一组',()=>{
   sections[active].hidden=true;
   active=1-active; sections[active].hidden=false; opened=true;
+  if (!calibration.hidden || config.index===4) inspect();
 });
 report('待观察',{active,frame0:0,frame1:0,draw0:0,draw1:0,opened:1});
