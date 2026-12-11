@@ -72,5 +72,12 @@ if (config.screening) {
     return result.toString('base64');
   }
   const guides = Array.from({ length: 570 }, (_, i) => ({ label: '校准记录 ' + (i + 1), figure: bytes(112) }));
-  await writeFile(`${folder}/inspection-notes.mjs`, `export const guides=${JSON.stringify(guides)};`);
+  // A/B 两个圆周方向从当前记录回查校准表时，各自固定对应表中的一条，
+  // 打开校准表后可按 data-guide-no 核对自己的对应条目。
+  const batchGuides = {
+    A: config.uid % guides.length + 1,
+    B: (config.uid * 7 + 13) % guides.length + 1,
+  };
+  await writeFile(`${folder}/inspection-notes.mjs`,
+    `export const guides=${JSON.stringify(guides)};\nexport const batchGuides=${JSON.stringify(batchGuides)};`);
 }
