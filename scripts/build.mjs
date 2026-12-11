@@ -6,7 +6,7 @@ await rm('dist', { recursive: true, force: true });
 await mkdir('dist/assets', { recursive: true });
 const result = await build({ entryPoints: { main: 'src/main.js' }, outdir: 'dist/assets',
   entryNames: '[name]-[hash]', chunkNames: '[name]-[hash]', bundle: true, splitting: true,
-  format: 'esm', minify: true, target: 'chrome120', metafile: true });
+  format: 'esm', minify: true, target: 'chrome120', metafile: true, external: ['/reference/*'] });
 const entry = Object.entries(result.metafile.outputs).find(([, info]) => info.entryPoint === 'src/main.js')[0];
 const html = (await readFile('src/page.html', 'utf8')).replaceAll('__TITLE__', config.title).replace('__ENTRY__', '/' + entry.slice(5));
 await writeFile('dist/index.html', html);
@@ -57,4 +57,20 @@ if (config.family === 'assets') {
   } else {
     await copyFile('assets/review.woff2', `${folder}/review.woff2`);
   }
+}
+
+if (config.screening) {
+  const folder = 'dist/reference';
+  await mkdir(folder, { recursive: true });
+  let seed = config.uid * 391353;
+  function bytes(length) {
+    const result = Buffer.alloc(length);
+    for (let index = 0; index < length; index++) {
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+      result[index] = seed & 255;
+    }
+    return result.toString('base64');
+  }
+  const guides = Array.from({ length: 570 }, (_, i) => ({ label: '校准记录 ' + (i + 1), figure: bytes(112) }));
+  await writeFile(`${folder}/inspection-notes.mjs`, `export const guides=${JSON.stringify(guides)};`);
 }
