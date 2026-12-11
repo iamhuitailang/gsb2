@@ -19,8 +19,84 @@ async function read(url) {
   return res.json();
 }
 const summaryFor = area => read('/api/records?area=' + area);
-const details = () => import('./details.js');
+const details = () => importWithRecovery(() => import('./details.js'));
 const report = () => import('./csv.js');
+const MAX_ATTEMPTS = 2;
+
+// ---- 专用配色样式：仅明细面板按需加载，失败后随网络恢复重试，在线会话最多 2 次请求 ----
+const THEME_HREF = '/entry-guide.css';
+let themePromise;
+let recoveryWaiters;
+
+function notifyRecovery() {
+  const waiters = recoveryWaiters;
+  recoveryWaiters = null;
+  if (waiters) for (const resolve of waiters) resolve();
+}
+
+function waitForRecovery() {
+  if (navigator.onLine) return Promise.resolve();
+  if (!recoveryWaiters) {
+    recoveryWaiters = new Set();
+    addEventListener('online', notifyRecovery, { once: true });
+  }
+  return new Promise(resolve => recoveryWaiters.add(resolve));
+}
+
+// 离线失败的请求不会到达服务器，不消耗尝试额度；只有在线发起的尝试才计入 MAX_ATTEMPTS。
+async function retryWithRecovery(task) {
+  let onlineAttempts = 0;
+  for (;;) {
+    const wasOnline = navigator.onLine;
+    if (wasOnline) onlineAttempts++;
+    try {
+      return await task();
+    } catch (error) {
+      if (wasOnline && onlineAttempts >= MAX_ATTEMPTS) throw error;
+      await waitForRecovery();
+    }
+  }
+}
+
+// 动态 import 失败会被浏览器缓存为 rejected，网络恢复后需要重新调用 import()。
+function importWithRecovery(load) {
+  return retryWithRecovery(load);
+}
+
+function loadThemeOnce() {
+  return new Promise(resolve => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = THEME_HREF;
+    let settled = false;
+    link.addEventListener('load', () => {
+      if (!settled) { settled = true; resolve(true); }
+    });
+    link.addEventListener('error', () => {
+      link.remove();
+      if (!settled) { settled = true; resolve(false); }
+    });
+    document.head.append(link);
+  });
+}
+
+function loadTheme() {
+  if (!themePromise) {
+    themePromise = retryWithRecovery(async () => {
+      const ok = await loadThemeOnce();
+      if (!ok) throw new Error('配色样式暂时不可用');
+      return true;
+    }).catch(() => false);
+  }
+  return themePromise;
+}
+
+function readWithRecovery(request, isCurrent) {
+  return retryWithRecovery(request).catch(error => {
+    if (!isCurrent()) return new Promise(() => {});
+    throw error;
+  });
+}
 
 async function showEntries(area) {
   const generation = ++panelToken;
@@ -31,8 +107,12 @@ async function showEntries(area) {
   if (trial) search.set('trial', trial);
   const base = dataStates.get(area) ?? summaryFor(area);
   const request = () => read('/api/entries?' + search);
+  void loadTheme();
   try {
-  const [release, response] = await Promise.all([base, request()]);
+    const [release, response] = await Promise.all([
+      base,
+      readWithRecovery(request, () => generation === panelToken && area === selected()),
+    ]);
     const kit = await details();
     if (generation !== panelToken || area !== selected()) return;
     kit.renderEntries(entries, release, response.rows);

@@ -4,6 +4,7 @@
 .label{color:#4c6280}.toolbar{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin:.85rem 0}
 input,button,select{font:inherit;min-height:2.6rem;padding:.3rem .65rem}button{background:#edf2f9;border:1px solid #aabbce;border-radius:5px;color:#172944;cursor:pointer}
 .box,.records{background:#fff;border:1px solid #d3deea;padding:1rem;margin:1rem 0;border-radius:7px}
+.records{border-top:5px solid #456a8e}
 .box{min-height:136px}#area-name{height:1.55em}#summary{min-height:1.55em}
 #bulletin:not(:empty){margin:.85rem 0;padding:.75rem;background:#fff5cf;color:#413807;border-radius:4px}
 #findings{min-height:2.6rem;overflow-wrap:anywhere}
