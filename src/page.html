@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23397b92'/%3E%3C/svg%3E">
 <title>__TITLE__</title>
 <style>
 :root{font:16px/1.5 system-ui,sans-serif;color:#18343a;background:#f3f7f8}*{box-sizing:border-box}
@@ -12,6 +13,9 @@ button{cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid
 #status{display:block;margin:12px 0;min-height:1.5em}
 #stage{background:white;border:1px solid #adc4c8;border-radius:5px;padding:12px;min-height:110px}
 .scrollbox{max-height:380px;overflow:auto}ol{margin:0;padding-left:32px}li{padding:2px 4px;border-bottom:1px solid #dce7e9}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#inspection-panel{margin-top:14px;border-top:1px solid #adc4c8;padding-top:10px}#inspection-panel h2{font-size:18px;margin:0 0 8px}
+.calib-match{background:#e7f2f0;border:1px solid #547980;border-radius:4px;padding:8px 10px;margin:0 0 10px;overflow-wrap:anywhere}
+.calib-error{color:#8a3038}#calib-list{padding-left:44px}#calib-list li{overflow-wrap:anywhere}#calib-list li.calib-current{background:#dcebe7;font-weight:600;outline:2px solid #397b92;outline-offset:-2px}
 </style>
 </head>
 <body><main><h1>__TITLE__</h1><div id="controls"></div><output id="status" aria-live="polite"></output><section id="stage" aria-label="现场记录"></section></main>

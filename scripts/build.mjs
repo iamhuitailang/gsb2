@@ -71,6 +71,13 @@ if (config.screening) {
     }
     return result.toString('base64');
   }
-  const guides = Array.from({ length: 570 }, (_, i) => ({ label: '校准记录 ' + (i + 1), figure: bytes(112) }));
-  await writeFile(`${folder}/inspection-notes.mjs`, `export const guides=${JSON.stringify(guides)};`);
+  const guideCount = 570;
+  const guides = Array.from({ length: guideCount }, (_, i) => ({ label: '校准记录 ' + (i + 1), figure: bytes(112) }));
+  // A/B 两个交接位从当前记录回查校准来源时，各自固定对应整册中的一条。
+  const batchGuides = {
+    A: config.uid % guideCount + 1,
+    B: (config.uid * 7 + 13) % guideCount + 1,
+  };
+  await writeFile(`${folder}/inspection-notes.mjs`,
+    `export const guides=${JSON.stringify(guides)};\nexport const batchGuides=${JSON.stringify(batchGuides)};`);
 }
