@@ -11,7 +11,11 @@ body{margin:0}main{max-width:1020px;margin:auto;padding:18px}h1{font-size:clamp(
 button{cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid #397b92;outline-offset:2px}
 #status{display:block;margin:12px 0;min-height:1.5em}
 #stage{background:white;border:1px solid #adc4c8;border-radius:5px;padding:12px;min-height:110px}
-.scrollbox{max-height:380px;overflow:auto}ol{margin:0;padding-left:32px}li{padding:2px 4px;border-bottom:1px solid #dce7e9}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.scrollbox{max-height:380px;overflow:auto}ol{margin:0;padding-left:32px}li{height:30px;padding:2px 4px;border-bottom:1px solid #dce7e9;overflow:hidden;white-space:nowrap}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.pad{width:1px}
+.chip{display:inline-block;margin-left:8px;padding:0 6px;border-radius:10px;font-size:12px;line-height:1.6;background:#e3eef1;color:#355961}
+.chip-zero{background:#fde8d2;color:#9a5a17}.chip-endpoint{background:#dceee4;color:#2f6b46}
+li[data-zero="1"]{background:#fdf6ee}
 </style>
 </head>
 <body><main><h1>__TITLE__</h1><div id="controls"></div><output id="status" aria-live="polite"></output><section id="stage" aria-label="现场记录"></section></main>
