@@ -5,6 +5,7 @@ import { button, node, report, stage } from './ui.js';
 const results=node('pre',{id:'ledger'});
 stage.append(results);
 let current='A'; let complete=0; let counter=0; let operation;
+const session=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
 async function post(url,body) {
   const reply=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   return {ok:reply.ok,...await reply.json()};
@@ -22,7 +23,7 @@ async function lookup(key) {
 }
 async function save() {
   const key=current;
-  operation='attempt-'+(++counter);
+  operation='attempt-'+session+'-'+(++counter);
   const result=await post('/api/write',{keys:config.index===3?['A','B']:[key], key, operation});
   if (config.index===1) {
     await Promise.all(Array.from({length:4},()=>lookup(key)));
@@ -34,9 +35,11 @@ async function save() {
 }
 button('run','确认当前记录',()=>save());
 button('change','切到另一记录',()=>{current=current==='A'?'B':'A';report(`当前 ${current}`,{current});});
-button('cancel','取消确认',()=>{
-  report('草稿仍在',{cancelled:1});
-  ledger(); ledger(); ledger();
+button('cancel','取消确认',async()=>{
+  if(!operation){report('草稿仍在',{cancelled:1});return;}
+  const reply=await post('/api/cancel',{operation});
+  await ledger();
+  report(reply.ok?'草稿仍在':'已确认，成功材料保留',{cancelled:reply.ok?1:0});
 });
 button('retry','补试未确认',async()=>{
   if(config.index===3) {
@@ -46,7 +49,7 @@ button('retry','补试未确认',async()=>{
   } else save();
 });
 button('uncertain','确认后模拟丢回执',async()=>{
-  await post('/api/write',{key:current,operation:operation='attempt-'+(++counter),lose:true});
+  await post('/api/write',{key:current,operation:operation='attempt-'+session+'-'+(++counter),lose:true});
   report('未获得回执',{uncertain:1});
 });
 button('lookup','复查',()=>lookup(current));
