@@ -1,5 +1,3 @@
-import { download } from './csv.js';
-
 const areaControl = document.querySelector('#area');
 const entries = document.querySelector('#record');
 const openButton = document.querySelector('#open');
@@ -23,6 +21,16 @@ async function read(url) {
 const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 
+function summary(area) {
+  let current = dataStates.get(area);
+  if (!current) {
+    current = summaryFor(area);
+    dataStates.set(area, current);
+    current.catch(() => { if (dataStates.get(area) === current) dataStates.delete(area); });
+  }
+  return current;
+}
+
 async function showEntries(area) {
   const generation = ++panelToken;
   entries.hidden = false;
@@ -30,15 +38,20 @@ async function showEntries(area) {
   const search = new URLSearchParams({area});
   const trial = here().searchParams.get('trial');
   if (trial) search.set('trial', trial);
-  const base = dataStates.get(area) ?? summaryFor(area);
   const request = () => read('/api/entries?' + search);
   try {
-  const [release, response] = await Promise.all([base, request()]);
+  const [release, response] = await Promise.all([summary(area), request()]);
     const kit = await details();
     if (generation !== panelToken || area !== selected()) return;
     kit.renderEntries(entries, release, response.rows);
   } catch (error) {
-    if (generation === panelToken) entries.textContent = error.message;
+    if (generation !== panelToken) return;
+    entries.textContent = error.message + ' ';
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.textContent = '重试';
+    retry.addEventListener('click', () => { void showEntries(area); });
+    entries.append(retry);
   }
 }
 
@@ -48,8 +61,7 @@ async function present() {
   const generation = ++stateToken;
   areaControl.value = area;
   document.querySelector('#download').disabled = true;
-  const current = summaryFor(area);
-  dataStates.set(area, current);
+  const current = summary(area);
   if (url.searchParams.get('view') === 'records') void showEntries(area);
   else {
     ++panelToken;
@@ -79,7 +91,7 @@ openButton.addEventListener('click', () => {
 });
 document.querySelector('#download').addEventListener('click', () => {
   const release = active;
-  if (release) download(release);
+  if (release) void import('./csv.js').then(({download}) => download(release));
 });
 addEventListener('popstate', () => { void present(); });
 void present();
