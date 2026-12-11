@@ -1,5 +1,10 @@
-#sheets article { display:flex; gap:12px; align-items:center; height:44mm; margin:0; border-bottom:1px dashed #777 }
-#sheets img { width:55mm; height:32mm; object-fit:contain }
-#sheets p { max-width:120px; white-space:nowrap; overflow:hidden }
+#sheets article { display:flex; gap:12px; align-items:center; height:44mm; margin:0; border-bottom:1px dashed #777; break-inside:avoid; page-break-inside:avoid }
+#sheets img { width:55mm; height:32mm; object-fit:contain; flex:none }
+#sheets p { margin:0; min-width:0; overflow-wrap:break-word; word-break:break-word }
 @page { size:A4; margin:16mm }
-@media print { main { padding:0 } h1,#chooser,#tools { display:none } }
+@media print {
+  :root, body, main, section, #preview-pane, #sheets { background:#fff }
+  main { max-width:none; padding:0 }
+  h1,#chooser,#tools { display:none }
+  #preview-pane { margin:0; padding:0; border:0; border-radius:0 }
+}
