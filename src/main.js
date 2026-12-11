@@ -1,4 +1,3 @@
-import lookupData from './lookup-data.json';
 const areaControl = document.querySelector('#area');
 const entries = document.querySelector('#record');
 const openButton = document.querySelector('#open');
@@ -22,15 +21,15 @@ async function read(url) {
 const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
-const fragments = new Map();
-for (const row of lookupData) {
-  const normalized = row.label.normalize('NFKC').toLowerCase();
-  for (let end = 1; end <= normalized.length; end++) {
-    const key = normalized.slice(0, end);
-    fragments.set(key, [...(fragments.get(key) ?? []), row.key]);
-  }
-}
-window.lookupMatches = input => fragments.get(input.normalize('NFKC').toLowerCase()) ?? [];
+// 历史前缀索引数据量大，放入独立 chunk 按需加载并分块构建，不阻塞冷开主线程。
+// lookupMatches 保持同步签名；索引就绪前返回空结果（与无匹配时的行为一致）。
+let lookupMatches = () => [];
+window.lookupReady = import('./lookup.js').then(kit => {
+  lookupMatches = kit.lookupMatches;
+  window.lookupMatches = lookupMatches;
+  return kit.lookupReady;
+});
+window.lookupMatches = (...args) => lookupMatches(...args);
 
 async function showEntries(area) {
   const generation = ++panelToken;
