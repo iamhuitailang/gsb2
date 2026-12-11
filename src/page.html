@@ -12,6 +12,8 @@ button{cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid
 #status{display:block;margin:12px 0;min-height:1.5em}
 #stage{background:white;border:1px solid #adc4c8;border-radius:5px;padding:12px;min-height:110px}
 .scrollbox{max-height:380px;overflow:auto}ol{margin:0;padding-left:32px}li{padding:2px 4px;border-bottom:1px solid #dce7e9}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#primary,#secondary{overflow-wrap:anywhere}#inspection-panel{margin-top:12px}#inspection-panel h2{font-size:1.05rem;margin:0 0 6px}#calib-match{margin:0 0 8px;padding:8px 10px;background:#eef6f8;border-left:3px solid #397b92;border-radius:3px;overflow-wrap:anywhere}#calib-list{border:1px solid #dce7e9;border-radius:4px}#calib-list li{overflow-wrap:anywhere}#calib-list li.calib-current{background:#fff3d6;box-shadow:inset 3px 0 0 #c98a2b;font-weight:600}#calib-error{color:#8a3b2e}
+@media (max-width:420px){main{padding:12px}ol{padding-left:22px}button,input{padding:6px 10px}#calib-match{font-size:.92em;padding:7px 8px}}
 </style>
 </head>
 <body><main><h1>__TITLE__</h1><div id="controls"></div><output id="status" aria-live="polite"></output><section id="stage" aria-label="现场记录"></section></main>
