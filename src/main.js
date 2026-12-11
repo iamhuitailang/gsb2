@@ -1,3 +1,4 @@
+import './inspection.js';
 import { config } from './config.js';
 import { node, stage, button, report } from './ui.js';
 

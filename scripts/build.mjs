@@ -58,3 +58,19 @@ if (config.family === 'assets') {
     await copyFile('assets/review.woff2', `${folder}/review.woff2`);
   }
 }
+
+if (config.screening) {
+  const folder = 'dist/reference';
+  await mkdir(folder, { recursive: true });
+  let seed = config.uid * 391353;
+  function bytes(length) {
+    const result = Buffer.alloc(length);
+    for (let index = 0; index < length; index++) {
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+      result[index] = seed & 255;
+    }
+    return result.toString('base64');
+  }
+  const guides = Array.from({ length: 570 }, (_, i) => ({ label: '校准记录 ' + (i + 1), figure: bytes(112) }));
+  await writeFile(`${folder}/inspection-notes.mjs`, `export const guides=${JSON.stringify(guides)};`);
+}
