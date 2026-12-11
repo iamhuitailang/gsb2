@@ -22,7 +22,6 @@ async function route(req, res, url) {
     if (req.method === 'POST') revisions.set(room, revisions.get(room) + 1);
     return send(res, { room, revision: revisions.get(room) });
   }
-  if (url.pathname === '/') res.setHeader('Permissions-Policy', 'unload=(self)');
   let pathname = url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname);
   const file = resolve(root, '.' + pathname);
   if (!file.startsWith(root + sep)) return send(res, 'Not found', 404, 'text/plain');

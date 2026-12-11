@@ -22,6 +22,7 @@ output { display:block; min-height:1.6em; margin-top:8px; font-variant-numeric:t
 <section>
   <label>房间 <select id="room"><option value="A">阅卷室</option><option value="B">制版间</option></select></label>
   <p id="revision" aria-live="polite">读修订中</p>
+  <p><button id="retry" type="button" hidden>重试读取修订</button></p>
   <label>交接便笺 <textarea id="draft" rows="5" placeholder="写下未交接的事项"></textarea></label>
   <p><a id="detail" href="/revisions.html">去核对修订</a></p>
 </section>
