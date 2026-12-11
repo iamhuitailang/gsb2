@@ -11,6 +11,14 @@ body{margin:0}main{max-width:1020px;margin:auto;padding:18px}h1{font-size:clamp(
 button{cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid #397b92;outline-offset:2px}
 #status{display:block;margin:12px 0;min-height:1.5em}
 #stage{background:white;border:1px solid #adc4c8;border-radius:5px;padding:12px;min-height:110px}
+/* 双栏对照布局：两栏参考线同处第 1 行，说明区预留高度，迟到内容不再推移任一栏 */
+#stage[data-layout=two-column]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px;row-gap:8px;align-items:start}
+#stage[data-layout=two-column]>*{margin:0}
+#stage[data-layout=two-column] #anchor{grid-column:1;grid-row:1}
+#stage[data-layout=two-column] #secondary{grid-column:2;grid-row:1}
+#stage[data-layout=two-column] #annotation{grid-column:1;grid-row:2;min-height:165px}
+#stage[data-layout=two-column] #sample{grid-column:2;grid-row:2}
+#stage[data-layout=two-column] #footer{grid-column:1/-1;grid-row:3}
 .scrollbox{max-height:380px;overflow:auto}ol{margin:0;padding-left:32px}li{padding:2px 4px;border-bottom:1px solid #dce7e9}pre{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 </head>

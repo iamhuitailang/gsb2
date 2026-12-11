@@ -7,6 +7,7 @@ const secondary=node('p',{id:'secondary'},'另一栏参考线 K-17');
 const sample=node('div',{id:'sample'},'样本号 K-17');
 const footer=node('p',{id:'footer'},'确认区已固定');
 stage.append(annotation,sample,anchor,secondary,footer);
+if(config.index===2) stage.dataset.layout='two-column';
 anchor.addEventListener('click',()=>report('已标记 K-17',{marked:1}));
 button('mark','标记当前项',()=>anchor.click());
 fetch('/api/notice').then(r=>r.json()).then(data=>{
@@ -16,8 +17,9 @@ fetch('/api/notice').then(r=>r.json()).then(data=>{
   if(config.index===0)sample.style.visibility='hidden';
   else if(config.index===1) {
     sample.style.position='relative'; sample.style.top='31px'; sample.style.background='#b4cbd5';
-  } else if(config.index===2) secondary.style.marginTop='58px';
-  else if(config.index===3) {
+  } else if(config.index===2) {
+    // 双栏布局已由 page.html 的网格固定两栏参考线，迟到说明不再推移任一栏
+  } else if(config.index===3) {
     const bounds=anchor.getBoundingClientRect(); footer.style.cssText=`position:fixed;top:${bounds.top}px;left:15px;width:calc(100% - 25px);height:52px;margin:0;background:white;padding:8px`;
   } else {
     const legend=node('p',{id:'legend2'},'背面量尺说明'); legend.style.cssText='position:absolute;top:0;background:#ddebf0';
