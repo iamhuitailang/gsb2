@@ -2,7 +2,7 @@ import { config } from './config.js';
 import { node, stage, button, report } from './ui.js';
 
 const panel=node('section',{id:'panel',hidden:''});
-stage.append(node('p',{},'当前记录号 K-17'),panel);
+stage.append(panel,node('p',{id:'tile-record'},'当前砖号 K-17'));
 let current='A';
 let active=false;
 let previous;
@@ -32,7 +32,7 @@ async function show() {
     panel.replaceChildren(node('p',{id:'sample',class:'short'},current==='A'?'短牙规形':'长牙规形'));
   } else if(config.index===2) {
     const image=node('img',{id:'sample',src:images[0],alt:'样张窄幅',width:'280',height:'90'});
-    panel.replaceChildren(image);
+    panel.replaceChildren(node('p',{id:'orientation'}, innerWidth < 600 ? '窄幅' : '宽幅'),image);
   } else if(config.index===3) {
     const audio=volume[0];
     audio.controls=true; audio.id='sample'; panel.replaceChildren(audio);
@@ -48,4 +48,5 @@ async function show() {
 button('run','打开专用对照',()=>{active=true;show();});
 button('change','切换对照对象',()=>{current=current==='A'?'B':'A';if(active)show();else report(`看 ${current}`,{current});});
 button('close','关闭对照',()=>{active=false;panel.hidden=true;report('已关闭',{active:0,current});});
+addEventListener('resize', () => { if(active) show(); });
 report('概览',{active:0,current});
