@@ -6,7 +6,7 @@ await rm('dist', { recursive: true, force: true });
 await mkdir('dist/assets', { recursive: true });
 const result = await build({ entryPoints: { main: 'src/main.js' }, outdir: 'dist/assets',
   entryNames: '[name]-[hash]', chunkNames: '[name]-[hash]', bundle: true, splitting: true,
-  format: 'esm', minify: true, target: 'chrome120', metafile: true });
+  format: 'esm', minify: true, target: 'chrome120', metafile: true, external: ['/reference/*'] });
 const entry = Object.entries(result.metafile.outputs).find(([, info]) => info.entryPoint === 'src/main.js')[0];
 const html = (await readFile('src/page.html', 'utf8')).replaceAll('__TITLE__', config.title).replace('__ENTRY__', '/' + entry.slice(5));
 await writeFile('dist/index.html', html);
@@ -57,4 +57,27 @@ if (config.family === 'assets') {
   } else {
     await copyFile('assets/review.woff2', `${folder}/review.woff2`);
   }
+}
+
+const documents = [["A", "A 遮幅样张", "左边界 18px"], ["B", "B 遮幅样张", "左边界 42px"]];
+const referenceFolder = 'dist/reference';
+await mkdir(referenceFolder, { recursive: true });
+let sequence = config.uid * 391353;
+function proof(length) {
+  const buffer = Buffer.alloc(length);
+  for (let index = 0; index < length; index++) {
+    sequence ^= sequence << 13;
+    sequence ^= sequence >>> 17;
+    sequence ^= sequence << 5;
+    buffer[index] = sequence & 255;
+  }
+  return buffer.toString('base64');
+}
+for (const [group, label, referenceValue] of documents) {
+  const entries = Array.from({length: 285}, (_, index) => ({
+    label: label + ' · 量测 ' + (index + 1),
+    figure: proof(112),
+  }));
+  const reference = {group, label, referenceValue, entries};
+  await writeFile(`${referenceFolder}/inspection-${group}.mjs`, `export const reference=${JSON.stringify(reference)};`);
 }
