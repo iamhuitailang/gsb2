@@ -31,7 +31,7 @@ button('run','打开当前段',()=>{
     download(begin,end,0,true);download(begin+60,end+60,1);
   } else if(config.index===4) {
     download(begin,(begin+end)>>1,0);setTimeout(()=>download((begin+end)>>1,end,1,true),400);
-  } else download(begin+selected*15,end+selected*15);
+  } else download(begin-selected*15,end-selected*15,0,selected===0);
 });
-button('change','切到相邻段',()=>{selected=1-selected; const [begin,end]=windows[config.index]; download(begin+selected*15,end+selected*15);});
+button('change','切到相邻段',()=>{selected=1-selected; const [begin,end]=windows[config.index]; download(begin-selected*15,end-selected*15);});
 report('档案索引已知',{published:1,shown:0});
