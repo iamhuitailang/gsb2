@@ -26,7 +26,13 @@ async function family(req,res,url) {
   const count = 7800;
   const records = Array.from({length:count},(_,i)=> ({id:i+1,text:`样-${String(i+1).padStart(4,'0')}-刻`,revision:1,value:(i*19+7)%111}));
   if (config.index === 1) records.splice(410,0,{ ...records[40] }, { ...records[130] });
-  if (config.index === 4) records.splice(4300,0,{...records[55],revision:3,value:707},{...records[55],revision:2,value:505});
+  if (config.index === 4) {
+    const late = records.find(row => row.id === 412);
+    records.splice(records.indexOf(late),1);
+    const target = records.find(row => row.id === 56);
+    records.splice(4300,0,{...target,revision:3,value:707});
+    records.push({...target,revision:2,value:505},late);
+  }
   let feed = records.filter(row=>row.id>seq);
   if (config.index === 3 && continued && !seq) feed=feed.slice(500);
   if (config.index === 3 && !continued) feed=feed.slice(0,800);
