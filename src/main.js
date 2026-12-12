@@ -28,7 +28,12 @@ function update(group) {
   document.querySelector(`#caption${group}`).textContent=`样图 ${group+1} · ${next}`;
   report(`当前 ${active+1} · ${next}`,{active,frame:next,frame0:indices[0],frame1:indices[1],draw0:draws[0],draw1:draws[1],opened:Number(opened),frozen:Number(frozen)});
 }
-function run(group) { setInterval(()=>update(group),85); }
+function run(group) {
+  setInterval(() => {
+    const preparation = group === 0 && indices[group] % 5 === 0 ? 46 : 13;
+    setTimeout(() => update(group), preparation);
+  }, 85);
+}
 run(0); run(1);
 button('run','打开预览',()=>{
   opened=true; frozen=false; sections[active].hidden=false;
