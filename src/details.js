@@ -1,10 +1,14 @@
 import registry from './registry.json';
 
-export function renderEntries(container, release, rows) {
+export function renderEntries(container, release, rows, revision) {
   const heading = document.createElement('h2');
-  heading.textContent = release.name + ' · ' + release.id;
+  const stamp = revision || '当前修订';
+  heading.textContent = release.name + ' · ' + release.id + ' · 修订 ' + stamp;
+  heading.dataset.area = release.area ?? container.dataset.area ?? '';
+  heading.dataset.revision = revision ?? '';
+  heading.dataset.rev = revision ?? '';
   const rendered = rows.map(row => {
-    const meta = registry[row.id];
+    const meta = registry[row.id] ?? {color: 'p0000', trace: row.reference};
     const line = document.createElement('div');
     line.className = 'line';
     line.dataset.color = meta.color;

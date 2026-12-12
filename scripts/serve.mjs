@@ -18,6 +18,12 @@ const types = {
 const wait = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
 function send(req, res, status, type, body, headers = {}) {
+  // 304 不得携带正文或 Content-Length。
+  if (status === 304) {
+    res.writeHead(status, {'Cache-Control': 'no-cache', 'Vary': 'Accept-Encoding', ...headers});
+    res.end();
+    return;
+  }
   const source = Buffer.isBuffer(body) ? body : Buffer.from(body);
   const compress = source.length > 500 && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')
     && /^(text|application\/json|image\/svg)/.test(type);
