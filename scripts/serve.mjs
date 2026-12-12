@@ -22,7 +22,7 @@ async function family(req,res,url) {
   if (url.pathname !== '/api/notice') return;
   const edition=get(url,'edition','A');
   await wait(edition==='A'?700:140);
-  return reply(res,200,{edition,revision:2,text:edition+' 卷 · 扩展说明 · 样本 K-17 · 二次核对完成 · 正面方向以本批刻线为准',width:640,height:240});
+  return reply(res,200,{edition,revision:2,text:edition+' 卷 · 扩展说明 · 样本 K-17 · 二次核对完成 · 正面方向以本批刻线为准',width:edition==='A'?640:440,height:edition==='A'?240:340});
 }
 
 

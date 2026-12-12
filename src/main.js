@@ -20,6 +20,9 @@ fetch('/api/notice?edition='+edition).then(r=>r.json()).then(data=>{
   annotation.dataset.edition=data.edition;
   if(config.index===0)sample.style.visibility='hidden';
   else if(config.index===1) {
+    const artwork=node('div',{id:'rubbing','data-edition':data.edition},`拓片 ${data.edition} · ${data.width}×${data.height}`);
+    artwork.style.cssText=`width:100%;aspect-ratio:${data.width}/${data.height};background:#a6bab9`;
+    note.prepend(artwork);
     sample.style.position='relative'; sample.style.top='31px'; sample.style.background='#b4cbd5';
   } else if(config.index===2) secondary.style.marginTop='58px';
   else if(config.index===3) {
