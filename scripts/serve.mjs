@@ -30,7 +30,7 @@ async function family(req,res,url) {
   if ((config.index===0 || config.index===3) && part==='secondary' && attempt===1) return reply(res,503,{group,part,message:'暂时读不到'});
   const empty=config.index===2&&part==='secondary';
   const revision=config.index===4&&part==='secondary'&&attempt===1 ? 1 : 2;
-  const value=empty?null:(group==='A'?80:160)+(part==='primary'?4:11);
+  const value=empty?null:(group==='A'?80:160)+(part==='primary'?4:11)+(revision===2?20:0);
   return reply(res,200,{group,part,revision,empty,value});
 }
 
