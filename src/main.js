@@ -6,6 +6,9 @@ const list=node('ol',{id:'records'});
 wrap.append(list); stage.append(wrap);
 const rows=[];
 let marks=0;
+let markedId=null;
+const markLabel=node('p',{id:'marked-id'},'暂无样点标记');
+stage.append(markLabel);
 let resumed=0;
 let last=0;
 let rejected=0;
@@ -40,5 +43,5 @@ async function read() {
 }
 button('run','开始接收',()=>read());
 button('resume','断开后续读',()=>{resumed=1;read();});
-button('mark','标记当前样点',()=>{marks++;draw();});
+button('mark','标记当前样点',()=>{marks++;markedId=last;markLabel.textContent='标记样点 '+markedId;draw();});
 report('等待接收',{count:0,rejected,finished,marks,last});
