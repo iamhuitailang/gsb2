@@ -59,18 +59,25 @@ if (config.family === 'assets') {
   }
 }
 
-if (config.screening) {
-  const folder = 'dist/reference';
-  await mkdir(folder, { recursive: true });
-  let seed = config.uid * 391353;
-  function bytes(length) {
-    const result = Buffer.alloc(length);
-    for (let index = 0; index < length; index++) {
-      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
-      result[index] = seed & 255;
-    }
-    return result.toString('base64');
+const documents = [["A", "A 原孔位", "124,85"], ["B", "B 原孔位", "202,87"]];
+const referenceFolder = 'dist/reference';
+await mkdir(referenceFolder, { recursive: true });
+let sequence = config.uid * 391353;
+function proof(length) {
+  const buffer = Buffer.alloc(length);
+  for (let index = 0; index < length; index++) {
+    sequence ^= sequence << 13;
+    sequence ^= sequence >>> 17;
+    sequence ^= sequence << 5;
+    buffer[index] = sequence & 255;
   }
-  const guides = Array.from({ length: 570 }, (_, i) => ({ label: '校准记录 ' + (i + 1), figure: bytes(112) }));
-  await writeFile(`${folder}/inspection-notes.mjs`, `export const guides=${JSON.stringify(guides)};`);
+  return buffer.toString('base64');
+}
+for (const [group, label, referenceValue] of documents) {
+  const entries = Array.from({length: 285}, (_, index) => ({
+    label: label + ' · 量测 ' + (index + 1),
+    figure: proof(112),
+  }));
+  const reference = {group, label, referenceValue, entries};
+  await writeFile(`${referenceFolder}/inspection-${group}.mjs`, `export const reference=${JSON.stringify(reference)};`);
 }
