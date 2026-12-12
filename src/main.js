@@ -29,7 +29,7 @@ async function showEntries(area) {
   const search = new URLSearchParams({area});
   const trial = here().searchParams.get('trial');
   if (trial) search.set('trial', trial);
-  const base = dataStates.get(area) ?? summaryFor(area);
+  const base = summaryFor(area);
   const request = () => read('/api/entries?' + search);
   try {
   const [release, response] = await Promise.all([base, request()]);
