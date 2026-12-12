@@ -23,10 +23,17 @@ async function respond(req, res) {
   if (req.method === 'GET' && url.pathname === '/history') {
     const after = integer(url, 'after', 0);
     const size = integer(url, 'limit', 32);
-    if (size < 1 || size > 128 || after > rows.length) return send(res, 400, {error:'游标或页大小超出范围'});
-    const through = rows.length;
-    const page = rows.filter(row => row.seq > after).slice(0, size);
-    const next = page.at(-1)?.seq ?? after;
+    if (size < 1 || size > 128) return send(res, 400, {error:'页大小超出范围'});
+    if (after > rows.length) return send(res, 400, {error:'游标超出范围'});
+    // 每轮首次请求不带 through，服务端把当前末尾固定为本轮可见末尾；
+    // 续页带回 through，本轮视图不随后续追加移动。不带 through 的新一轮仍能看到已保存的追加。
+    const through = integer(url, 'through', rows.length);
+    if (through > rows.length) return send(res, 400, {error:'续读基准超出当前末尾'});
+    if (after > through) return send(res, 400, {error:'游标越过续读基准'});
+    // seq 与下标一一对应，直接切片，避免全表扫描拖住并行续页。
+    const end = Math.min(after + size, through);
+    const page = rows.slice(after, end);
+    const next = page.length ? page.at(-1).seq : after;
     return send(res, 200, {through, next, done: next === through, rows: page});
   }
   if (req.method === 'POST' && url.pathname === '/edits') {
