@@ -1,37 +1,67 @@
-import { config } from './config.js';
-import { node, stage, button, report } from './ui.js';
+const publication = document.querySelector('#publication');
+const template = document.querySelector('#pane');
+const decoder = new TextDecoder();
+let catalog;
 
-const lists=[node('ol',{id:'left'}),node('ol',{id:'right'})];
-for(const list of lists) {
-  const box=node('div',{class:'scrollbox'}); box.append(list); stage.append(box);
+function setupPane(id, title, initial) {
+  const pane = document.getElementById(id);
+  pane.append(template.content.cloneNode(true));
+  pane.querySelector('h2').textContent = title;
+  const select = pane.querySelector('select');
+  const status = pane.querySelector('output');
+  const content = pane.querySelector('pre');
+
+  function clear() {
+    status.textContent = '';
+    pane.removeAttribute('data-revision');
+    content.textContent = '';
+  }
+
+  async function read() {
+    const selection = catalog;
+    const entry = selection.entries.find(({ id }) => id === select.value);
+    if (!entry) return;
+    status.textContent = '正在读 ' + entry.id;
+    try {
+      const response = await fetch('/archive/current.pack', { cache: 'no-store' });
+      if (!response.ok) throw new Error('封存包暂不可读');
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.length < entry.start + entry.length) throw new Error('凭条内容不完整');
+      status.textContent = `${selection.revision} · ${entry.id}`;
+      pane.dataset.revision = selection.revision;
+      content.textContent = decoder.decode(bytes.subarray(entry.start, entry.start + entry.length));
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  }
+
+  pane.querySelector('[data-action=read]').onclick = read;
+  pane.querySelector('[data-action=retry]').onclick = read;
+  pane.querySelector('[data-action=close]').onclick = clear;
+  select.onchange = clear;
+  return entries => {
+    select.replaceChildren(...entries.map(({ id }) => new Option(id, id)));
+    select.value = initial;
+    clear();
+  };
 }
-let known=1;
-let selected=0;
-let shown=0;
-const windows=[[84,196],[160,240],[1280,1397],[100,220],[190,320]];
-button('publish','模拟新修订',async()=>{
-  known=(await (await fetch('/api/publish')).json()).revision;
-  report(`当前发布 R${known}`,{published:known});
-});
-async function download(begin,end,part=0,slow=false) {
-  const revision=config.index===1?1:known;
-  const response=await fetch('/api/archive?revision='+revision+'&slow='+Number(slow));
-  const all=(await response.text()).trimEnd().split('\n');
-  const startAt=config.index===0?begin-1:begin;
-  const stop=config.index===2?end-1:end;
-  const result=all.slice(startAt,stop).map(row=>row.trim());
-  const target=config.index===3?lists[0]:lists[part];
-  target.replaceChildren(...result.map(row=>node('li',{},row)));
-  shown++;
-  report(`已展示 ${shown} 段（R${revision}）`,{begin:result[0]?.split('|')[0],end:result.at(-1)?.split('|')[0],shown,known,revision});
+
+const resetPanes = [setupPane('left', '左栏', '001'), setupPane('right', '右栏', '002')];
+async function openCatalog() {
+  const response = await fetch('/catalog');
+  if (!response.ok) throw new Error('目录暂不可读');
+  catalog = await response.json();
+  publication.textContent = `本次对照 · ${catalog.revision}`;
+  for (const reset of resetPanes) reset(catalog.entries);
 }
-button('run','打开当前段',()=>{
-  const [begin,end]=windows[config.index];
-  if(config.index===3) {
-    download(begin,end,0,true);download(begin+60,end+60,1);
-  } else if(config.index===4) {
-    download(begin,(begin+end)>>1,0);setTimeout(()=>download((begin+end)>>1,end,1,true),400);
-  } else download(begin+selected*15,end+selected*15);
-});
-button('change','切到相邻段',()=>{selected=1-selected; const [begin,end]=windows[config.index]; download(begin+selected*15,end+selected*15);});
-report('档案索引已知',{published:1,shown:0});
+document.querySelector('#new').onclick = openCatalog;
+document.querySelector('#publish').onclick = async () => {
+  const response = await fetch('/desk/publish', { method: 'POST' });
+  const { revision } = await response.json();
+  publication.textContent = `本次对照 · ${catalog.revision}，已发布 ${revision}`;
+};
+document.querySelector('#shorten').onclick = async () => {
+  await fetch('/desk/shorten', { method: 'POST' });
+  publication.textContent = `本次对照 · ${catalog.revision}，下一次回包将截短`;
+};
+openCatalog().catch(error => { publication.textContent = error.message; });

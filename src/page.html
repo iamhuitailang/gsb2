@@ -3,16 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>__TITLE__</title>
+<title>封存条目随机抽阅</title>
 <style>
-:root{font:16px/1.5 system-ui,sans-serif;color:#18343a;background:#f3f7f8}*{box-sizing:border-box}
-body{margin:0}main{max-width:1020px;margin:auto;padding:18px}h1{font-size:clamp(20px,4vw,28px);margin:0 0 12px}
-#controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}button,input{background:white;border:1px solid #547980;color:inherit;font:inherit;border-radius:4px;padding:5px 10px}
-button{cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid #397b92;outline-offset:2px}
-#status{display:block;margin:12px 0;min-height:1.5em}
-#stage{background:white;border:1px solid #adc4c8;border-radius:5px;padding:12px;min-height:110px}
-.scrollbox{max-height:380px;overflow:auto}ol{margin:0;padding-left:32px}li{padding:2px 4px;border-bottom:1px solid #dce7e9}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+:root { color-scheme:light; background:#eef2ef; color:#182d27; font:15px/1.55 system-ui,sans-serif }
+* { box-sizing:border-box }
+body { margin:0 }
+main { max-width:980px; margin:auto; padding:28px 16px 50px }
+h1 { font-size:1.75rem; line-height:1.2; margin:0 0 1.2rem }
+section { margin:.8rem 0; padding:14px; border:1px solid #c5d2cb; background:#fbfdfb; border-radius:9px }
+button,select,input,textarea { font:inherit; color:inherit; margin:2px; max-width:100% }
+button { padding:5px 9px; border:1px solid #7c968a; border-radius:5px; background:#f0f7f2; cursor:pointer }
+button:focus-visible, a:focus-visible { outline:2px solid #126b4b; outline-offset:2px }
+output { display:block; min-height:1.6em; margin-top:8px; font-variant-numeric:tabular-nums }
+[hidden] { display:none !important }
 </style>
 </head>
-<body><main><h1>__TITLE__</h1><div id="controls"></div><output id="status" aria-live="polite"></output><section id="stage" aria-label="现场记录"></section></main>
-<script type="module" src="__ENTRY__"></script></body></html>
+<body><main><h1>封存条目随机抽阅</h1>
+<p id="publication" aria-live="polite"></p>
+<p>
+  <button id="new">新开对照</button>
+  <button id="publish">发布复封版</button>
+  <button id="shorten">模拟下一次回包截短</button>
+</p>
+<section id="left" aria-label="左栏"></section>
+<section id="right" aria-label="右栏"></section>
+<template id="pane">
+  <h2></h2>
+  <label>条目 <select></select></label>
+  <button data-action="read">读凭条</button>
+  <button data-action="retry">重试</button>
+  <button data-action="close">关闭</button>
+  <output aria-live="polite"></output>
+  <pre style="white-space:pre-wrap;max-height:14rem;overflow:auto"></pre>
+</template>
+
+</main><script type="module" src="__APP_ENTRY__"></script></body>
+</html>

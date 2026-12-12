@@ -3,14 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "engines": {
-    "node": ">=22"
-  },
-  "scripts": {
-    "build": "node scripts/build.mjs",
-    "start": "node scripts/serve.mjs"
-  },
-  "devDependencies": {
-    "esbuild": "0.25.12"
-  }
+  "engines": {"node": ">=22"},
+  "scripts": {"build": "node scripts/build.mjs", "start": "node scripts/serve.mjs"},
+  "devDependencies": {"esbuild": "0.25.12"}
 }

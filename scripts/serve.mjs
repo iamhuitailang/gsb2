@@ -1,76 +1,89 @@
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { resolve, extname, sep } from 'node:path';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { extname, resolve, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { config } from '../src/config.js';
+import { archive, describe, totalLength } from '../src/fixtures.mjs';
 
 const root = resolve('dist');
-const wait = milliseconds => new Promise(done => setTimeout(done, milliseconds));
-const contentType = { '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.mjs':'text/javascript',
-  '.json':'application/json', '.svg':'image/svg+xml', '.css':'text/css', '.wav':'audio/wav', '.woff2':'font/woff2' };
+const types = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8', '.png': 'image/png', '.css': 'text/css',
+};
+const wait = ms => new Promise(done => setTimeout(done, ms));
+const send = (res, content, status = 200, type = 'application/json; charset=utf-8') => {
+  res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+  res.end(type.startsWith('application/json') ? JSON.stringify(content) : content);
+};
+const packs = { R1: archive('R1'), R2: archive('R2') };
+let published = 'R1';
+let shortenNext = false;
 
-function reply(res, status, data, headers = {}) {
-  const body = Buffer.isBuffer(data) ? data : Buffer.from(JSON.stringify(data));
-  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Content-Length': body.length, ...headers });
-  res.end(body);
-}
-
-function get(url, key, fallback = '') { return url.searchParams.get(key) ?? fallback; }
-
-let archiveRevision = 1;
-const archives = new Map();
-function archiveFile(revision) {
-  if (!archives.has(revision)) archives.set(revision, Buffer.from(Array.from({ length: 1397 }, (_, i) =>
-    `${String(i + 1).padStart(4, '0')}|R${revision}|${(i * 37 + revision * 19) % 971}|`.padEnd(127, ' ') + '\n').join('')));
-  return archives.get(revision);
-}
-async function family(req, res, url) {
-  if (url.pathname === '/api/publish') return reply(res, 200, {revision:++archiveRevision});
-  if (url.pathname === '/api/index') return reply(res, 200, {revision:archiveRevision, count:1397, stride:128});
-  if (url.pathname !== '/api/archive') return;
-  const revision = Math.min(archiveRevision,Math.max(1,Number(get(url,'revision',String(archiveRevision)))));
-  const file = archiveFile(revision);
-  const headers = { 'ETag': `"archive-r${revision}"`, 'Accept-Ranges':'bytes', 'Content-Type':'application/octet-stream' };
-  if (req.headers['if-none-match'] === headers.ETag) return reply(res, 304, Buffer.alloc(0), headers);
-  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
-  if (get(url,'slow') === '1') await wait(450);
-  if (!range) return reply(res, 200, file, headers);
-  let begin = range[1] ? Number(range[1]) : Math.max(0,file.length - Number(range[2]));
-  const end = range[1] && range[2] ? Math.min(file.length - 1,Number(range[2])) : file.length - 1;
-  if (begin > end || begin >= file.length) return reply(res, 416, {}, { 'Content-Range': `bytes */${file.length}` });
-  return reply(res, 206, file.subarray(begin, end + 1), { ...headers, 'Content-Range': `bytes ${begin}-${end}/${file.length}` });
-}
-
-
-
-
-
-
-async function route(req,res) {
-  const url=new URL(req.url,'http://localhost');
-  if (url.pathname.startsWith('/api/')) {
-    await family(req,res,url);
-    if (!res.headersSent) reply(res,404,{message:'找不到记录'});
-    return;
+async function servePack(req, res, requestedRevision) {
+  const range = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? '');
+  const [start, requestedEnd] = range ? range.slice(1).map(Number) : [0, totalLength - 1];
+  if (start > requestedEnd || start >= totalLength) {
+    res.writeHead(416, { 'Content-Range': 'bytes */' + totalLength });
+    return res.end();
   }
-  const relative=url.pathname==='/'?'/index.html':decodeURIComponent(url.pathname);
-  const file=resolve(root,'.'+relative);
-  if(!file.startsWith(root+sep))return reply(res,404,{message:'找不到资源'});
-  let body;
-  try { body=await readFile(file); } catch (error) { if(error.code==='ENOENT')return reply(res,404,{}); throw error; }
-  const mime=contentType[extname(file)] ?? 'application/octet-stream';
-  const headers={'Content-Type':mime,'Cache-Control':'no-cache','Vary':'Accept-Encoding'};
-  if (/^(text\/|application\/(javascript|json))/.test(mime)&&/gzip/.test(req.headers['accept-encoding']??'')) {
-    body=gzipSync(body); headers['Content-Encoding']='gzip';
-  }
-  reply(res,200,body,headers);
+  const last = Math.min(requestedEnd, totalLength - 1);
+  const partialFault = shortenNext;
+  shortenNext = false;
+  await wait(start < 16384 ? 460 : 90);
+  const revision = requestedRevision ?? published;
+  const end = partialFault ? start + Math.floor((last - start) / 3) : last;
+  const content = packs[revision].subarray(start, end + 1);
+  const headers = {
+    'Content-Type': 'application/octet-stream',
+    'Accept-Ranges': 'bytes',
+    'Content-Length': content.length,
+    'X-Archive-Revision': revision,
+    'ETag': '"' + revision + '"',
+    'Cache-Control': 'no-store',
+  };
+  if (range || partialFault) headers['Content-Range'] = `bytes ${start}-${end}/${totalLength}`;
+  res.writeHead(range || partialFault ? 206 : 200, headers);
+  res.end(content);
 }
-createServer((req,res)=>{
-  route(req,res).catch(error=>{
-    console.error(error.message);
-    if(!res.headersSent)reply(res,500,{message:'现场数据读取失败'});
-    else res.destroy();
-  });
-}).listen(Number(process.env.PORT ?? 4173),'127.0.0.1',function(){
-  console.log(`http://127.0.0.1:${this.address().port}`);
+async function route(req, res, url) {
+  if (url.pathname === '/desk/publish' && req.method === 'POST') {
+    published = 'R2';
+    return send(res, { revision: published });
+  }
+  if (url.pathname === '/desk/shorten' && req.method === 'POST') {
+    shortenNext = true;
+    return send(res, { ready: true });
+  }
+  if (url.pathname === '/catalog') return send(res, describe(published));
+  if (url.pathname === '/archive/current.pack') return servePack(req, res);
+  const version = /^\/archive\/(R[12])\.pack$/.exec(url.pathname);
+  if (version) return servePack(req, res, version[1]);
+  const pathname = url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname);
+  const file = resolve(root, '.' + pathname);
+  if (!file.startsWith(root + sep)) return send(res, 'Not found', 404, 'text/plain');
+  let info;
+  try { info = await stat(file); }
+  catch { return send(res, 'Not found', 404, 'text/plain'); }
+  if (!info.isFile()) return send(res, 'Not found', 404, 'text/plain');
+  const type = types[extname(file)] ?? 'application/octet-stream';
+  if (/^(text\/|application\/javascript)/.test(type) && /gzip/.test(req.headers['accept-encoding'] ?? '')) {
+    const chunks = [];
+    for await (const chunk of createReadStream(file)) chunks.push(chunk);
+    const body = gzipSync(Buffer.concat(chunks));
+    res.writeHead(200, { 'Content-Type': type, 'Content-Encoding': 'gzip', 'Content-Length': body.length,
+      'Cache-Control': 'no-cache', 'Vary': 'Accept-Encoding' });
+    return res.end(body);
+  }
+  res.writeHead(200, { 'Content-Type': type, 'Content-Length': info.size, 'Cache-Control': 'no-cache' });
+  createReadStream(file).pipe(res);
+}
+
+createServer(async (req, res) => {
+  try { await route(req, res, new URL(req.url, 'http://localhost')); }
+  catch {
+    if (!res.headersSent) send(res, 'Unable to serve request', 500, 'text/plain');
+    else res.end();
+  }
+}).listen(Number(process.env.PORT ?? 4173), '127.0.0.1', function () {
+  console.log('http://127.0.0.1:' + this.address().port);
 });
