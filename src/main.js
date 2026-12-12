@@ -1,4 +1,4 @@
-import lookupData from './lookup-data.json';
+import { lookupMatches, primeIndex, searchInArea } from './lookup-core.js';
 const areaControl = document.querySelector('#area');
 const entries = document.querySelector('#record');
 const openButton = document.querySelector('#open');
@@ -22,15 +22,13 @@ async function read(url) {
 const summaryFor = area => read('/api/records?area=' + area);
 const details = () => import('./details.js');
 const report = () => import('./csv.js');
-const fragments = new Map();
-for (const row of lookupData) {
-  const normalized = row.label.normalize('NFKC').toLowerCase();
-  for (let end = 1; end <= normalized.length; end++) {
-    const key = normalized.slice(0, end);
-    fragments.set(key, [...(fragments.get(key) ?? []), row.key]);
-  }
+// 历史样本前缀索引惰性构建，放到空闲期预热，避免首屏长任务。
+if ('requestIdleCallback' in window) {
+  requestIdleCallback(() => { void primeIndex(); }, { timeout: 2000 });
+} else {
+  setTimeout(() => { void primeIndex(); }, 0);
 }
-window.lookupMatches = input => fragments.get(input.normalize('NFKC').toLowerCase()) ?? [];
+window.lookupMatches = lookupMatches;
 
 async function showEntries(area) {
   const generation = ++panelToken;
@@ -93,13 +91,34 @@ document.querySelector('#download').addEventListener('click', async () => {
 });
 addEventListener('popstate', () => { void present(); });
 void present();
+
+// 样图位于首屏之外：概览态不发起任何图片请求，滚动临近时才挂载 src。
+const lazyImages = document.querySelectorAll('img[data-src]');
+const loadImage = image => {
+  image.src = image.dataset.src;
+  image.removeAttribute('data-src');
+};
+if ('IntersectionObserver' in window && lazyImages.length) {
+  const imageObserver = new IntersectionObserver(seen => {
+    for (const entry of seen) {
+      if (!entry.isIntersecting) continue;
+      loadImage(entry.target);
+      imageObserver.unobserve(entry.target);
+    }
+  }, { rootMargin: '200px 0px' });
+  for (const image of lazyImages) imageObserver.observe(image);
+} else {
+  for (const image of lazyImages) loadImage(image);
+}
+
 const field = document.querySelector('#lookup');
 field.addEventListener('input', async () => {
   const sent = field.value;
   const area = areaControl.value;
   const output = document.querySelector('#findings');
   if (!sent.trim()) { output.textContent = ''; return; }
-  const result = await read('/api/search?' + new URLSearchParams({q:sent, area}));
+  // 直接读取本地共享档案，不再等待另一站接口；宽前缀与精确编号返回全部匹配。
+  const rows = await searchInArea(sent, area);
   if (sent !== field.value || area !== areaControl.value) return;
-  output.textContent = result.rows.length ? result.rows.map(row => row.note).join(' · ') : '没有匹配记录';
+  output.textContent = rows.length ? rows.map(row => row.label).join(' · ') : '没有匹配记录';
 });
