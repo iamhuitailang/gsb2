@@ -1,50 +1,84 @@
-import { config } from './config.js';
-import { button, node, report, stage } from './ui.js';
+import { button, field, node, report, stage } from './ui.js';
 
-const fixtures = [
-  [10,12,null,17,18,19,null,25],
-  [4,6,-1,'zero',5,3,-2,'zero',8],
-  [0,10,10,20,25,30],
-  [358,359,1,2,null],
-  [[2,8],[5,13],[13,16],[18,22],[24,23],[25,25]],
-];
+const summary = node('p', { id: 'summary' }, '待重算');
 const view = node('div', { class: 'scrollbox' });
-const table = node('ol', { id:'rows' });
-view.append(table); stage.append(node('h2', {id:'summary'},'待重算'),view);
-let marks=0;
-const input=fixtures[config.index];
-function samples(size) {
-  return Array.from({length:size},(_,i)=>{
-    const value=input[i%input.length];
-    if(config.index!==4)return value;
-    const offset=Math.floor(i/input.length)*31;
-    return value.map(bound=>bound+offset);
-  });
+const table = node('ol', { id: 'rows', 'aria-label': '样品明细' });
+const exportView = node('section', { id: 'export', hidden: '' });
+const samples = field('sample-id', '样品号');
+samples.type = 'number';
+samples.value = '3';
+view.append(table);
+stage.append(summary, view, exportView);
+
+let scope = 'full';
+let chosenRevision = 'original';
+let displayed = null;
+let exportRows = null;
+const marks = new Set();
+
+function summarize(rows) {
+  const valid = rows.filter(row => Number.isFinite(row.value));
+  const endpoints = valid.length ? [valid[0].id, valid.at(-1).id] : null;
+  return { segments: valid.length ? 1 : 0, count: valid.length, first: endpoints, last: endpoints };
 }
-function summarize(values) {
-  const valid=values.filter(Number.isFinite);
-  if (config.index===0) return {segments:1,count:valid.length,first:[1,values.length],last:[1,values.length]};
-  if (config.index===1) {
-    const total=valid.reduce((sum,x)=>sum+x,0);
-    return {segments:1,first:total,last:total};
+
+function show(snapshot) {
+  const stats = summarize(snapshot.rows);
+  summary.textContent = JSON.stringify(stats);
+  summary.dataset.revision = snapshot.revision;
+  const fragment = document.createDocumentFragment();
+  for (const row of snapshot.rows) {
+    const text = row.value === null ? '缺测' : String(row.value);
+    fragment.append(node('li', { 'data-id': row.id }, `${row.id}　${text}${marks.has(row.id) ? '　已标记' : ''}`));
   }
-  if (config.index===2) return [0,10,20].map(start=>valid.filter(x=>x>=start&&x<=start+10).length);
-  if (config.index===3) return {direction:valid.reduce((sum,x)=>sum+x,0)/valid.length,count:valid.length};
-  return {length:values.reduce((sum,pair)=>sum+Math.max(0,pair[1]-pair[0]),0),invalid:0,first:values[0][0],last:values.at(-1)[1]};
-}
-function recalculate(size) {
-  const values=samples(size);
-  const result=summarize(values);
-  document.querySelector('#summary').textContent=JSON.stringify(result);
-  const rows=values.map((sample,i)=>{
-    const row=node('li', {'data-id':i+1},`${i+1}　${String(sample)}　${config.title}`);
-    row.append(node('span',{class:'chip'},sample===null?'缺测':'在案'));
-    return row;
+  table.replaceChildren(fragment);
+  table.dataset.revision = snapshot.revision;
+  displayed = snapshot;
+  report(`已重算 · ${snapshot.revision}`, {
+    revision: snapshot.revision,
+    count: stats.count,
+    scrollHeight: view.scrollHeight,
   });
-  table.replaceChildren(...rows);
-  report(`已重算 ${size} 条`,{result:JSON.stringify(result),count:size,visible:table.getBoundingClientRect().height,marks});
+  if (!exportView.hidden) exportRows = snapshot.rows;
 }
-button('run','重算整批',()=>recalculate(13800));
-button('sample','重算小样',()=>recalculate(input.length));
-button('mark','标记',()=>report(`标记 ${++marks}`,{marks}));
-report('可选小样或整批',{count:0,marks:0});
+
+async function recalculate() {
+  const params = new URLSearchParams({ scope, revision: chosenRevision });
+  report(`读取 · ${chosenRevision}`);
+  try {
+    const response = await fetch('/api/samples?' + params);
+    if (!response.ok) throw new Error('无法取得该版样品');
+    show(await response.json());
+  } catch (error) {
+    report(error.message);
+  }
+}
+
+button('run', '重算整批', () => { scope = 'full'; return recalculate(); });
+button('sample', '重算小样', () => { scope = 'small'; return recalculate(); });
+button('supplement', '补登3号', () => { chosenRevision = 'supplement'; return recalculate(); });
+button('withdraw', '撤回补登', () => { chosenRevision = 'withdrawn'; return recalculate(); });
+button('find', '查样品', () => table.querySelector(`[data-id="${Number(samples.value)}"]`)?.scrollIntoView({ block: 'nearest' }));
+button('mark', '标记样品', () => {
+  const id = Number(samples.value);
+  if (!displayed || id < 1 || id > displayed.rows.length) return;
+  marks.add(id);
+  const row = table.querySelector(`[data-id="${id}"]`);
+  if (row && !row.textContent.includes('已标记')) row.textContent += '　已标记';
+  report(`已标记 ${id}`);
+});
+button('open-export', '打开导出', () => {
+  if (!displayed) return;
+  exportRows = displayed.rows;
+  exportView.hidden = false;
+  exportView.textContent = `导出修订：${displayed.revision}`;
+});
+button('download', '下载当前导出', () => {
+  if (!exportRows) return;
+  const csv = ['样品号,酸度', ...exportRows.map(row => `${row.id},${row.value ?? ''}`)].join('\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const link = node('a', { href: url, download: '酸度复核.csv' });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+report('可选小样或整批');

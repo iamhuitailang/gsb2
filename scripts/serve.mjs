@@ -2,7 +2,6 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { config } from '../src/config.js';
 
 const root = resolve('dist');
 const wait = milliseconds => new Promise(done => setTimeout(done, milliseconds));
@@ -15,14 +14,25 @@ function reply(res, status, data, headers = {}) {
   res.end(body);
 }
 
-function get(url, key, fallback = '') { return url.searchParams.get(key) ?? fallback; }
+const pattern = [10, 12, null, 17, 18, 19, null, 25];
+const correction = { id: 3, value: 14 };
 
-
-
-
-
-
-async function family() {}
+async function family(req, res, url) {
+  if (req.method !== 'GET' || url.pathname !== '/api/samples') return;
+  const revision = url.searchParams.get('revision') ?? 'original';
+  if (!['original', 'supplement', 'withdrawn'].includes(revision)) {
+    return reply(res, 404, { message: '该修订不存在' });
+  }
+  const size = url.searchParams.get('scope') === 'small' ? pattern.length : 13800;
+  const rows = Array.from({ length: size }, (_, index) => ({
+    id: index + 1,
+    value: pattern[index % pattern.length],
+  }));
+  if (revision === 'supplement') rows[correction.id - 1] = correction;
+  // The chemistry lab certifies a supplemental reading more slowly than a withdrawal.
+  await wait(revision === 'supplement' ? 630 : 45);
+  reply(res, 200, { revision, rows });
+}
 
 async function route(req,res) {
   const url=new URL(req.url,'http://localhost');
