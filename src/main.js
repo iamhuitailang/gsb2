@@ -46,7 +46,7 @@ button('retry','补试未确认',async()=>{
   } else save();
 });
 button('uncertain','确认后模拟丢回执',async()=>{
-  await post('/api/write',{key:current,operation:operation='attempt-'+(++counter),lose:true});
+  await post('/api/write',{keys:['A','B'],key:current,operation:operation='attempt-'+(++counter),lose:true});
   report('未获得回执',{uncertain:1});
 });
 button('lookup','复查',()=>lookup(current));
