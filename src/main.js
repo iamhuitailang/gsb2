@@ -14,7 +14,7 @@ function draw(force=false) {
   const show=force?rows:rows.slice(-140);
   list.replaceChildren(...show.map(row=>node('li',{'data-id':row.id,'data-rev':row.revision},`${row.id} ${row.text} ${row.value}`)));
   const height=list.getBoundingClientRect().height;
-  report(`接收 ${rows.length}，异常 ${rejected}`,{count:rows.length,rejected,finished,marks,last,height});
+  report(`${finished ? '接收完成' : '接收'} ${rows.length}，异常 ${rejected}`,{count:rows.length,rejected,finished,marks,last,height});
 }
 async function read() {
   const response=await fetch('/api/feed?resume='+resumed);

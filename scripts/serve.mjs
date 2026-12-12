@@ -25,7 +25,17 @@ async function family(req,res,url) {
   const continued = get(url,'resume') === '1';
   const count = 7800;
   const records = Array.from({length:count},(_,i)=> ({id:i+1,text:`样-${String(i+1).padStart(4,'0')}-刻`,revision:1,value:(i*19+7)%111}));
-  if (config.index === 1) records.splice(410,0,{ ...records[40] }, { ...records[130] });
+  if (config.index === 1) {
+    const gap = records.find(row => row.id === 349);
+    if (!continued) {
+      records.splice(records.indexOf(gap), 1);
+      records.length = 900;
+      records.splice(410, 0, { ...records[40] }, { ...records[130] });
+    } else {
+      records.splice(records.indexOf(gap), 1);
+      records.splice(780, 0, gap);
+    }
+  }
   if (config.index === 4) records.splice(4300,0,{...records[55],revision:3,value:707},{...records[55],revision:2,value:505});
   let feed = records.filter(row=>row.id>seq);
   if (config.index === 3 && continued && !seq) feed=feed.slice(500);
@@ -44,6 +54,7 @@ async function family(req,res,url) {
     for (let start=0;start<content.length&&!res.destroyed;start+=16384) { res.write(content.subarray(start,start+16384)); await wait(9); }
   }
   if (config.index === 3 && !continued) { res.addTrailers({'X-Retry-From':'800'}); }
+  if (config.index === 1 && !continued) { await wait(55); res.destroy(); return; }
   res.end();
 }
 
